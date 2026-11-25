@@ -1,0 +1,398 @@
+import { t } from '../../lib/i18n';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
+import {
+  ErrorNotice,
+  Field,
+  Modal,
+  Pagination,
+  Tabs,
+  TableSkeleton,
+} from '../ui';
+import {
+  CaseCategoryBadge,
+  CaseDetailGrid,
+  CaseFileStatusBadge,
+  CaseScopeNotice,
+  HistoryTimeline,
+  HistoryToolbar,
+  SafeProjectionNotice,
+  SafeUserCell,
+  type ToolbarQuery,
+} from './CaseBits';
+import {
+  ChangeCaseFileStatusDialog,
+  UpdateCaseFileDialog,
+} from './CaseForms';
+import { RecordContextTrail } from '../workflow/WorkflowTrail';
+import { usePaginatedList } from '../../hooks/usePaginatedList';
+import { getErrorMessage } from '../../lib/api';
+import { formatUtcDate, formatUtcDateTime } from '../../lib/date';
+import { COPY } from '../../lib/i18n';
+import {
+  canManageCaseFileWorkflow,
+  canManageCaseFiles,
+  canUpdateCaseFile,
+  caseCategoryLabel,
+  caseFileStatusLabel,
+  caseSummaryLabel,
+  classificationLabel,
+  generatedFileNumberLabel,
+  isCaseStatusMutable,
+} from '../../lib/case-management';
+import {
+  caseFilesApi,
+  normalizeHistoryListQuery,
+} from '../../services/caseManagementApi';
+import type {
+  CaseFileDueDateHistory,
+  CaseFileRecord,
+  CaseFileStatus,
+} from '../../types/case-management';
+import type { QueryParams } from '../../types/api';
+
+type FileTab = 'overview' | 'history' | 'dueDates';
+
+const DEFAULT_HISTORY_QUERY: ToolbarQuery = {
+  fromDate: '',
+  toDate: '',
+  page: 1,
+  limit: 20,
+};
+
+export function CaseFileDetailDialog({
+  fileId,
+  roleCode,
+  userId,
+  version = 0,
+  reloadSignal = 0,
+  onClose,
+  onChanged,
+}: {
+  fileId: number;
+  roleCode: string | null | undefined;
+  userId: number | undefined;
+  version?: number;
+  reloadSignal?: number;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [record, setRecord] = useState<CaseFileRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [localVersion, setLocalVersion] = useState(0);
+  const [tab, setTab] = useState<FileTab>('overview');
+  const [historyQuery, setHistoryQuery] = useState<ToolbarQuery>(DEFAULT_HISTORY_QUERY);
+  const [historyStatus, setHistoryStatus] = useState<CaseFileStatus | ''>('');
+  const [dueDateQuery, setDueDateQuery] = useState<ToolbarQuery>(DEFAULT_HISTORY_QUERY);
+  const [editOpen, setEditOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+
+  const manager = canManageCaseFiles(roleCode);
+  const parentMutable = record?.case
+    ? isCaseStatusMutable(record.case.status)
+    : false;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+
+    caseFilesApi
+      .get(fileId, controller.signal)
+      .then((result) => {
+        if (active) {
+          setRecord(result);
+        }
+      })
+      .catch((caught: unknown) => {
+        if (active && !controller.signal.aborted) {
+          setRecord(null);
+          setLoadError(getErrorMessage(caught));
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [fileId, version, reloadSignal, localVersion]);
+
+  const historyFetcher = useCallback(
+    (query: QueryParams, signal: AbortSignal) =>
+      caseFilesApi.history(
+        fileId,
+        { ...normalizeHistoryListQuery(query), status: historyStatus },
+        signal,
+      ),
+    [fileId, historyStatus],
+  );
+
+  const dueDateFetcher = useCallback(
+    (query: QueryParams, signal: AbortSignal) =>
+      caseFilesApi.dueDateHistory(fileId, normalizeHistoryListQuery(query), signal),
+    [fileId],
+  );
+
+  const historyQueryParams = useMemo(
+    () => ({ ...historyQuery }),
+    [historyQuery],
+  );
+  const dueDateQueryParams = useMemo(
+    () => ({ ...dueDateQuery }),
+    [dueDateQuery],
+  );
+
+  const history = usePaginatedList(historyFetcher, historyQueryParams);
+  const dueDates = usePaginatedList<CaseFileDueDateHistory>(
+    dueDateFetcher,
+    dueDateQueryParams,
+  );
+
+  function refreshDetail() {
+    setLocalVersion((value) => value + 1);
+    onChanged();
+  }
+
+  function patchHistory(patch: Partial<ToolbarQuery>) {
+    setHistoryQuery((current) => ({ ...current, ...patch }));
+  }
+
+  function resetHistory() {
+    setHistoryQuery(DEFAULT_HISTORY_QUERY);
+    setHistoryStatus('');
+  }
+
+  const canUpdate =
+    canUpdateCaseFile(record, roleCode, userId) &&
+    parentMutable &&
+    Boolean(record && canManageCaseFileWorkflow(record.status, roleCode));
+  const canChangeStatus =
+    Boolean(record && canManageCaseFileWorkflow(record.status, roleCode)) &&
+    parentMutable;
+
+  return (
+    <>
+      <Modal
+        open
+        onClose={onClose}
+        title={record ? `${record.file_reference} — ${record.file_name}` : t("အမှုဖိုင် အသေးစိတ်")}
+        wide
+        footer={
+          <button type="button" className="button button-secondary" onClick={onClose}>
+            {COPY.close}
+          </button>
+        }
+      >
+        {loadError ? <ErrorNotice error={loadError} onRetry={() => setLocalVersion((v) => v + 1)} /> : null}
+        {loading ? <TableSkeleton rows={5} columns={3} /> : null}
+
+        {!loading && record ? (
+          <>
+            <RecordContextTrail
+              items={[
+                { label: t('အမှုများ'), to: '/cases' },
+                {
+                  label: caseSummaryLabel(record.case),
+                  to: '/cases',
+                },
+                {
+                  label: generatedFileNumberLabel(
+                    record.file_number,
+                    record.file_reference,
+                  ),
+                },
+              ]}
+            />
+            <div className="case-detail-toolbar">
+              <div className="case-detail-badges">
+                <CaseFileStatusBadge status={record.status} />
+                <CaseCategoryBadge category={record.category} />
+              </div>
+              <div className="record-actions">
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={() => setEditOpen(true)}
+                  disabled={!canUpdate}
+                  title={canUpdate ? undefined : t("ဤဖိုင်ကို ပြင်ဆင်ရန် ခွင့်ပြုချက် မရှိပါ။")}
+                >
+                  {COPY.update}
+                </button>
+                <button
+                  type="button"
+                  className="button button-primary button-small"
+                  onClick={() => setStatusOpen(true)}
+                  disabled={!canChangeStatus}
+                  title={canChangeStatus ? undefined : t("အခြေအနေ ပြောင်းလဲရန် ခွင့်ပြုချက် သို့မဟုတ် မိခင်အမှု အခြေအနေ မပြည့်စုံပါ။")}
+                >
+                  {t("အခြေအနေ ပြောင်းလဲရန်")}</button>
+              </div>
+            </div>
+
+            {!manager ? <CaseScopeNotice roleCode={roleCode} /> : null}
+
+            <Tabs
+              items={[
+                { id: 'overview', label: t("အကျဉ်းချုပ်") },
+                { id: 'history', label: COPY.workflowStatus },
+                { id: 'dueDates', label: COPY.dueDateHistory },
+              ]}
+              active={tab}
+              onChange={setTab}
+              ariaLabel={t("အမှုဖိုင် အသေးစိတ် ကဏ္ဍများ")}
+            />
+
+            {tab === 'overview' ? (
+              <div className="case-detail-pane">
+                <CaseDetailGrid
+                  rows={[
+                    { label: COPY.fileNumber, value: generatedFileNumberLabel(record.file_number, record.file_reference) },
+                    { label: COPY.caseSequence, value: record.sequence_no },
+                    { label: t("ဖိုင်အမည်"), value: record.file_name },
+                    { label: t("အမှု"), value: caseSummaryLabel(record.case) },
+                    { label: t("အမျိုးအစား"), value: caseCategoryLabel(record.category) },
+                    { label: COPY.fileDueDate, value: record.due_date ? formatUtcDate(record.due_date) : COPY.none },
+                    { label: COPY.classification, value: classificationLabel(record.classification) },
+                    { label: COPY.status, value: caseFileStatusLabel(record.status) },
+                    { label: t("ဖော်ပြချက်"), value: record.description ?? COPY.none },
+                    { label: t("ဖန်တီးသူ"), value: <SafeUserCell user={record.creator} /> },
+                    { label: t("နောက်ဆုံး ပြင်ဆင်သူ"), value: <SafeUserCell user={record.updater} /> },
+                    { label: t("မော်ကွန်းတင်သူ"), value: <SafeUserCell user={record.archiver} fallback={COPY.none} /> },
+                    { label: t("မော်ကွန်းတင်သည့်အချိန်"), value: record.archived_at ? formatUtcDateTime(record.archived_at) : COPY.none },
+                    { label: t("ဖန်တီးချိန်"), value: formatUtcDateTime(record.created_at) },
+                    { label: t("ပြင်ဆင်ချိန်"), value: formatUtcDateTime(record.updated_at) },
+                  ]}
+                />
+                <div className="case-notice-stack">
+                  <SafeProjectionNotice />
+                </div>
+              </div>
+            ) : null}
+
+            {tab === 'history' ? (
+              <div className="case-detail-pane">
+                <HistoryToolbar
+                  query={historyQuery}
+                  onChange={patchHistory}
+                  onReset={resetHistory}
+                  onReload={history.reload}
+                  actions={
+                    <Field label={COPY.status} htmlFor="file-history-status">
+                      <select
+                        id="file-history-status"
+                        value={historyStatus}
+                        onChange={(event) => {
+                          setHistoryStatus(event.target.value as CaseFileStatus | '');
+                          setHistoryQuery((current) => ({ ...current, page: 1 }));
+                        }}
+                      >
+                        <option value="">{t("အခြေအနေအားလုံး")}</option>
+                        <option value="active">{t("အသက်ဝင်")}</option>
+                        <option value="archived">{t("မော်ကွန်းတင်ပြီး")}</option>
+                      </select>
+                    </Field>
+                  }
+                />
+                {history.error ? (
+                  <ErrorNotice error={history.error} onRetry={history.reload} />
+                ) : null}
+                {history.loading ? <TableSkeleton rows={4} columns={3} /> : null}
+                <HistoryTimeline
+                  items={history.data.map((item) => ({
+                    id: item.id,
+                    title: (
+                      <>
+                        {item.from_status ? caseFileStatusLabel(item.from_status) : COPY.none}
+                        {' → '}
+                        {caseFileStatusLabel(item.to_status)}
+                      </>
+                    ),
+                    meta: <SafeUserCell user={item.actor} />,
+                    details: (
+                      <>
+                        <strong>{COPY.reason} — </strong>
+                        {item.reason ?? COPY.none}
+                        {item.notes ? ` · ${COPY.notes} — ${item.notes}` : ''}
+                      </>
+                    ),
+                    createdAt: item.created_at,
+                  }))}
+                />
+              </div>
+            ) : null}
+
+            {tab === 'dueDates' ? (
+              <div className="case-detail-pane">
+                <HistoryToolbar
+                  query={dueDateQuery}
+                  onChange={(patch) =>
+                    setDueDateQuery((current) => ({ ...current, ...patch }))
+                  }
+                  onReset={() => setDueDateQuery(DEFAULT_HISTORY_QUERY)}
+                  onReload={dueDates.reload}
+                />
+                {dueDates.error ? (
+                  <ErrorNotice error={dueDates.error} onRetry={dueDates.reload} />
+                ) : null}
+                {dueDates.loading ? <TableSkeleton rows={4} columns={3} /> : null}
+                <HistoryTimeline
+                  items={dueDates.data.map((item) => ({
+                    id: item.id,
+                    title: (
+                      <>
+                        {item.old_due_date ? formatUtcDate(item.old_due_date) : COPY.none}
+                        {' → '}
+                        {item.new_due_date ? formatUtcDate(item.new_due_date) : COPY.none}
+                      </>
+                    ),
+                    meta: <SafeUserCell user={item.changer} fallback={COPY.unknown} />,
+                    details: (
+                      <>
+                        <strong>{COPY.reason} — </strong>
+                        {item.reason ?? COPY.none}
+                      </>
+                    ),
+                    createdAt: item.changed_at,
+                  }))}
+                />
+                <Pagination
+                  pagination={dueDates.pagination}
+                  onPageChange={(page) =>
+                    setDueDateQuery((current) => ({ ...current, page }))
+                  }
+                  disabled={dueDates.loading}
+                />
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </Modal>
+
+      <UpdateCaseFileDialog
+        open={editOpen}
+        record={record}
+        onClose={() => setEditOpen(false)}
+        onUpdated={refreshDetail}
+      />
+      <ChangeCaseFileStatusDialog
+        open={statusOpen}
+        record={record}
+        roleCode={roleCode}
+        onClose={() => setStatusOpen(false)}
+        onChanged={refreshDetail}
+      />
+    </>
+  );
+}

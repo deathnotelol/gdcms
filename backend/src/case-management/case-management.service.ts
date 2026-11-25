@@ -1,0 +1,3033 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import {
+  DataSource,
+  EntityManager,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
+
+import { AuditService } from '../audit/audit.service';
+import { Department } from '../departments/department.entity/department.entity';
+import { Section } from '../sections/section.entity/section.entity';
+import { User } from '../users/user.entity';
+import { AssistantSecretaryMapping } from '../assistant-secretary-mappings/assistant-secretary-mapping.entity/assistant-secretary-mapping.entity';
+import { UserDepartmentAssignment } from '../user-department-assignments/user-department-assignment.entity/user-department-assignment.entity';
+import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
+import { CaseTypesService } from '../case-types/case-types.service';
+import { SecurityClassification } from '../security-classification.enum';
+import { assertClassificationAtLeast } from '../security-classification.rules';
+import {
+  buildEscapedLikePattern,
+  LIKE_ESCAPE_CLAUSE,
+} from '../query-text-filter.util';
+
+import {
+  CaseFileCategory,
+  CaseFileStatus,
+  CasePriority,
+  CaseStatus,
+} from './case-management.enums';
+import { Case } from './case.entity/case.entity';
+import { CaseAssignmentHistory } from './case.entity/case-assignment-history.entity/case-assignment-history.entity';
+import { CaseDueDateHistory } from './case.entity/case-due-date-history.entity/case-due-date-history.entity';
+import { CaseStatusHistory } from './case.entity/case-status-history.entity/case-status-history.entity';
+import { CaseFile } from './case-file.entity/case-file.entity';
+import { CaseFileDueDateHistory } from './case-file.entity/case-file-due-date-history.entity/case-file-due-date-history.entity';
+import { CaseFileStatusHistory } from './case-file.entity/case-file-status-history.entity/case-file-status-history.entity';
+import { NumberingService } from './numbering.service';
+import {
+  CaseFileResponseDto,
+  CaseManagementPaginationDto,
+  CaseResponseDto,
+  PaginatedCaseAssignmentHistoryResponseDto,
+  PaginatedCaseDueDateHistoryResponseDto,
+  PaginatedCaseFileDueDateHistoryResponseDto,
+  PaginatedCaseFileResponseDto,
+  PaginatedCaseFileStatusHistoryResponseDto,
+  PaginatedCaseResponseDto,
+  PaginatedCaseStatusHistoryResponseDto,
+} from './dto/case-management-response.dto/case-management-response.dto';
+import { CaseAssignmentHistoryQueryDto } from './dto/case-assignment-history-query.dto/case-assignment-history-query.dto';
+import { CaseDueDateHistoryQueryDto } from './dto/case-due-date-history-query.dto/case-due-date-history-query.dto';
+import { CaseFileDueDateHistoryQueryDto } from './dto/case-file-due-date-history-query.dto/case-file-due-date-history-query.dto';
+import { CaseFileHistoryQueryDto } from './dto/case-file-history-query.dto/case-file-history-query.dto';
+import { CaseFileQueryDto } from './dto/case-file-query.dto/case-file-query.dto';
+import { CaseHistoryQueryDto } from './dto/case-history-query.dto/case-history-query.dto';
+import { CaseQueryDto } from './dto/case-query.dto/case-query.dto';
+import { CaseStatusHistoryQueryDto } from './dto/case-status-history-query.dto/case-status-history-query.dto';
+import {
+  toCaseFileResponse,
+  toCaseResponse,
+  toPaginatedCaseAssignmentHistoryResponse,
+  toPaginatedCaseDueDateHistoryResponse,
+  toPaginatedCaseFileDueDateHistoryResponse,
+  toPaginatedCaseFileResponse,
+  toPaginatedCaseFileStatusHistoryResponse,
+  toPaginatedCaseResponse,
+  toPaginatedCaseStatusHistoryResponse,
+} from './case-management.mapper';
+
+const SYSTEM_ADMINISTRATOR = 'system_administrator';
+const EXECUTIVE_OFFICER = 'executive_officer';
+const ASSISTANT_SECRETARY = 'assistant_secretary';
+const OFFICER = 'officer';
+const STAFF = 'staff';
+const SECTION_SCOPED_ROLES = [OFFICER, STAFF];
+const CASE_MANAGEMENT_ROLES = [ASSISTANT_SECRETARY, OFFICER];
+/** System and executive roles are never routine case/case-file actors. */
+const ROUTINE_MUTATION_ROLES = [ASSISTANT_SECRETARY, OFFICER, STAFF];
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
+const MAX_REASON_LENGTH = 500;
+const MAX_NOTES_LENGTH = 2000;
+const MAX_DESCRIPTION_LENGTH = 5000;
+const CASE_AUDIT_ENTITY = 'case';
+const CASE_FILE_AUDIT_ENTITY = 'case_file';
+
+/** Target statuses that always require Officer/Assistant Secretary approval. */
+const CASE_FILE_APPROVAL_STATUSES: CaseFileStatus[] = [
+  CaseFileStatus.COMPLETED,
+  CaseFileStatus.CLOSED,
+  CaseFileStatus.REOPENED,
+  CaseFileStatus.ARCHIVED,
+  CaseFileStatus.ACTIVE,
+];
+
+/** Statuses whose metadata may still be edited. */
+const CASE_FILE_METADATA_MUTABLE_STATUSES: CaseFileStatus[] = [
+  CaseFileStatus.ACTIVE,
+  CaseFileStatus.DRAFT,
+  CaseFileStatus.IN_PROGRESS,
+  CaseFileStatus.PENDING,
+  CaseFileStatus.PENDING_EXTERNAL,
+  CaseFileStatus.REOPENED,
+];
+
+const CASE_FILE_TRANSITIONS: Record<CaseFileStatus, CaseFileStatus[]> = {
+  [CaseFileStatus.ACTIVE]: [
+    CaseFileStatus.ARCHIVED,
+    CaseFileStatus.DRAFT,
+    CaseFileStatus.IN_PROGRESS,
+    CaseFileStatus.PENDING,
+    CaseFileStatus.PENDING_EXTERNAL,
+    CaseFileStatus.COMPLETED,
+    CaseFileStatus.CLOSED,
+  ],
+  [CaseFileStatus.DRAFT]: [
+    CaseFileStatus.IN_PROGRESS,
+    CaseFileStatus.PENDING,
+    CaseFileStatus.PENDING_EXTERNAL,
+    CaseFileStatus.COMPLETED,
+    CaseFileStatus.CLOSED,
+    CaseFileStatus.ARCHIVED,
+  ],
+  [CaseFileStatus.IN_PROGRESS]: [
+    CaseFileStatus.DRAFT,
+    CaseFileStatus.PENDING,
+    CaseFileStatus.PENDING_EXTERNAL,
+    CaseFileStatus.COMPLETED,
+    CaseFileStatus.CLOSED,
+    CaseFileStatus.ARCHIVED,
+  ],
+  [CaseFileStatus.PENDING]: [
+    CaseFileStatus.DRAFT,
+    CaseFileStatus.IN_PROGRESS,
+    CaseFileStatus.PENDING_EXTERNAL,
+    CaseFileStatus.COMPLETED,
+    CaseFileStatus.CLOSED,
+    CaseFileStatus.ARCHIVED,
+  ],
+  [CaseFileStatus.PENDING_EXTERNAL]: [
+    CaseFileStatus.DRAFT,
+    CaseFileStatus.IN_PROGRESS,
+    CaseFileStatus.PENDING,
+    CaseFileStatus.COMPLETED,
+    CaseFileStatus.CLOSED,
+    CaseFileStatus.ARCHIVED,
+  ],
+  [CaseFileStatus.COMPLETED]: [
+    CaseFileStatus.REOPENED,
+    CaseFileStatus.CLOSED,
+    CaseFileStatus.ARCHIVED,
+  ],
+  [CaseFileStatus.CLOSED]: [CaseFileStatus.REOPENED, CaseFileStatus.ARCHIVED],
+  [CaseFileStatus.REOPENED]: [
+    CaseFileStatus.DRAFT,
+    CaseFileStatus.IN_PROGRESS,
+    CaseFileStatus.PENDING,
+    CaseFileStatus.PENDING_EXTERNAL,
+    CaseFileStatus.COMPLETED,
+    CaseFileStatus.CLOSED,
+    CaseFileStatus.ARCHIVED,
+  ],
+  [CaseFileStatus.ARCHIVED]: [CaseFileStatus.ACTIVE, CaseFileStatus.REOPENED],
+};
+
+const CASE_TRANSITIONS: Record<CaseStatus, CaseStatus[]> = {
+  [CaseStatus.OPEN]: [
+    CaseStatus.IN_PROGRESS,
+    CaseStatus.ON_HOLD,
+    CaseStatus.CLOSED,
+    CaseStatus.CANCELLED,
+  ],
+  [CaseStatus.IN_PROGRESS]: [
+    CaseStatus.ON_HOLD,
+    CaseStatus.CLOSED,
+    CaseStatus.CANCELLED,
+  ],
+  [CaseStatus.ON_HOLD]: [
+    CaseStatus.IN_PROGRESS,
+    CaseStatus.CLOSED,
+    CaseStatus.CANCELLED,
+  ],
+  [CaseStatus.CLOSED]: [CaseStatus.REOPENED],
+  [CaseStatus.REOPENED]: [
+    CaseStatus.IN_PROGRESS,
+    CaseStatus.ON_HOLD,
+    CaseStatus.CLOSED,
+    CaseStatus.CANCELLED,
+  ],
+  [CaseStatus.CANCELLED]: [],
+};
+
+/** Minimal actor context supplied by the authenticated request. */
+export interface CaseManagementActor {
+  userId: number;
+  roleCode: string;
+  departmentId: number | null;
+}
+
+interface DateRange {
+  dayStartUtc: string;
+  dayEndExclusiveUtc: string;
+}
+
+interface CaseScope {
+  user: User;
+  roleCode: string;
+  departmentId: number | null;
+  sectionId: number | null;
+  unrestricted: boolean;
+}
+
+interface CreateCaseInput {
+  title: string;
+  description?: string;
+  priority?: CasePriority;
+  caseTypeId: number;
+  classification?: SecurityClassification;
+  departmentId?: number;
+  sectionId?: number;
+  assigneeId?: number;
+  dueDate?: string;
+  /** Bounded note describing the current due date. */
+  dueDateNotes?: string;
+  notes?: string;
+}
+
+interface UpdateCaseInput {
+  title?: string;
+  description?: string;
+  priority?: CasePriority;
+  caseTypeId?: number;
+  classification?: SecurityClassification;
+  dueDate?: string;
+  dueDateNotes?: string;
+  notes?: string;
+}
+
+interface AssignCaseInput {
+  caseId: number;
+  assigneeId: number;
+  departmentId?: number;
+  sectionId?: number;
+  reason: string;
+  notes?: string;
+}
+
+interface UnassignCaseInput {
+  caseId: number;
+  reason: string;
+  notes?: string;
+}
+
+interface ChangeCaseStatusInput {
+  caseId: number;
+  status: CaseStatus;
+  reason: string;
+  notes?: string;
+}
+
+interface CreateCaseFileInput {
+  caseId: number;
+  /** Legacy caller value; accepted but never used for the stored number. */
+  fileReference?: string;
+  fileName: string;
+  description?: string;
+  category?: CaseFileCategory;
+  dueDate?: string;
+  /** Bounded note describing the current due date. */
+  dueDateNotes?: string;
+  classification?: SecurityClassification;
+  notes?: string;
+}
+
+interface UpdateCaseFileInput {
+  caseFileId: number;
+  fileName?: string;
+  description?: string;
+  category?: CaseFileCategory;
+  dueDate?: string;
+  dueDateNotes?: string;
+  classification?: SecurityClassification;
+  notes?: string;
+}
+
+interface ChangeCaseFileStatusInput {
+  caseFileId: number;
+  status: CaseFileStatus;
+  reason: string;
+  notes?: string;
+}
+
+interface ValidatedCaseTarget {
+  assigneeId: number | null;
+  departmentId: number;
+  sectionId: number | null;
+}
+
+interface PaginatedResult<T> {
+  items: T[];
+  pagination: CaseManagementPaginationDto;
+}
+
+@Injectable()
+export class CaseManagementService {
+  constructor(
+    @InjectRepository(Case)
+    private readonly caseRepository: Repository<Case>,
+    @InjectRepository(CaseFile)
+    private readonly caseFileRepository: Repository<CaseFile>,
+    @InjectRepository(CaseStatusHistory)
+    private readonly caseStatusHistoryRepository: Repository<CaseStatusHistory>,
+    @InjectRepository(CaseDueDateHistory)
+    private readonly caseDueDateHistoryRepository: Repository<CaseDueDateHistory>,
+    @InjectRepository(CaseAssignmentHistory)
+    private readonly caseAssignmentHistoryRepository: Repository<CaseAssignmentHistory>,
+    @InjectRepository(CaseFileStatusHistory)
+    private readonly caseFileStatusHistoryRepository: Repository<CaseFileStatusHistory>,
+    @InjectRepository(CaseFileDueDateHistory)
+    private readonly caseFileDueDateHistoryRepository: Repository<CaseFileDueDateHistory>,
+    @InjectRepository(UserDepartmentAssignment)
+    private readonly departmentAssignmentRepository: Repository<UserDepartmentAssignment>,
+    @InjectRepository(UserSectionAssignment)
+    private readonly sectionAssignmentRepository: Repository<UserSectionAssignment>,
+    @InjectRepository(AssistantSecretaryMapping)
+    private readonly mappingRepository: Repository<AssistantSecretaryMapping>,
+    private readonly dataSource: DataSource,
+    private readonly auditService: AuditService,
+    private readonly numberingService: NumberingService,
+    private readonly caseTypesService: CaseTypesService,
+  ) {}
+
+  // ---------------------------------------------------------------------------
+  // Reads
+  // ---------------------------------------------------------------------------
+
+  async findAll(
+    actor: CaseManagementActor,
+    query: CaseQueryDto,
+  ): Promise<PaginatedCaseResponseDto> {
+    const scope = await this.resolveScope(actor);
+    const qb = this.buildCaseQuery();
+
+    await this.applyCaseScopeFilters(qb, scope, query);
+    this.applyCaseDomainFilters(qb, query);
+    this.applyDateFilters(qb, query, 'caseRecord.opened_at');
+
+    const { page, limit } = this.normalizePagination(query);
+    const result = await this.paginate(
+      qb,
+      page,
+      limit,
+      'caseRecord.opened_at',
+      'caseRecord.id',
+    );
+
+    return toPaginatedCaseResponse(result.items, result.pagination);
+  }
+
+  async findOne(
+    actor: CaseManagementActor,
+    caseId: number,
+  ): Promise<CaseResponseDto> {
+    const scope = await this.resolveScope(actor);
+    return this.loadCaseDetail(this.caseRepository.manager, scope, caseId);
+  }
+
+  async findStatusHistory(
+    actor: CaseManagementActor,
+    caseId: number,
+    query: CaseStatusHistoryQueryDto,
+  ): Promise<PaginatedCaseStatusHistoryResponseDto> {
+    const scope = await this.resolveScope(actor);
+    await this.assertCaseReadScope(this.caseRepository.manager, scope, caseId);
+
+    const qb = this.buildCaseStatusHistoryQuery().andWhere(
+      'history.case_id = :caseId',
+      { caseId },
+    );
+
+    if (query.status !== undefined) {
+      qb.andWhere('history.to_status = :filterStatus', {
+        filterStatus: query.status,
+      });
+    }
+
+    if (query.actor_id !== undefined) {
+      qb.andWhere('history.actor_id = :filterActorId', {
+        filterActorId: query.actor_id,
+      });
+    }
+
+    this.applyDateFilters(qb, query, 'history.created_at');
+
+    const { page, limit } = this.normalizePagination(query);
+    const result = await this.paginate(
+      qb,
+      page,
+      limit,
+      'history.created_at',
+      'history.id',
+    );
+
+    return toPaginatedCaseStatusHistoryResponse(
+      result.items,
+      result.pagination,
+    );
+  }
+
+  async findDueDateHistory(
+    actor: CaseManagementActor,
+    caseId: number,
+    query: CaseDueDateHistoryQueryDto,
+  ): Promise<PaginatedCaseDueDateHistoryResponseDto> {
+    const scope = await this.resolveScope(actor);
+    await this.assertCaseReadScope(this.caseRepository.manager, scope, caseId);
+
+    const qb = this.buildCaseDueDateHistoryQuery().andWhere(
+      'history.case_id = :caseId',
+      { caseId },
+    );
+
+    if (query.changed_by !== undefined) {
+      qb.andWhere('history.changed_by = :filterChangedBy', {
+        filterChangedBy: query.changed_by,
+      });
+    }
+
+    this.applyDateFilters(qb, query, 'history.changed_at');
+
+    const { page, limit } = this.normalizePagination(query);
+    const result = await this.paginate(
+      qb,
+      page,
+      limit,
+      'history.changed_at',
+      'history.id',
+    );
+
+    return toPaginatedCaseDueDateHistoryResponse(
+      result.items,
+      result.pagination,
+    );
+  }
+
+  async findAssignmentHistory(
+    actor: CaseManagementActor,
+    caseId: number,
+    query: CaseAssignmentHistoryQueryDto,
+  ): Promise<PaginatedCaseAssignmentHistoryResponseDto> {
+    const scope = await this.resolveScope(actor);
+    await this.assertCaseReadScope(this.caseRepository.manager, scope, caseId);
+
+    const qb = this.buildCaseAssignmentHistoryQuery().andWhere(
+      'history.case_id = :caseId',
+      { caseId },
+    );
+
+    if (query.actor_id !== undefined) {
+      qb.andWhere('history.actor_id = :filterActorId', {
+        filterActorId: query.actor_id,
+      });
+    }
+
+    if (query.assignee_id !== undefined) {
+      qb.andWhere('history.to_assignee_id = :filterAssigneeId', {
+        filterAssigneeId: query.assignee_id,
+      });
+    }
+
+    this.applyDateFilters(qb, query, 'history.created_at');
+
+    const { page, limit } = this.normalizePagination(query);
+    const result = await this.paginate(
+      qb,
+      page,
+      limit,
+      'history.created_at',
+      'history.id',
+    );
+
+    return toPaginatedCaseAssignmentHistoryResponse(
+      result.items,
+      result.pagination,
+    );
+  }
+
+  async findFiles(
+    actor: CaseManagementActor,
+    query: CaseFileQueryDto,
+  ): Promise<PaginatedCaseFileResponseDto> {
+    const scope = await this.resolveScope(actor);
+    const qb = this.buildCaseFileQuery();
+
+    await this.applyCaseFileScopeFilters(
+      qb,
+      scope,
+      query,
+      this.caseRepository.manager,
+    );
+    this.applyCaseFileDomainFilters(qb, query);
+    this.applyDateFilters(qb, query, 'file.created_at');
+
+    const { page, limit } = this.normalizePagination(query);
+    const result = await this.paginate(
+      qb,
+      page,
+      limit,
+      'file.created_at',
+      'file.id',
+    );
+
+    return toPaginatedCaseFileResponse(result.items, result.pagination);
+  }
+
+  async findFilesByCase(
+    actor: CaseManagementActor,
+    caseId: number,
+    query: CaseFileQueryDto,
+  ): Promise<PaginatedCaseFileResponseDto> {
+    if (query.case_id !== undefined && Number(query.case_id) !== caseId) {
+      throw new BadRequestException(
+        'case_id in the query must match the case in the route.',
+      );
+    }
+
+    return this.findFiles(actor, { ...query, case_id: caseId });
+  }
+
+  async findFile(
+    actor: CaseManagementActor,
+    caseFileId: number,
+  ): Promise<CaseFileResponseDto> {
+    const scope = await this.resolveScope(actor);
+    return this.loadCaseFileDetail(
+      this.caseRepository.manager,
+      scope,
+      caseFileId,
+    );
+  }
+
+  async findFileStatusHistory(
+    actor: CaseManagementActor,
+    caseFileId: number,
+    query: CaseFileHistoryQueryDto,
+  ): Promise<PaginatedCaseFileStatusHistoryResponseDto> {
+    const scope = await this.resolveScope(actor);
+    await this.assertCaseFileReadScope(
+      this.caseRepository.manager,
+      scope,
+      caseFileId,
+    );
+
+    const qb = this.buildCaseFileStatusHistoryQuery().andWhere(
+      'history.case_file_id = :caseFileId',
+      { caseFileId },
+    );
+
+    if (query.status !== undefined) {
+      qb.andWhere('history.to_status = :filterStatus', {
+        filterStatus: query.status,
+      });
+    }
+
+    if (query.actor_id !== undefined) {
+      qb.andWhere('history.actor_id = :filterActorId', {
+        filterActorId: query.actor_id,
+      });
+    }
+
+    this.applyDateFilters(qb, query, 'history.created_at');
+
+    const { page, limit } = this.normalizePagination(query);
+    const result = await this.paginate(
+      qb,
+      page,
+      limit,
+      'history.created_at',
+      'history.id',
+    );
+
+    return toPaginatedCaseFileStatusHistoryResponse(
+      result.items,
+      result.pagination,
+    );
+  }
+
+  async findFileDueDateHistory(
+    actor: CaseManagementActor,
+    caseFileId: number,
+    query: CaseFileDueDateHistoryQueryDto,
+  ): Promise<PaginatedCaseFileDueDateHistoryResponseDto> {
+    const scope = await this.resolveScope(actor);
+    await this.assertCaseFileReadScope(
+      this.caseRepository.manager,
+      scope,
+      caseFileId,
+    );
+
+    const qb = this.buildCaseFileDueDateHistoryQuery().andWhere(
+      'history.case_file_id = :caseFileId',
+      { caseFileId },
+    );
+
+    if (query.changed_by !== undefined) {
+      qb.andWhere('history.changed_by = :filterChangedBy', {
+        filterChangedBy: query.changed_by,
+      });
+    }
+
+    this.applyDateFilters(qb, query, 'history.changed_at');
+
+    const { page, limit } = this.normalizePagination(query);
+    const result = await this.paginate(
+      qb,
+      page,
+      limit,
+      'history.changed_at',
+      'history.id',
+    );
+
+    return toPaginatedCaseFileDueDateHistoryResponse(
+      result.items,
+      result.pagination,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Case mutations
+  // ---------------------------------------------------------------------------
+
+  async create(
+    input: CreateCaseInput,
+    actor: CaseManagementActor,
+  ): Promise<CaseResponseDto> {
+    this.assertText(input.title, 'title', 2, 255);
+    this.assertDescription(input.description);
+    this.validateNotes(input.notes);
+    this.validateNotes(input.dueDateNotes);
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      this.assertRoutineMutationRole(scope);
+      this.assertCanManageCases(scope);
+
+      const now = new Date();
+      const numbering = await this.numberingService.nextCaseNumber(now);
+
+      const target = await this.resolveCaseTarget(
+        manager,
+        scope,
+        input.departmentId,
+        input.sectionId,
+        input.assigneeId,
+      );
+
+      await this.caseTypesService.assertActiveForAssignment(
+        input.caseTypeId,
+        target.departmentId,
+        manager,
+      );
+
+      const dueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
+      const classification =
+        input.classification ?? SecurityClassification.INTERNAL;
+
+      const caseRecord = manager.create(Case, {
+        case_number: numbering.case_number,
+        numbering_year: numbering.numbering_year,
+        sequence_no: numbering.sequence_no,
+        case_type_id: input.caseTypeId,
+        classification,
+        title: input.title.trim(),
+        description: this.normalizeDescription(input.description),
+        status: CaseStatus.OPEN,
+        priority: input.priority ?? CasePriority.MEDIUM,
+        department_id: target.departmentId,
+        section_id: target.sectionId,
+        created_by: scope.user.id,
+        assigned_to_id: target.assigneeId,
+        assigned_by_id: target.assigneeId ? scope.user.id : null,
+        assigned_at: target.assigneeId ? now : null,
+        opened_at: now,
+        due_date: dueDate,
+        due_date_notes: this.normalizeNotes(input.dueDateNotes),
+        closed_at: null,
+        reopened_at: null,
+      });
+
+      const saved = await manager.save(Case, caseRecord);
+
+      await this.recordCaseStatusChange(
+        manager,
+        saved.id,
+        null,
+        CaseStatus.OPEN,
+        scope.user.id,
+        'SYSTEM_INITIAL_STATUS',
+        input.notes,
+      );
+
+      if (target.assigneeId) {
+        await this.recordCaseAssignmentChange(
+          manager,
+          saved.id,
+          null,
+          null,
+          null,
+          target.assigneeId,
+          target.departmentId,
+          target.sectionId,
+          scope.user.id,
+          'Case created with an assignee.',
+          input.notes,
+        );
+      }
+
+      // F15: keep the initial history note identical to the persisted parent
+      // note; a generic creation `notes` value is not a due-date note.
+      await this.recordCaseDueDateChange(
+        manager,
+        saved.id,
+        null,
+        dueDate,
+        scope.user.id,
+        'Case created.',
+        saved.due_date_notes ?? undefined,
+      );
+
+      await this.auditService.createCritical(
+        {
+          user_id: scope.user.id,
+          action: 'CASE_DUE_DATE_CHANGED',
+          entity_type: CASE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: 'Case due date set at creation.',
+          old_values: { due_date: null },
+          new_values: { due_date: dueDate ?? null },
+        },
+        manager,
+      );
+
+      if (input.caseTypeId !== undefined) {
+        await this.auditService.createCritical(
+          {
+            user_id: scope.user.id,
+            action: 'CASE_TYPE_CHANGED',
+            entity_type: CASE_AUDIT_ENTITY,
+            entity_id: saved.id,
+            description: 'Case type assigned at creation.',
+            old_values: { case_type_id: null },
+            new_values: { case_type_id: saved.case_type_id },
+          },
+          manager,
+        );
+      }
+
+      if (classification !== SecurityClassification.INTERNAL) {
+        await this.auditService.createCritical(
+          {
+            user_id: scope.user.id,
+            action: 'CLASSIFICATION_CHANGED',
+            entity_type: CASE_AUDIT_ENTITY,
+            entity_id: saved.id,
+            description: 'Case classification set at creation.',
+            old_values: { classification: SecurityClassification.INTERNAL },
+            new_values: { classification },
+          },
+          manager,
+        );
+      }
+
+      await this.auditService.create(
+        {
+          user_id: scope.user.id,
+          action: 'CASE_CREATED',
+          entity_type: CASE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: 'Case created.',
+          old_values: null,
+          new_values: this.caseSnapshot(saved),
+        },
+        manager,
+      );
+
+      return this.loadCaseDetail(manager, scope, saved.id);
+    });
+  }
+
+  async update(
+    caseId: number,
+    input: UpdateCaseInput,
+    actor: CaseManagementActor,
+  ): Promise<CaseResponseDto> {
+    this.validateNotes(input.notes);
+    this.validateNotes(input.dueDateNotes);
+    this.assertDescription(input.description);
+
+    if (
+      input.title === undefined &&
+      input.description === undefined &&
+      input.priority === undefined &&
+      input.caseTypeId === undefined &&
+      input.classification === undefined &&
+      input.dueDate === undefined &&
+      input.dueDateNotes === undefined
+    ) {
+      throw new BadRequestException('At least one Case field is required.');
+    }
+
+    if (input.title !== undefined) {
+      this.assertText(input.title, 'title', 2, 255);
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      this.assertRoutineMutationRole(scope);
+      this.assertCanManageCases(scope);
+
+      const caseRecord = await this.getCaseForMutation(manager, caseId);
+      this.assertCaseWriteScope(caseRecord, scope);
+      this.assertCaseMutable(caseRecord);
+
+      const oldValues = this.caseSnapshot(caseRecord);
+      const oldCaseTypeId = caseRecord.case_type_id ?? null;
+      const oldClassification = caseRecord.classification;
+      const oldDueDate = caseRecord.due_date;
+      const oldDueDateNotes = this.normalizeNotes(caseRecord.due_date_notes);
+
+      if (input.title !== undefined) {
+        caseRecord.title = input.title.trim();
+      }
+      if (input.description !== undefined) {
+        caseRecord.description = this.normalizeDescription(input.description);
+      }
+      if (input.priority !== undefined) {
+        caseRecord.priority = input.priority;
+      }
+
+      if (input.caseTypeId !== undefined) {
+        await this.caseTypesService.assertActiveForAssignment(
+          input.caseTypeId,
+          caseRecord.department_id,
+          manager,
+        );
+        caseRecord.case_type_id = input.caseTypeId;
+      }
+
+      let newDueDate = oldDueDate;
+      if (input.dueDate !== undefined) {
+        newDueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
+        caseRecord.due_date = newDueDate;
+      }
+      if (input.dueDateNotes !== undefined) {
+        caseRecord.due_date_notes = this.normalizeNotes(input.dueDateNotes);
+      }
+
+      if (input.classification !== undefined) {
+        await this.assertCaseClassificationCoversFiles(
+          manager,
+          caseId,
+          input.classification,
+        );
+        caseRecord.classification = input.classification;
+      }
+
+      const saved = await manager.save(Case, caseRecord);
+
+      if (Number(oldCaseTypeId ?? 0) !== Number(saved.case_type_id ?? 0)) {
+        await this.auditService.createCritical(
+          {
+            user_id: scope.user.id,
+            action: 'CASE_TYPE_CHANGED',
+            entity_type: CASE_AUDIT_ENTITY,
+            entity_id: saved.id,
+            description: `Case type changed from ${oldCaseTypeId ?? 'none'} to ${
+              saved.case_type_id ?? 'none'
+            }.`,
+            old_values: { case_type_id: oldCaseTypeId },
+            new_values: { case_type_id: saved.case_type_id ?? null },
+          },
+          manager,
+        );
+      }
+
+      if (oldClassification !== saved.classification) {
+        await this.auditService.createCritical(
+          {
+            user_id: scope.user.id,
+            action: 'CLASSIFICATION_CHANGED',
+            entity_type: CASE_AUDIT_ENTITY,
+            entity_id: saved.id,
+            description: `Case classification changed from ${oldClassification} to ${saved.classification}.`,
+            old_values: { classification: oldClassification },
+            new_values: { classification: saved.classification },
+          },
+          manager,
+        );
+      }
+
+      const savedDueDate = saved.due_date ?? null;
+      const savedDueDateNotes = this.normalizeNotes(saved.due_date_notes);
+      const dueDateChanged = !this.sameDate(oldDueDate, savedDueDate);
+      const dueDateNotesChanged = savedDueDateNotes !== oldDueDateNotes;
+
+      // F15: append a history row when either the date or its notes changed.
+      // The notes stored on the parent are the exact notes written to history;
+      // the generic `notes` field is not a due-date note and never substituted.
+      if (dueDateChanged || dueDateNotesChanged) {
+        await this.recordCaseDueDateChange(
+          manager,
+          saved.id,
+          oldDueDate,
+          savedDueDate,
+          scope.user.id,
+          'Case due date updated.',
+          savedDueDateNotes ?? undefined,
+        );
+      }
+
+      // Existing critical audit behaviour is unchanged: it remains scoped to
+      // an actual due-date value change (notes-only edits do not emit it).
+      if (dueDateChanged) {
+        await this.auditService.createCritical(
+          {
+            user_id: scope.user.id,
+            action: 'CASE_DUE_DATE_CHANGED',
+            entity_type: CASE_AUDIT_ENTITY,
+            entity_id: saved.id,
+            description: 'Case due date changed.',
+            old_values: { due_date: oldDueDate ?? null },
+            new_values: { due_date: savedDueDate },
+          },
+          manager,
+        );
+      }
+
+      await this.auditService.create(
+        {
+          user_id: scope.user.id,
+          action: 'CASE_UPDATED',
+          entity_type: CASE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: 'Case details updated.',
+          old_values: oldValues,
+          new_values: this.caseSnapshot(saved),
+        },
+        manager,
+      );
+
+      return this.loadCaseDetail(manager, scope, saved.id);
+    });
+  }
+
+  async assign(
+    input: AssignCaseInput,
+    actor: CaseManagementActor,
+  ): Promise<CaseResponseDto> {
+    this.validateReason(input.reason, 'An assignment reason is required.');
+    this.validateNotes(input.notes);
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      this.assertRoutineMutationRole(scope);
+      this.assertCanManageCases(scope);
+
+      const caseRecord = await this.getCaseForMutation(manager, input.caseId);
+      this.assertCaseWriteScope(caseRecord, scope);
+      this.assertCaseMutable(caseRecord);
+
+      const departmentChanged =
+        input.departmentId !== undefined &&
+        Number(input.departmentId) !== Number(caseRecord.department_id);
+      const effectiveSectionId =
+        input.sectionId ??
+        (departmentChanged ? undefined : (caseRecord.section_id ?? undefined));
+
+      const target = await this.resolveCaseTarget(
+        manager,
+        scope,
+        input.departmentId ?? caseRecord.department_id,
+        effectiveSectionId,
+        input.assigneeId,
+      );
+
+      if (
+        Number(target.assigneeId) === Number(caseRecord.assigned_to_id) &&
+        Number(target.departmentId) === Number(caseRecord.department_id) &&
+        Number(target.sectionId ?? 0) === Number(caseRecord.section_id ?? 0)
+      ) {
+        throw new BadRequestException(
+          'The Case is already assigned to this User, Department, and Section.',
+        );
+      }
+
+      const oldValues = this.caseSnapshot(caseRecord);
+      const oldAssigneeId = caseRecord.assigned_to_id;
+      const oldDepartmentId = caseRecord.department_id;
+      const oldSectionId = caseRecord.section_id;
+
+      caseRecord.assigned_to_id = target.assigneeId;
+      caseRecord.assigned_by_id = scope.user.id;
+      caseRecord.assigned_at = new Date();
+      caseRecord.department_id = target.departmentId;
+      caseRecord.section_id = target.sectionId;
+      // case_type_id is intentionally preserved when the Department changes.
+      if (departmentChanged && caseRecord.case_type_id) {
+        await this.caseTypesService.assertActiveForAssignment(
+          caseRecord.case_type_id,
+          target.departmentId,
+          manager,
+        );
+      }
+
+      const saved = await manager.save(Case, caseRecord);
+
+      await this.recordCaseAssignmentChange(
+        manager,
+        saved.id,
+        oldAssigneeId,
+        oldDepartmentId,
+        oldSectionId,
+        target.assigneeId,
+        target.departmentId,
+        target.sectionId,
+        scope.user.id,
+        input.reason,
+        input.notes,
+      );
+
+      await this.auditService.create(
+        {
+          user_id: scope.user.id,
+          action: 'CASE_ASSIGNED',
+          entity_type: CASE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: 'Case assignment changed.',
+          old_values: oldValues,
+          new_values: this.caseSnapshot(saved),
+        },
+        manager,
+      );
+
+      return this.loadCaseDetail(manager, scope, saved.id);
+    });
+  }
+
+  async unassign(
+    input: UnassignCaseInput,
+    actor: CaseManagementActor,
+  ): Promise<CaseResponseDto> {
+    this.validateReason(input.reason, 'An unassignment reason is required.');
+    this.validateNotes(input.notes);
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      this.assertRoutineMutationRole(scope);
+      this.assertCanManageCases(scope);
+
+      const caseRecord = await this.getCaseForMutation(manager, input.caseId);
+      this.assertCaseWriteScope(caseRecord, scope);
+      this.assertCaseMutable(caseRecord);
+
+      if (caseRecord.assigned_to_id === null) {
+        throw new BadRequestException('The Case has no active Assignee.');
+      }
+
+      const oldValues = this.caseSnapshot(caseRecord);
+      const oldAssigneeId = caseRecord.assigned_to_id;
+
+      caseRecord.assigned_to_id = null;
+      caseRecord.assigned_by_id = scope.user.id;
+      caseRecord.assigned_at = new Date();
+
+      const saved = await manager.save(Case, caseRecord);
+
+      await this.recordCaseAssignmentChange(
+        manager,
+        saved.id,
+        oldAssigneeId,
+        saved.department_id,
+        saved.section_id,
+        null,
+        saved.department_id,
+        saved.section_id,
+        scope.user.id,
+        input.reason,
+        input.notes,
+      );
+
+      await this.auditService.create(
+        {
+          user_id: scope.user.id,
+          action: 'CASE_UNASSIGNED',
+          entity_type: CASE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: 'Case assignment ended.',
+          old_values: oldValues,
+          new_values: this.caseSnapshot(saved),
+        },
+        manager,
+      );
+
+      return this.loadCaseDetail(manager, scope, saved.id);
+    });
+  }
+
+  async changeStatus(
+    input: ChangeCaseStatusInput,
+    actor: CaseManagementActor,
+  ): Promise<CaseResponseDto> {
+    this.validateReason(input.reason, 'A status change reason is required.');
+    this.validateNotes(input.notes);
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      this.assertRoutineMutationRole(scope);
+      this.assertCanManageCases(scope);
+
+      const caseRecord = await this.getCaseForMutation(manager, input.caseId);
+      this.assertCaseWriteScope(caseRecord, scope);
+
+      if (caseRecord.status === input.status) {
+        throw new BadRequestException(
+          `The Case is already ${caseRecord.status}.`,
+        );
+      }
+
+      const allowed = CASE_TRANSITIONS[caseRecord.status] ?? [];
+      if (!allowed.includes(input.status)) {
+        throw new BadRequestException(
+          `Cannot change Case status from ${caseRecord.status} to ${input.status}.`,
+        );
+      }
+
+      const oldStatus = caseRecord.status;
+      const oldValues = this.caseSnapshot(caseRecord);
+      const now = new Date();
+
+      caseRecord.status = input.status;
+
+      if (input.status === CaseStatus.CLOSED) {
+        caseRecord.closed_at = now;
+      } else if (input.status === CaseStatus.REOPENED) {
+        caseRecord.closed_at = null;
+        caseRecord.reopened_at = now;
+      }
+
+      const saved = await manager.save(Case, caseRecord);
+
+      await this.recordCaseStatusChange(
+        manager,
+        saved.id,
+        oldStatus,
+        input.status,
+        scope.user.id,
+        input.reason,
+        input.notes,
+      );
+
+      await this.auditService.create(
+        {
+          user_id: scope.user.id,
+          action: 'CASE_STATUS_CHANGED',
+          entity_type: CASE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: `Case status changed from ${oldStatus} to ${input.status}.`,
+          old_values: oldValues,
+          new_values: this.caseSnapshot(saved),
+        },
+        manager,
+      );
+
+      return this.loadCaseDetail(manager, scope, saved.id);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Case file mutations
+  // ---------------------------------------------------------------------------
+
+  async createCaseFile(
+    input: CreateCaseFileInput,
+    actor: CaseManagementActor,
+  ): Promise<CaseFileResponseDto> {
+    this.assertText(input.fileName, 'file_name', 1, 255);
+    this.assertDescription(input.description);
+    this.validateNotes(input.notes);
+    this.validateNotes(input.dueDateNotes);
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      this.assertRoutineMutationRole(scope);
+
+      const caseRecord = await this.getCaseForMutation(manager, input.caseId);
+      this.assertCaseWriteScope(caseRecord, scope);
+      // A Case is a permanent parent; closed/cancelled Cases still accept
+      // Case Files, so assertCaseMutable is intentionally not called here.
+
+      const numbering = await this.numberingService.nextCaseFileNumber(
+        caseRecord.numbering_year,
+        caseRecord.sequence_no,
+      );
+      const dueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
+      const parentClassification =
+        caseRecord.classification ?? SecurityClassification.INTERNAL;
+      const classification = input.classification ?? parentClassification;
+      assertClassificationAtLeast(
+        parentClassification,
+        classification,
+        'Case File classification',
+      );
+
+      // H2: only NEW Case Files receive a generated canonical number. The
+      // caller's legacy `file_reference` is deliberately ignored here, and no
+      // update path in this service rewrites file_number/file_reference.
+      // Historical (official) values copied by the Step 10 backfill remain
+      // untouched; the forward numbering migration only reports anomalies.
+      const caseFile = manager.create(CaseFile, {
+        case_id: caseRecord.id,
+        file_reference: numbering.file_number,
+        sequence_no: numbering.sequence_no,
+        file_number: numbering.file_number,
+        file_name: input.fileName.trim(),
+        description: this.normalizeDescription(input.description),
+        category: input.category ?? CaseFileCategory.DOCUMENT,
+        due_date: dueDate,
+        due_date_notes: this.normalizeNotes(input.dueDateNotes),
+        classification,
+        status: CaseFileStatus.DRAFT,
+        created_by: scope.user.id,
+        updated_by: scope.user.id,
+        archived_by: null,
+        archived_at: null,
+      });
+
+      const saved = await manager.save(CaseFile, caseFile);
+
+      await this.recordCaseFileStatusChange(
+        manager,
+        saved.id,
+        null,
+        CaseFileStatus.DRAFT,
+        scope.user.id,
+        'SYSTEM_INITIAL_STATUS',
+        input.notes,
+      );
+
+      // F15: keep the initial history note identical to the persisted parent
+      // note; a generic creation `notes` value is not a due-date note.
+      await this.recordCaseFileDueDateChange(
+        manager,
+        saved.id,
+        null,
+        dueDate,
+        scope.user.id,
+        'Case File created.',
+        saved.due_date_notes ?? undefined,
+      );
+
+      await this.auditService.createCritical(
+        {
+          user_id: scope.user.id,
+          action: 'CASE_FILE_DUE_DATE_CHANGED',
+          entity_type: CASE_FILE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: 'Case File due date set at creation.',
+          old_values: { due_date: null },
+          new_values: { due_date: dueDate ?? null },
+        },
+        manager,
+      );
+
+      await this.auditService.create(
+        {
+          user_id: scope.user.id,
+          action: 'CASE_FILE_CREATED',
+          entity_type: CASE_FILE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: 'Case file added.',
+          old_values: null,
+          new_values: this.caseFileSnapshot(saved),
+        },
+        manager,
+      );
+
+      return this.loadCaseFileDetail(manager, scope, saved.id);
+    });
+  }
+
+  async updateCaseFile(
+    input: UpdateCaseFileInput,
+    actor: CaseManagementActor,
+  ): Promise<CaseFileResponseDto> {
+    this.validateNotes(input.notes);
+    this.validateNotes(input.dueDateNotes);
+    this.assertDescription(input.description);
+
+    if (
+      input.fileName === undefined &&
+      input.description === undefined &&
+      input.category === undefined &&
+      input.dueDate === undefined &&
+      input.dueDateNotes === undefined &&
+      input.classification === undefined
+    ) {
+      throw new BadRequestException(
+        'At least one Case File field is required.',
+      );
+    }
+
+    if (input.fileName !== undefined) {
+      this.assertText(input.fileName, 'file_name', 1, 255);
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      this.assertRoutineMutationRole(scope);
+
+      const caseFile = await this.getCaseFileForMutation(
+        manager,
+        input.caseFileId,
+      );
+      const caseRecord = await this.getCaseById(manager, caseFile.case_id);
+
+      this.assertCaseWriteScope(caseRecord, scope);
+
+      const canManage = CASE_MANAGEMENT_ROLES.includes(scope.roleCode);
+      if (!canManage && Number(caseFile.created_by) !== Number(scope.user.id)) {
+        throw new ForbiddenException(
+          'Only the creator or a Case Manager can update this Case File.',
+        );
+      }
+
+      if (!CASE_FILE_METADATA_MUTABLE_STATUSES.includes(caseFile.status)) {
+        throw new BadRequestException(
+          `A ${caseFile.status} Case File cannot be updated.`,
+        );
+      }
+
+      const oldValues = this.caseFileSnapshot(caseFile);
+      const oldDueDate = caseFile.due_date;
+      const oldDueDateNotes = this.normalizeNotes(caseFile.due_date_notes);
+      const oldClassification = caseFile.classification;
+
+      if (input.fileName !== undefined) {
+        caseFile.file_name = input.fileName.trim();
+      }
+      if (input.description !== undefined) {
+        caseFile.description = this.normalizeDescription(input.description);
+      }
+      if (input.category !== undefined) {
+        caseFile.category = input.category;
+      }
+
+      let newDueDate = oldDueDate;
+      if (input.dueDate !== undefined) {
+        newDueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
+        caseFile.due_date = newDueDate;
+      }
+      if (input.dueDateNotes !== undefined) {
+        caseFile.due_date_notes = this.normalizeNotes(input.dueDateNotes);
+      }
+
+      if (input.classification !== undefined) {
+        const parentClassification =
+          caseRecord.classification ?? SecurityClassification.INTERNAL;
+        assertClassificationAtLeast(
+          parentClassification,
+          input.classification,
+          'Case File classification',
+        );
+        caseFile.classification = input.classification;
+      }
+      caseFile.updated_by = scope.user.id;
+
+      const saved = await manager.save(CaseFile, caseFile);
+
+      const savedDueDate = saved.due_date ?? null;
+      const savedDueDateNotes = this.normalizeNotes(saved.due_date_notes);
+      const dueDateChanged = !this.sameDate(oldDueDate, savedDueDate);
+      const dueDateNotesChanged = savedDueDateNotes !== oldDueDateNotes;
+
+      // F15: append a history row when either the date or its notes changed.
+      // History notes mirror the notes persisted on the Case File itself.
+      if (dueDateChanged || dueDateNotesChanged) {
+        await this.recordCaseFileDueDateChange(
+          manager,
+          saved.id,
+          oldDueDate,
+          savedDueDate,
+          scope.user.id,
+          'Case File due date updated.',
+          savedDueDateNotes ?? undefined,
+        );
+      }
+
+      // Existing critical audit behaviour is unchanged: it remains scoped to
+      // an actual due-date value change (notes-only edits do not emit it).
+      if (dueDateChanged) {
+        await this.auditService.createCritical(
+          {
+            user_id: scope.user.id,
+            action: 'CASE_FILE_DUE_DATE_CHANGED',
+            entity_type: CASE_FILE_AUDIT_ENTITY,
+            entity_id: saved.id,
+            description: 'Case File due date changed.',
+            old_values: { due_date: oldDueDate ?? null },
+            new_values: { due_date: savedDueDate },
+          },
+          manager,
+        );
+      }
+
+      if (oldClassification !== saved.classification) {
+        await this.auditService.createCritical(
+          {
+            user_id: scope.user.id,
+            action: 'CASE_FILE_CLASSIFICATION_CHANGED',
+            entity_type: CASE_FILE_AUDIT_ENTITY,
+            entity_id: saved.id,
+            description: `Case File classification changed from ${oldClassification} to ${saved.classification}.`,
+            old_values: { classification: oldClassification },
+            new_values: { classification: saved.classification },
+          },
+          manager,
+        );
+      }
+
+      await this.auditService.create(
+        {
+          user_id: scope.user.id,
+          action: 'CASE_FILE_UPDATED',
+          entity_type: CASE_FILE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: 'Case file metadata updated.',
+          old_values: oldValues,
+          new_values: this.caseFileSnapshot(saved),
+        },
+        manager,
+      );
+
+      return this.loadCaseFileDetail(manager, scope, saved.id);
+    });
+  }
+
+  async changeCaseFileStatus(
+    input: ChangeCaseFileStatusInput,
+    actor: CaseManagementActor,
+  ): Promise<CaseFileResponseDto> {
+    this.validateReason(input.reason, 'A Case File status reason is required.');
+    this.validateNotes(input.notes);
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      this.assertRoutineMutationRole(scope);
+
+      const caseFile = await this.getCaseFileForMutation(
+        manager,
+        input.caseFileId,
+      );
+      const caseRecord = await this.getCaseById(manager, caseFile.case_id);
+
+      this.assertCaseWriteScope(caseRecord, scope);
+
+      if (caseFile.status === input.status) {
+        throw new BadRequestException(
+          `The Case File is already ${caseFile.status}.`,
+        );
+      }
+
+      const allowed = CASE_FILE_TRANSITIONS[caseFile.status] ?? [];
+      if (!allowed.includes(input.status)) {
+        throw new BadRequestException(
+          `Cannot change Case File status from ${caseFile.status} to ${input.status}.`,
+        );
+      }
+
+      this.assertCaseFileStatusPermission(input.status, scope);
+
+      const oldStatus = caseFile.status;
+      const oldValues = this.caseFileSnapshot(caseFile);
+
+      caseFile.status = input.status;
+      caseFile.updated_by = scope.user.id;
+
+      if (input.status === CaseFileStatus.ARCHIVED) {
+        caseFile.archived_by = scope.user.id;
+        caseFile.archived_at = new Date();
+      } else {
+        caseFile.archived_by = null;
+        caseFile.archived_at = null;
+      }
+
+      const saved = await manager.save(CaseFile, caseFile);
+
+      await this.recordCaseFileStatusChange(
+        manager,
+        saved.id,
+        oldStatus,
+        input.status,
+        scope.user.id,
+        input.reason,
+        input.notes,
+      );
+
+      const auditAction =
+        input.status === CaseFileStatus.ARCHIVED
+          ? 'CASE_FILE_ARCHIVED'
+          : input.status === CaseFileStatus.ACTIVE
+            ? 'CASE_FILE_RESTORED'
+            : 'CASE_FILE_STATUS_CHANGED';
+
+      await this.auditService.create(
+        {
+          user_id: scope.user.id,
+          action: auditAction,
+          entity_type: CASE_FILE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: `Case File status changed from ${oldStatus} to ${input.status}.`,
+          old_values: oldValues,
+          new_values: this.caseFileSnapshot(saved),
+        },
+        manager,
+      );
+
+      return this.loadCaseFileDetail(manager, scope, saved.id);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scope resolution and access control
+  // ---------------------------------------------------------------------------
+
+  private async resolveScope(
+    actor: CaseManagementActor,
+    manager?: EntityManager,
+  ): Promise<CaseScope> {
+    const entityManager = manager ?? this.caseRepository.manager;
+    const user = await this.getActiveUser(entityManager, actor.userId);
+
+    if (user.role?.code !== actor.roleCode) {
+      throw new ForbiddenException(
+        'The authenticated role does not match the current user record.',
+      );
+    }
+
+    const roleCode = user.role.code;
+    const unrestricted = roleCode === SYSTEM_ADMINISTRATOR;
+
+    if (unrestricted) {
+      return {
+        user,
+        roleCode,
+        departmentId: actor.departmentId ?? null,
+        sectionId: null,
+        unrestricted,
+      };
+    }
+
+    if (!actor.departmentId) {
+      throw new ForbiddenException(
+        'Your account has no Department scope for case management.',
+      );
+    }
+
+    const departmentIds: number[] = [];
+    const activeDepartmentAssignment =
+      await this.findActiveDepartmentAssignment(entityManager, user.id);
+
+    if (activeDepartmentAssignment) {
+      departmentIds.push(Number(activeDepartmentAssignment.department_id));
+    }
+
+    if (roleCode === ASSISTANT_SECRETARY) {
+      const activeMapping = await this.findActiveMapping(
+        entityManager,
+        user.id,
+      );
+
+      if (activeMapping) {
+        departmentIds.push(Number(activeMapping.department_id));
+      }
+    } else if (user.departmentId) {
+      departmentIds.push(Number(user.departmentId));
+    }
+
+    if (!departmentIds.includes(Number(actor.departmentId))) {
+      throw new ForbiddenException(
+        'Your active assignment does not match your Department scope.',
+      );
+    }
+
+    let sectionId: number | null = null;
+
+    if (SECTION_SCOPED_ROLES.includes(roleCode)) {
+      const activeSection = await this.findActiveSectionAssignment(
+        entityManager,
+        user.id,
+      );
+
+      if (!activeSection) {
+        throw new ForbiddenException(
+          'Your account has no active Section assignment for case management.',
+        );
+      }
+
+      const section = await this.getSectionById(
+        entityManager,
+        activeSection.section_id,
+      );
+
+      if (
+        !section.is_active ||
+        Number(section.department_id) !== Number(actor.departmentId)
+      ) {
+        throw new ForbiddenException(
+          'Your active Section is outside your Department scope.',
+        );
+      }
+
+      sectionId = section.id;
+    }
+
+    return {
+      user,
+      roleCode,
+      departmentId: Number(actor.departmentId),
+      sectionId,
+      unrestricted,
+    };
+  }
+
+  private async applyCaseScopeFilters(
+    qb: SelectQueryBuilder<Case>,
+    scope: CaseScope,
+    filters: CaseQueryDto,
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (!scope.unrestricted) {
+      qb.andWhere('caseRecord.department_id = :scopeDepartmentId', {
+        scopeDepartmentId: scope.departmentId,
+      });
+
+      if (scope.roleCode === STAFF) {
+        qb.andWhere('caseRecord.assigned_to_id = :scopeUserId', {
+          scopeUserId: scope.user.id,
+        });
+      } else if (SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
+        qb.andWhere(
+          '(caseRecord.assigned_to_id = :scopeUserId OR caseRecord.section_id = :scopeSectionId)',
+          {
+            scopeUserId: scope.user.id,
+            scopeSectionId: scope.sectionId,
+          },
+        );
+      }
+    }
+
+    if (filters.department_id !== undefined) {
+      if (
+        !scope.unrestricted &&
+        Number(filters.department_id) !== Number(scope.departmentId)
+      ) {
+        throw new ForbiddenException(
+          'The requested Department is outside your permitted scope.',
+        );
+      }
+
+      await this.getActiveDepartment(
+        manager ?? this.caseRepository.manager,
+        filters.department_id,
+      );
+      qb.andWhere('caseRecord.department_id = :filterDepartmentId', {
+        filterDepartmentId: filters.department_id,
+      });
+    }
+
+    if (filters.section_id !== undefined) {
+      const section = await this.getActiveSection(
+        manager ?? this.caseRepository.manager,
+        filters.section_id,
+      );
+
+      if (
+        !scope.unrestricted &&
+        Number(section.department_id) !== Number(scope.departmentId)
+      ) {
+        throw new ForbiddenException(
+          'The requested Section is outside your permitted scope.',
+        );
+      }
+
+      qb.andWhere('caseRecord.section_id = :filterSectionId', {
+        filterSectionId: filters.section_id,
+      });
+    }
+
+    if (filters.assignee_id !== undefined) {
+      const assignee = await this.getActiveUser(
+        manager ?? this.caseRepository.manager,
+        filters.assignee_id,
+      );
+
+      if (
+        scope.roleCode === STAFF &&
+        Number(assignee.id) !== Number(scope.user.id)
+      ) {
+        throw new ForbiddenException(
+          'Staff members may only view Cases assigned to themselves.',
+        );
+      }
+
+      if (
+        !scope.unrestricted &&
+        Number(assignee.departmentId) !== Number(scope.departmentId)
+      ) {
+        throw new ForbiddenException(
+          'The requested Assignee is outside your permitted scope.',
+        );
+      }
+
+      qb.andWhere('caseRecord.assigned_to_id = :filterAssigneeId', {
+        filterAssigneeId: filters.assignee_id,
+      });
+    }
+
+    if (filters.created_by !== undefined) {
+      const creator = await this.getActiveUser(
+        manager ?? this.caseRepository.manager,
+        filters.created_by,
+      );
+
+      if (
+        !scope.unrestricted &&
+        Number(creator.departmentId) !== Number(scope.departmentId)
+      ) {
+        throw new ForbiddenException(
+          'The requested Creator is outside your permitted scope.',
+        );
+      }
+
+      qb.andWhere('caseRecord.created_by = :filterCreatorId', {
+        filterCreatorId: filters.created_by,
+      });
+    }
+
+    if (filters.case_number !== undefined) {
+      qb.andWhere(
+        `LOWER(caseRecord.case_number) LIKE :filterCaseNumber ${LIKE_ESCAPE_CLAUSE}`,
+        { filterCaseNumber: buildEscapedLikePattern(filters.case_number) },
+      );
+    }
+
+    if (filters.title !== undefined) {
+      qb.andWhere(
+        `LOWER(caseRecord.title) LIKE :filterCaseTitle ${LIKE_ESCAPE_CLAUSE}`,
+        { filterCaseTitle: buildEscapedLikePattern(filters.title) },
+      );
+    }
+  }
+
+  private async applyCaseFileScopeFilters(
+    qb: SelectQueryBuilder<CaseFile>,
+    scope: CaseScope,
+    filters: CaseFileQueryDto,
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (!scope.unrestricted) {
+      qb.andWhere('fileCase.department_id = :scopeDepartmentId', {
+        scopeDepartmentId: scope.departmentId,
+      });
+
+      if (scope.roleCode === STAFF) {
+        qb.andWhere('fileCase.assigned_to_id = :scopeUserId', {
+          scopeUserId: scope.user.id,
+        });
+      } else if (SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
+        qb.andWhere(
+          '(fileCase.assigned_to_id = :scopeUserId OR fileCase.section_id = :scopeSectionId)',
+          {
+            scopeUserId: scope.user.id,
+            scopeSectionId: scope.sectionId,
+          },
+        );
+      }
+    }
+
+    if (filters.case_id !== undefined) {
+      await this.getCaseById(
+        manager ?? this.caseRepository.manager,
+        filters.case_id,
+      );
+      qb.andWhere('file.case_id = :filterCaseId', {
+        filterCaseId: filters.case_id,
+      });
+    }
+
+    if (filters.department_id !== undefined) {
+      if (
+        !scope.unrestricted &&
+        Number(filters.department_id) !== Number(scope.departmentId)
+      ) {
+        throw new ForbiddenException(
+          'The requested Department is outside your permitted scope.',
+        );
+      }
+
+      qb.andWhere('fileCase.department_id = :filterDepartmentId', {
+        filterDepartmentId: filters.department_id,
+      });
+    }
+
+    if (filters.section_id !== undefined) {
+      const section = await this.getActiveSection(
+        manager ?? this.caseRepository.manager,
+        filters.section_id,
+      );
+
+      if (
+        !scope.unrestricted &&
+        Number(section.department_id) !== Number(scope.departmentId)
+      ) {
+        throw new ForbiddenException(
+          'The requested Section is outside your permitted scope.',
+        );
+      }
+
+      qb.andWhere('fileCase.section_id = :filterSectionId', {
+        filterSectionId: filters.section_id,
+      });
+    }
+
+    if (filters.created_by !== undefined) {
+      const creator = await this.getActiveUser(
+        manager ?? this.caseRepository.manager,
+        filters.created_by,
+      );
+
+      if (
+        !scope.unrestricted &&
+        Number(creator.departmentId) !== Number(scope.departmentId)
+      ) {
+        throw new ForbiddenException(
+          'The requested Creator is outside your permitted scope.',
+        );
+      }
+
+      qb.andWhere('file.created_by = :filterCreatorId', {
+        filterCreatorId: filters.created_by,
+      });
+    }
+
+    if (filters.file_number !== undefined) {
+      qb.andWhere(
+        `LOWER(file.file_number) LIKE :filterFileNumber ${LIKE_ESCAPE_CLAUSE}`,
+        { filterFileNumber: buildEscapedLikePattern(filters.file_number) },
+      );
+    }
+
+    if (filters.file_name !== undefined) {
+      qb.andWhere(
+        `LOWER(file.file_name) LIKE :filterFileName ${LIKE_ESCAPE_CLAUSE}`,
+        { filterFileName: buildEscapedLikePattern(filters.file_name) },
+      );
+    }
+  }
+
+  private assertCaseWriteScope(caseRecord: Case, scope: CaseScope): void {
+    if (scope.unrestricted) {
+      return;
+    }
+
+    if (Number(caseRecord.department_id) !== Number(scope.departmentId)) {
+      throw new ForbiddenException(
+        'The Case is outside your Department scope.',
+      );
+    }
+
+    const assignedToSelf =
+      caseRecord.assigned_to_id !== null &&
+      Number(caseRecord.assigned_to_id) === Number(scope.user.id);
+
+    if (scope.roleCode === STAFF) {
+      if (!assignedToSelf) {
+        throw new ForbiddenException(
+          'Staff may access only Cases assigned to them.',
+        );
+      }
+      return;
+    }
+
+    if (SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
+      const inOwnSection =
+        caseRecord.section_id !== null &&
+        scope.sectionId !== null &&
+        Number(caseRecord.section_id) === Number(scope.sectionId);
+
+      if (!assignedToSelf && !inOwnSection) {
+        throw new ForbiddenException(
+          'The Case is outside your assignment scope.',
+        );
+      }
+    }
+  }
+
+  private assertCanManageCases(scope: CaseScope): void {
+    if (!CASE_MANAGEMENT_ROLES.includes(scope.roleCode)) {
+      throw new ForbiddenException(
+        'Your role cannot manage Cases or Case File lifecycles.',
+      );
+    }
+  }
+
+  private assertCaseMutable(caseRecord: Case): void {
+    if (
+      caseRecord.status === CaseStatus.CLOSED ||
+      caseRecord.status === CaseStatus.CANCELLED
+    ) {
+      throw new BadRequestException(
+        `A ${caseRecord.status} Case cannot be modified.`,
+      );
+    }
+  }
+
+  /** Block system/executive roles from all routine case management mutations. */
+  private assertRoutineMutationRole(scope: CaseScope): void {
+    if (
+      scope.roleCode === SYSTEM_ADMINISTRATOR ||
+      scope.roleCode === EXECUTIVE_OFFICER
+    ) {
+      throw new ForbiddenException(
+        'System and Executive roles cannot perform routine Case or Case File mutations.',
+      );
+    }
+
+    if (!ROUTINE_MUTATION_ROLES.includes(scope.roleCode)) {
+      throw new ForbiddenException(
+        'Your role cannot perform Case or Case File mutations.',
+      );
+    }
+  }
+
+  private assertCaseFileStatusPermission(
+    status: CaseFileStatus,
+    scope: CaseScope,
+  ): void {
+    if (
+      CASE_FILE_APPROVAL_STATUSES.includes(status) &&
+      !CASE_MANAGEMENT_ROLES.includes(scope.roleCode)
+    ) {
+      throw new ForbiddenException(
+        `Only an Officer or Assistant Secretary may move a Case File to ${status}.`,
+      );
+    }
+  }
+
+  /** A Case classification must remain at least as strict as its Case Files. */
+  private async assertCaseClassificationCoversFiles(
+    manager: EntityManager,
+    caseId: number,
+    newClassification: SecurityClassification,
+  ): Promise<void> {
+    const files = await manager.getRepository(CaseFile).find({
+      where: { case_id: caseId },
+      select: ['id', 'classification'],
+    });
+
+    for (const file of files) {
+      assertClassificationAtLeast(
+        file.classification ?? SecurityClassification.INTERNAL,
+        newClassification,
+        `Case classification must remain at least as strict as Case File ${file.id}`,
+      );
+    }
+  }
+
+  private sameDate(left: Date | null, right: Date | null): boolean {
+    if (left === null || right === null) {
+      return left === right;
+    }
+
+    return left.getTime() === right.getTime();
+  }
+
+  private async assertCaseReadScope(
+    manager: EntityManager,
+    scope: CaseScope,
+    caseId: number,
+  ): Promise<void> {
+    const caseRecord = await this.getCaseById(manager, caseId);
+    this.assertCaseWriteScope(caseRecord, scope);
+  }
+
+  private async assertCaseFileReadScope(
+    manager: EntityManager,
+    scope: CaseScope,
+    caseFileId: number,
+  ): Promise<void> {
+    const caseFile = await this.getCaseFileById(manager, caseFileId);
+    const caseRecord = await this.getCaseById(manager, caseFile.case_id);
+    this.assertCaseWriteScope(caseRecord, scope);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Case target validation
+  // ---------------------------------------------------------------------------
+
+  private async resolveCaseTarget(
+    manager: EntityManager,
+    scope: CaseScope,
+    departmentIdInput?: number,
+    sectionIdInput?: number,
+    assigneeIdInput?: number,
+  ): Promise<ValidatedCaseTarget> {
+    let departmentId: number;
+
+    if (departmentIdInput !== undefined) {
+      departmentId = departmentIdInput;
+    } else if (assigneeIdInput !== undefined) {
+      const assignee = await this.getActiveUser(manager, assigneeIdInput);
+      departmentId = assignee.departmentId;
+    } else if (scope.departmentId) {
+      departmentId = scope.departmentId;
+    } else {
+      throw new BadRequestException(
+        'A Department is required to create or assign a Case.',
+      );
+    }
+
+    if (
+      !scope.unrestricted &&
+      Number(departmentId) !== Number(scope.departmentId)
+    ) {
+      throw new ForbiddenException(
+        'The target Department is outside your permitted scope.',
+      );
+    }
+
+    const department = await this.getActiveDepartment(manager, departmentId);
+    let sectionId: number | null = null;
+
+    if (sectionIdInput !== undefined) {
+      const section = await this.getActiveSection(manager, sectionIdInput);
+
+      if (Number(section.department_id) !== Number(department.id)) {
+        throw new BadRequestException(
+          'The target Section must belong to the target Department.',
+        );
+      }
+
+      sectionId = section.id;
+    }
+
+    let assigneeId: number | null = null;
+
+    if (assigneeIdInput !== undefined) {
+      const assignee = await this.getActiveUser(manager, assigneeIdInput);
+      const departmentIds: number[] = [];
+
+      if (assignee.departmentId) {
+        departmentIds.push(Number(assignee.departmentId));
+      }
+
+      const activeDepartmentAssignment =
+        await this.findActiveDepartmentAssignment(manager, assignee.id);
+
+      if (activeDepartmentAssignment) {
+        departmentIds.push(Number(activeDepartmentAssignment.department_id));
+      }
+
+      if (assignee.role?.code === ASSISTANT_SECRETARY) {
+        const activeMapping = await this.findActiveMapping(
+          manager,
+          assignee.id,
+        );
+
+        if (activeMapping) {
+          departmentIds.push(Number(activeMapping.department_id));
+        }
+      }
+
+      if (!departmentIds.includes(Number(department.id))) {
+        throw new BadRequestException(
+          'The target User has no active assignment to the target Department.',
+        );
+      }
+
+      if (sectionId !== null) {
+        const activeSection = await this.findActiveSectionAssignment(
+          manager,
+          assignee.id,
+        );
+
+        if (
+          !activeSection ||
+          Number(activeSection.section_id) !== Number(sectionId)
+        ) {
+          throw new BadRequestException(
+            'The target User has no active assignment to the target Section.',
+          );
+        }
+      }
+
+      assigneeId = assignee.id;
+    }
+
+    return {
+      assigneeId,
+      departmentId: department.id,
+      sectionId,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Query builders and detail loading
+  // ---------------------------------------------------------------------------
+
+  private buildCaseQuery(manager?: EntityManager): SelectQueryBuilder<Case> {
+    const repository = manager
+      ? manager.getRepository(Case)
+      : this.caseRepository;
+
+    return repository
+      .createQueryBuilder('caseRecord')
+      .leftJoin('caseRecord.caseType', 'caseType')
+      .addSelect([
+        'caseType.id',
+        'caseType.code',
+        'caseType.name',
+        'caseType.is_active',
+      ])
+      .leftJoin('caseRecord.department', 'department')
+      .addSelect(this.safeDepartmentSelect('department'))
+      .leftJoin('caseRecord.section', 'section')
+      .addSelect(this.safeSectionSelect('section'))
+      .leftJoin('caseRecord.creator', 'creator')
+      .addSelect(this.safeUserSelect('creator'))
+      .leftJoin('creator.role', 'creatorRole')
+      .addSelect(['creatorRole.id', 'creatorRole.code'])
+      .leftJoin('caseRecord.assignee', 'assignee')
+      .addSelect(this.safeUserSelect('assignee'))
+      .leftJoin('assignee.role', 'assigneeRole')
+      .addSelect(['assigneeRole.id', 'assigneeRole.code'])
+      .leftJoin('caseRecord.assigner', 'assigner')
+      .addSelect(this.safeUserSelect('assigner'))
+      .leftJoin('assigner.role', 'assignerRole')
+      .addSelect(['assignerRole.id', 'assignerRole.code']);
+  }
+
+  private buildCaseFileQuery(
+    manager?: EntityManager,
+  ): SelectQueryBuilder<CaseFile> {
+    const repository = manager
+      ? manager.getRepository(CaseFile)
+      : this.caseFileRepository;
+
+    return repository
+      .createQueryBuilder('file')
+      .leftJoin('file.case', 'fileCase')
+      .addSelect([
+        'fileCase.id',
+        'fileCase.case_number',
+        'fileCase.numbering_year',
+        'fileCase.sequence_no',
+        'fileCase.case_type_id',
+        'fileCase.classification',
+        'fileCase.title',
+        'fileCase.status',
+        'fileCase.priority',
+        'fileCase.department_id',
+        'fileCase.section_id',
+      ])
+      .leftJoin('file.creator', 'creator')
+      .addSelect(this.safeUserSelect('creator'))
+      .leftJoin('creator.role', 'creatorRole')
+      .addSelect(['creatorRole.id', 'creatorRole.code'])
+      .leftJoin('file.updater', 'updater')
+      .addSelect(this.safeUserSelect('updater'))
+      .leftJoin('updater.role', 'updaterRole')
+      .addSelect(['updaterRole.id', 'updaterRole.code'])
+      .leftJoin('file.archiver', 'archiver')
+      .addSelect(this.safeUserSelect('archiver'))
+      .leftJoin('archiver.role', 'archiverRole')
+      .addSelect(['archiverRole.id', 'archiverRole.code']);
+  }
+
+  private buildCaseStatusHistoryQuery(
+    manager?: EntityManager,
+  ): SelectQueryBuilder<CaseStatusHistory> {
+    const repository = manager
+      ? manager.getRepository(CaseStatusHistory)
+      : this.caseStatusHistoryRepository;
+
+    return repository
+      .createQueryBuilder('history')
+      .leftJoin('history.actor', 'actor')
+      .addSelect(this.safeUserSelect('actor'))
+      .leftJoin('actor.role', 'actorRole')
+      .addSelect(['actorRole.id', 'actorRole.code']);
+  }
+
+  private buildCaseAssignmentHistoryQuery(
+    manager?: EntityManager,
+  ): SelectQueryBuilder<CaseAssignmentHistory> {
+    const repository = manager
+      ? manager.getRepository(CaseAssignmentHistory)
+      : this.caseAssignmentHistoryRepository;
+
+    return repository
+      .createQueryBuilder('history')
+      .leftJoin('history.actor', 'actor')
+      .addSelect(this.safeUserSelect('actor'))
+      .leftJoin('actor.role', 'actorRole')
+      .addSelect(['actorRole.id', 'actorRole.code'])
+      .leftJoin('history.fromAssignee', 'fromAssignee')
+      .addSelect(this.safeUserSelect('fromAssignee'))
+      .leftJoin('fromAssignee.role', 'fromAssigneeRole')
+      .addSelect(['fromAssigneeRole.id', 'fromAssigneeRole.code'])
+      .leftJoin('history.toAssignee', 'toAssignee')
+      .addSelect(this.safeUserSelect('toAssignee'))
+      .leftJoin('toAssignee.role', 'toAssigneeRole')
+      .addSelect(['toAssigneeRole.id', 'toAssigneeRole.code'])
+      .leftJoin('history.fromDepartment', 'fromDepartment')
+      .addSelect(this.safeDepartmentSelect('fromDepartment'))
+      .leftJoin('history.toDepartment', 'toDepartment')
+      .addSelect(this.safeDepartmentSelect('toDepartment'))
+      .leftJoin('history.fromSection', 'fromSection')
+      .addSelect(this.safeSectionSelect('fromSection'))
+      .leftJoin('history.toSection', 'toSection')
+      .addSelect(this.safeSectionSelect('toSection'));
+  }
+
+  private buildCaseFileStatusHistoryQuery(
+    manager?: EntityManager,
+  ): SelectQueryBuilder<CaseFileStatusHistory> {
+    const repository = manager
+      ? manager.getRepository(CaseFileStatusHistory)
+      : this.caseFileStatusHistoryRepository;
+
+    return repository
+      .createQueryBuilder('history')
+      .leftJoin('history.actor', 'actor')
+      .addSelect(this.safeUserSelect('actor'))
+      .leftJoin('actor.role', 'actorRole')
+      .addSelect(['actorRole.id', 'actorRole.code']);
+  }
+
+  private buildCaseDueDateHistoryQuery(
+    manager?: EntityManager,
+  ): SelectQueryBuilder<CaseDueDateHistory> {
+    const repository = manager
+      ? manager.getRepository(CaseDueDateHistory)
+      : this.caseDueDateHistoryRepository;
+
+    return repository
+      .createQueryBuilder('history')
+      .leftJoin('history.changer', 'changer')
+      .addSelect(this.safeUserSelect('changer'))
+      .leftJoin('changer.role', 'changerRole')
+      .addSelect(['changerRole.id', 'changerRole.code']);
+  }
+
+  private buildCaseFileDueDateHistoryQuery(
+    manager?: EntityManager,
+  ): SelectQueryBuilder<CaseFileDueDateHistory> {
+    const repository = manager
+      ? manager.getRepository(CaseFileDueDateHistory)
+      : this.caseFileDueDateHistoryRepository;
+
+    return repository
+      .createQueryBuilder('history')
+      .leftJoin('history.changer', 'changer')
+      .addSelect(this.safeUserSelect('changer'))
+      .leftJoin('changer.role', 'changerRole')
+      .addSelect(['changerRole.id', 'changerRole.code']);
+  }
+
+  private safeUserSelect(alias: string): string[] {
+    return [
+      `${alias}.id`,
+      `${alias}.username`,
+      `${alias}.fullName`,
+      `${alias}.email`,
+      `${alias}.departmentId`,
+    ];
+  }
+
+  private safeDepartmentSelect(alias: string): string[] {
+    return [
+      `${alias}.id`,
+      `${alias}.name`,
+      `${alias}.code`,
+      `${alias}.unitType`,
+      `${alias}.isActive`,
+    ];
+  }
+
+  private safeSectionSelect(alias: string): string[] {
+    return [
+      `${alias}.id`,
+      `${alias}.department_id`,
+      `${alias}.name`,
+      `${alias}.code`,
+      `${alias}.is_active`,
+    ];
+  }
+
+  private async loadCaseDetail(
+    manager: EntityManager,
+    scope: CaseScope,
+    caseId: number,
+  ): Promise<CaseResponseDto> {
+    const qb = this.buildCaseQuery(manager).andWhere(
+      'caseRecord.id = :caseId',
+      {
+        caseId,
+      },
+    );
+
+    await this.applyCaseScopeFilters(qb, scope, {}, manager);
+
+    const caseRecord = await qb.getOne();
+    if (!caseRecord) {
+      throw new NotFoundException('Case not found.');
+    }
+
+    const statusHistory = await manager
+      .getRepository(CaseStatusHistory)
+      .createQueryBuilder('history')
+      .leftJoin('history.actor', 'actor')
+      .addSelect(this.safeUserSelect('actor'))
+      .leftJoin('actor.role', 'actorRole')
+      .addSelect(['actorRole.id', 'actorRole.code'])
+      .where('history.case_id = :caseId', { caseId })
+      .orderBy('history.created_at', 'ASC')
+      .addOrderBy('history.id', 'ASC')
+      .getMany();
+
+    const assignmentHistory = await manager
+      .getRepository(CaseAssignmentHistory)
+      .createQueryBuilder('history')
+      .leftJoin('history.actor', 'actor')
+      .addSelect(this.safeUserSelect('actor'))
+      .leftJoin('actor.role', 'actorRole')
+      .addSelect(['actorRole.id', 'actorRole.code'])
+      .leftJoin('history.fromAssignee', 'fromAssignee')
+      .addSelect(this.safeUserSelect('fromAssignee'))
+      .leftJoin('fromAssignee.role', 'fromAssigneeRole')
+      .addSelect(['fromAssigneeRole.id', 'fromAssigneeRole.code'])
+      .leftJoin('history.toAssignee', 'toAssignee')
+      .addSelect(this.safeUserSelect('toAssignee'))
+      .leftJoin('toAssignee.role', 'toAssigneeRole')
+      .addSelect(['toAssigneeRole.id', 'toAssigneeRole.code'])
+      .leftJoin('history.fromDepartment', 'fromDepartment')
+      .addSelect(this.safeDepartmentSelect('fromDepartment'))
+      .leftJoin('history.toDepartment', 'toDepartment')
+      .addSelect(this.safeDepartmentSelect('toDepartment'))
+      .leftJoin('history.fromSection', 'fromSection')
+      .addSelect(this.safeSectionSelect('fromSection'))
+      .leftJoin('history.toSection', 'toSection')
+      .addSelect(this.safeSectionSelect('toSection'))
+      .where('history.case_id = :caseId', { caseId })
+      .orderBy('history.created_at', 'ASC')
+      .addOrderBy('history.id', 'ASC')
+      .getMany();
+
+    return toCaseResponse(caseRecord, statusHistory, assignmentHistory);
+  }
+
+  private async loadCaseFileDetail(
+    manager: EntityManager,
+    scope: CaseScope,
+    caseFileId: number,
+  ): Promise<CaseFileResponseDto> {
+    const qb = this.buildCaseFileQuery(manager).andWhere('file.id = :fileId', {
+      fileId: caseFileId,
+    });
+
+    await this.applyCaseFileScopeFilters(qb, scope, {}, manager);
+
+    const caseFile = await qb.getOne();
+    if (!caseFile) {
+      throw new NotFoundException('Case File not found.');
+    }
+
+    const statusHistory = await manager
+      .getRepository(CaseFileStatusHistory)
+      .createQueryBuilder('history')
+      .leftJoin('history.actor', 'actor')
+      .addSelect(this.safeUserSelect('actor'))
+      .leftJoin('actor.role', 'actorRole')
+      .addSelect(['actorRole.id', 'actorRole.code'])
+      .where('history.case_file_id = :caseFileId', { caseFileId })
+      .orderBy('history.created_at', 'ASC')
+      .addOrderBy('history.id', 'ASC')
+      .getMany();
+
+    return toCaseFileResponse(caseFile, statusHistory);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Domain filters and pagination
+  // ---------------------------------------------------------------------------
+
+  private applyCaseDomainFilters(
+    qb: SelectQueryBuilder<Case>,
+    query: CaseQueryDto,
+  ): void {
+    if (query.status !== undefined) {
+      qb.andWhere('caseRecord.status = :filterStatus', {
+        filterStatus: query.status,
+      });
+    }
+
+    if (query.priority !== undefined) {
+      qb.andWhere('caseRecord.priority = :filterPriority', {
+        filterPriority: query.priority,
+      });
+    }
+  }
+
+  private applyCaseFileDomainFilters(
+    qb: SelectQueryBuilder<CaseFile>,
+    query: CaseFileQueryDto,
+  ): void {
+    if (query.status !== undefined) {
+      qb.andWhere('file.status = :filterStatus', {
+        filterStatus: query.status,
+      });
+    }
+
+    if (query.category !== undefined) {
+      qb.andWhere('file.category = :filterCategory', {
+        filterCategory: query.category,
+      });
+    }
+  }
+
+  private async paginate(
+    qb: SelectQueryBuilder<any>,
+    page: number,
+    limit: number,
+    orderColumn: string,
+    idColumn: string,
+  ): Promise<PaginatedResult<any>> {
+    qb.orderBy(orderColumn, 'DESC')
+      .addOrderBy(idColumn, 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [items, total] = await qb.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // History recording and audit snapshots
+  // ---------------------------------------------------------------------------
+
+  private async recordCaseStatusChange(
+    manager: EntityManager,
+    caseId: number,
+    fromStatus: CaseStatus | null,
+    toStatus: CaseStatus,
+    actorId: number,
+    reason?: string,
+    notes?: string,
+  ): Promise<void> {
+    const history = manager.create(CaseStatusHistory, {
+      case_id: caseId,
+      from_status: fromStatus,
+      to_status: toStatus,
+      actor_id: actorId,
+      reason: reason ? reason.trim() : null,
+      notes: this.normalizeNotes(notes),
+    });
+
+    await manager.save(CaseStatusHistory, history);
+  }
+
+  private async recordCaseAssignmentChange(
+    manager: EntityManager,
+    caseId: number,
+    fromAssigneeId: number | null,
+    fromDepartmentId: number | null,
+    fromSectionId: number | null,
+    toAssigneeId: number | null,
+    toDepartmentId: number,
+    toSectionId: number | null,
+    actorId: number,
+    reason: string,
+    notes?: string,
+  ): Promise<void> {
+    const history = manager.create(CaseAssignmentHistory, {
+      case_id: caseId,
+      from_assignee_id: fromAssigneeId,
+      to_assignee_id: toAssigneeId,
+      from_department_id: fromDepartmentId,
+      to_department_id: toDepartmentId,
+      from_section_id: fromSectionId,
+      to_section_id: toSectionId,
+      actor_id: actorId,
+      reason: reason.trim(),
+      notes: this.normalizeNotes(notes),
+    });
+
+    await manager.save(CaseAssignmentHistory, history);
+  }
+
+  private async recordCaseFileStatusChange(
+    manager: EntityManager,
+    caseFileId: number,
+    fromStatus: CaseFileStatus | null,
+    toStatus: CaseFileStatus,
+    actorId: number,
+    reason?: string,
+    notes?: string,
+  ): Promise<void> {
+    const history = manager.create(CaseFileStatusHistory, {
+      case_file_id: caseFileId,
+      from_status: fromStatus,
+      to_status: toStatus,
+      actor_id: actorId,
+      reason: reason ? reason.trim() : null,
+      notes: this.normalizeNotes(notes),
+    });
+
+    await manager.save(CaseFileStatusHistory, history);
+  }
+
+  /**
+   * F15: append-only. Always create a new history entity; never update or
+   * delete an existing row. The caller supplies the exact notes value that was
+   * persisted on the parent Case's due_date_notes column.
+   */
+  private async recordCaseDueDateChange(
+    manager: EntityManager,
+    caseId: number,
+    oldDueDate: Date | null,
+    newDueDate: Date | null,
+    actorId: number,
+    reason?: string,
+    notes?: string,
+  ): Promise<void> {
+    const history = manager.create(CaseDueDateHistory, {
+      case_id: caseId,
+      old_due_date: oldDueDate,
+      new_due_date: newDueDate,
+      changed_by: actorId,
+      reason: reason ? reason.trim() : null,
+      notes: this.normalizeNotes(notes),
+    });
+
+    await manager.save(CaseDueDateHistory, history);
+  }
+
+  /**
+   * F15: append-only. Always create a new history entity; never update or
+   * delete an existing row. The caller supplies the exact notes value that was
+   * persisted on the parent Case File's due_date_notes column.
+   */
+  private async recordCaseFileDueDateChange(
+    manager: EntityManager,
+    caseFileId: number,
+    oldDueDate: Date | null,
+    newDueDate: Date | null,
+    actorId: number,
+    reason?: string,
+    notes?: string,
+  ): Promise<void> {
+    const history = manager.create(CaseFileDueDateHistory, {
+      case_file_id: caseFileId,
+      old_due_date: oldDueDate,
+      new_due_date: newDueDate,
+      changed_by: actorId,
+      reason: reason ? reason.trim() : null,
+      notes: this.normalizeNotes(notes),
+    });
+
+    await manager.save(CaseFileDueDateHistory, history);
+  }
+
+  private caseSnapshot(value: Case): Record<string, any> {
+    return {
+      case_id: value.id,
+      case_number: value.case_number,
+      numbering_year: value.numbering_year,
+      sequence_no: value.sequence_no,
+      case_type_id: value.case_type_id ?? null,
+      classification: value.classification,
+      title: value.title,
+      description: value.description ?? null,
+      status: value.status,
+      priority: value.priority,
+      department_id: value.department_id,
+      section_id: value.section_id ?? null,
+      created_by: value.created_by,
+      assigned_to_id: value.assigned_to_id ?? null,
+      assigned_by_id: value.assigned_by_id ?? null,
+      assigned_at: value.assigned_at ?? null,
+      opened_at: value.opened_at,
+      due_date: value.due_date ?? null,
+      closed_at: value.closed_at ?? null,
+      reopened_at: value.reopened_at ?? null,
+    };
+  }
+
+  /** H2: read-only audit projection; it never regenerates legacy numbers. */
+  private caseFileSnapshot(value: CaseFile): Record<string, any> {
+    return {
+      case_file_id: value.id,
+      case_id: value.case_id,
+      file_reference: value.file_reference,
+      sequence_no: value.sequence_no,
+      file_number: value.file_number,
+      file_name: value.file_name,
+      description: value.description ?? null,
+      category: value.category,
+      due_date: value.due_date ?? null,
+      classification: value.classification,
+      status: value.status,
+      created_by: value.created_by,
+      updated_by: value.updated_by ?? null,
+      archived_by: value.archived_by ?? null,
+      archived_at: value.archived_at ?? null,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Loaders and uniqueness guards
+  // ---------------------------------------------------------------------------
+
+  private async getActiveUser(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<User> {
+    const user = await manager
+      .getRepository(User)
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.role', 'role')
+      .where('user.id = :userId', { userId })
+      .andWhere('user.isActive = :active', { active: true })
+      .getOne();
+
+    if (!user) {
+      throw new NotFoundException('Active user not found.');
+    }
+
+    return user;
+  }
+
+  private async getActiveDepartment(
+    manager: EntityManager,
+    departmentId: number,
+  ): Promise<Department> {
+    const department = await manager
+      .getRepository(Department)
+      .createQueryBuilder('department')
+      .where('department.id = :departmentId', { departmentId })
+      .andWhere('department.isActive = :active', { active: true })
+      .getOne();
+
+    if (!department) {
+      throw new NotFoundException('Active Department not found.');
+    }
+
+    return department;
+  }
+
+  private async getActiveSection(
+    manager: EntityManager,
+    sectionId: number,
+  ): Promise<Section> {
+    const section = await manager
+      .getRepository(Section)
+      .createQueryBuilder('section')
+      .where('section.id = :sectionId', { sectionId })
+      .andWhere('section.is_active = :active', { active: true })
+      .getOne();
+
+    if (!section) {
+      throw new NotFoundException('Active Section not found.');
+    }
+
+    return section;
+  }
+
+  private async getSectionById(
+    manager: EntityManager,
+    sectionId: number,
+  ): Promise<Section> {
+    const section = await manager.getRepository(Section).findOne({
+      where: { id: sectionId },
+    });
+
+    if (!section) {
+      throw new NotFoundException('Section not found.');
+    }
+
+    return section;
+  }
+
+  private async findActiveDepartmentAssignment(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<UserDepartmentAssignment | null> {
+    return manager
+      .getRepository(UserDepartmentAssignment)
+      .createQueryBuilder('assignment')
+      .where('assignment.user_id = :userId', { userId })
+      .andWhere('assignment.end_date IS NULL')
+      .getOne();
+  }
+
+  private async findActiveSectionAssignment(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<UserSectionAssignment | null> {
+    return manager
+      .getRepository(UserSectionAssignment)
+      .createQueryBuilder('assignment')
+      .where('assignment.user_id = :userId', { userId })
+      .andWhere('assignment.end_date IS NULL')
+      .getOne();
+  }
+
+  private async findActiveMapping(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<AssistantSecretaryMapping | null> {
+    return manager
+      .getRepository(AssistantSecretaryMapping)
+      .createQueryBuilder('mapping')
+      .where('mapping.user_id = :userId', { userId })
+      .andWhere('mapping.end_date IS NULL')
+      .getOne();
+  }
+
+  private async getCaseById(
+    manager: EntityManager,
+    caseId: number,
+  ): Promise<Case> {
+    const caseRecord = await manager.getRepository(Case).findOne({
+      where: { id: caseId },
+    });
+
+    if (!caseRecord) {
+      throw new NotFoundException('Case not found.');
+    }
+
+    return caseRecord;
+  }
+
+  private async getCaseForMutation(
+    manager: EntityManager,
+    caseId: number,
+  ): Promise<Case> {
+    const caseRecord = await manager
+      .getRepository(Case)
+      .createQueryBuilder('caseRecord')
+      .setLock('pessimistic_write')
+      .where('caseRecord.id = :caseId', { caseId })
+      .getOne();
+
+    if (!caseRecord) {
+      throw new NotFoundException('Case not found.');
+    }
+
+    return caseRecord;
+  }
+
+  private async getCaseFileById(
+    manager: EntityManager,
+    caseFileId: number,
+  ): Promise<CaseFile> {
+    const caseFile = await manager.getRepository(CaseFile).findOne({
+      where: { id: caseFileId },
+    });
+
+    if (!caseFile) {
+      throw new NotFoundException('Case File not found.');
+    }
+
+    return caseFile;
+  }
+
+  private async getCaseFileForMutation(
+    manager: EntityManager,
+    caseFileId: number,
+  ): Promise<CaseFile> {
+    const caseFile = await manager
+      .getRepository(CaseFile)
+      .createQueryBuilder('file')
+      .setLock('pessimistic_write')
+      .where('file.id = :caseFileId', { caseFileId })
+      .getOne();
+
+    if (!caseFile) {
+      throw new NotFoundException('Case File not found.');
+    }
+
+    return caseFile;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Validation helpers
+  // ---------------------------------------------------------------------------
+
+  private assertText(
+    value: string | undefined,
+    fieldName: string,
+    minLength: number,
+    maxLength: number,
+  ): void {
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new BadRequestException(`${fieldName} is required.`);
+    }
+
+    const trimmed = value.trim();
+    if (trimmed.length < minLength || trimmed.length > maxLength) {
+      throw new BadRequestException(
+        `${fieldName} must be between ${minLength} and ${maxLength} characters.`,
+      );
+    }
+  }
+
+  private assertDescription(value?: string): void {
+    if (value !== undefined && typeof value !== 'string') {
+      throw new BadRequestException('description must be a string.');
+    }
+
+    if (value && value.trim().length > MAX_DESCRIPTION_LENGTH) {
+      throw new BadRequestException(
+        `description must not exceed ${MAX_DESCRIPTION_LENGTH} characters.`,
+      );
+    }
+  }
+
+  private normalizeDescription(value?: string): string | null {
+    if (!value || !value.trim()) {
+      return null;
+    }
+
+    return value.trim();
+  }
+
+  private validateReason(reason: string, message: string): void {
+    if (typeof reason !== 'string' || !reason.trim()) {
+      throw new BadRequestException(message);
+    }
+
+    if (reason.trim().length > MAX_REASON_LENGTH) {
+      throw new BadRequestException(
+        `The reason must not exceed ${MAX_REASON_LENGTH} characters.`,
+      );
+    }
+  }
+
+  private validateNotes(notes?: string): void {
+    if (notes !== undefined && typeof notes !== 'string') {
+      throw new BadRequestException('notes must be a string.');
+    }
+
+    if (notes && notes.trim().length > MAX_NOTES_LENGTH) {
+      throw new BadRequestException(
+        `notes must not exceed ${MAX_NOTES_LENGTH} characters.`,
+      );
+    }
+  }
+
+  private normalizeNotes(notes?: string): string | null {
+    if (!notes || !notes.trim()) {
+      return null;
+    }
+
+    return notes.trim();
+  }
+
+  private parseUtcDateTime(
+    value: string | undefined,
+    fieldName: string,
+  ): Date | null {
+    if (value === undefined) {
+      return null;
+    }
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return new Date(
+        this.parseUtcDay(value, fieldName).dayStartUtc.replace(' ', 'T') + 'Z',
+      );
+    }
+
+    const hasTimeZone = /[zZ]$/.test(value) || /[+-]\d{2}:?\d{2}$/.test(value);
+    const normalized =
+      /^\d{4}-\d{2}-\d{2}[T ]/.test(value) && !hasTimeZone
+        ? `${value}Z`
+        : value;
+    const parsed = new Date(normalized);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new BadRequestException(`${fieldName} is not a valid date.`);
+    }
+
+    return parsed;
+  }
+
+  private normalizePagination(query: { page?: number; limit?: number }): {
+    page: number;
+    limit: number;
+  } {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+
+    if (!Number.isInteger(page) || page < 1) {
+      throw new BadRequestException('page must be a positive integer.');
+    }
+
+    if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
+      throw new BadRequestException(
+        `limit must be an integer between 1 and ${MAX_PAGE_SIZE}.`,
+      );
+    }
+
+    return { page, limit };
+  }
+
+  private resolveDateAlias(
+    snakeCaseValue: string | undefined,
+    camelCaseValue: string | undefined,
+    snakeCaseName: string,
+    camelCaseName: string,
+  ): string | undefined {
+    if (
+      snakeCaseValue !== undefined &&
+      camelCaseValue !== undefined &&
+      snakeCaseValue !== camelCaseValue
+    ) {
+      throw new BadRequestException(
+        `Conflicting values provided for ${snakeCaseName} and ${camelCaseName}.`,
+      );
+    }
+
+    return snakeCaseValue ?? camelCaseValue;
+  }
+
+  private applyDateFilters(
+    qb: SelectQueryBuilder<any>,
+    query: CaseHistoryQueryDto,
+    column: string,
+  ): void {
+    const fromRaw = this.resolveDateAlias(
+      query.from_date,
+      query.fromDate,
+      'from_date',
+      'fromDate',
+    );
+    const toRaw = this.resolveDateAlias(
+      query.to_date,
+      query.toDate,
+      'to_date',
+      'toDate',
+    );
+
+    const from = fromRaw ? this.parseUtcDay(fromRaw, 'from_date') : null;
+    const to = toRaw ? this.parseUtcDay(toRaw, 'to_date') : null;
+
+    if (from && to && from.dayStartUtc > to.dayStartUtc) {
+      throw new BadRequestException(
+        'from_date must not be later than to_date.',
+      );
+    }
+
+    if (from) {
+      qb.andWhere(`${column} >= :fromUtc`, {
+        fromUtc: from.dayStartUtc,
+      });
+    }
+
+    if (to) {
+      qb.andWhere(`${column} < :toUtcExclusive`, {
+        toUtcExclusive: to.dayEndExclusiveUtc,
+      });
+    }
+  }
+
+  private parseUtcDay(value: string, fieldName: string): DateRange {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      throw new BadRequestException(`${fieldName} must use YYYY-MM-DD format.`);
+    }
+
+    const [year, month, day] = value.split('-').map(Number);
+    const timestamp = Date.UTC(year, month - 1, day);
+    const parsed = new Date(timestamp);
+
+    if (
+      parsed.getUTCFullYear() !== year ||
+      parsed.getUTCMonth() !== month - 1 ||
+      parsed.getUTCDate() !== day
+    ) {
+      throw new BadRequestException(
+        `${fieldName} is not a valid calendar date.`,
+      );
+    }
+
+    return {
+      dayStartUtc: this.formatUtcDateTime(parsed),
+      dayEndExclusiveUtc: this.formatUtcDateTime(
+        new Date(timestamp + 24 * 60 * 60 * 1000),
+      ),
+    };
+  }
+
+  private formatUtcDateTime(date: Date): string {
+    return date.toISOString().slice(0, 19).replace('T', ' ');
+  }
+}
