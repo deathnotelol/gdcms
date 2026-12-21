@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 
 import {
   Alert,
   EmptyState,
   ErrorNotice,
   Icon,
+  Modal,
   PageHeader,
   Pagination,
   TableSkeleton,
@@ -28,6 +29,30 @@ import {
 } from '../../services/securityApi';
 
 type WorkspaceTab = 'overview' | 'events' | 'rules' | 'audit' | 'exports' | 'integrity';
+
+interface RuleDraft {
+  code: string;
+  name: string;
+  description: string;
+  event_type: string;
+  severity: string;
+  threshold_count: number;
+  window_minutes: number;
+  is_active: boolean;
+  reason: string;
+}
+
+const EMPTY_RULE_DRAFT: RuleDraft = {
+  code: '',
+  name: '',
+  description: '',
+  event_type: 'authorization_denied',
+  severity: 'high',
+  threshold_count: 5,
+  window_minutes: 15,
+  is_active: true,
+  reason: '',
+};
 
 const PAGE_SIZE = 20;
 
@@ -74,7 +99,7 @@ export function SecurityPage() {
   const [exportReason, setExportReason] = useState('');
   const [exportBusy, setExportBusy] = useState(false);
   const [integrityBusy, setIntegrityBusy] = useState(false);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);\n  const [ruleModalOpen, setRuleModalOpen] = useState(false);\n  const [editingRule, setEditingRule] = useState<SecurityRuleRow | null>(null);\n  const [ruleDraft, setRuleDraft] = useState<RuleDraft>(EMPTY_RULE_DRAFT);\n  const [ruleBusy, setRuleBusy] = useState(false);\n  const [eventToUpdate, setEventToUpdate] = useState<SecurityEventRow | null>(null);\n  const [eventStatusDraft, setEventStatusDraft] = useState('investigating');\n  const [eventReasonDraft, setEventReasonDraft] = useState('');\n  const [eventNotesDraft, setEventNotesDraft] = useState('');\n  const [eventBusy, setEventBusy] = useState(false);
 
   const query: SecurityListQuery = useMemo(() => ({ page, limit: PAGE_SIZE, ...buildDateRangeQuery({ fromDate, toDate }) }), [page, fromDate, toDate]);
 
@@ -151,6 +176,94 @@ export function SecurityPage() {
     hasPreviousPage: paginationSource?.hasPreviousPage ?? false,
     hasNextPage: paginationSource?.hasNextPage ?? false,
   };
+
+
+  function openCreateRule() {
+    setEditingRule(null);
+    setRuleDraft(EMPTY_RULE_DRAFT);
+    setRuleModalOpen(true);
+  }
+
+  function openEditRule(rule: SecurityRuleRow) {
+    setEditingRule(rule);
+    setRuleDraft({
+      code: rule.code,
+      name: rule.name,
+      description: rule.description ?? '',
+      event_type: rule.event_type,
+      severity: rule.severity,
+      threshold_count: rule.threshold_count,
+      window_minutes: rule.window_minutes,
+      is_active: rule.is_active,
+      reason: '',
+    });
+    setRuleModalOpen(true);
+  }
+
+  async function saveRule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (ruleDraft.reason.trim().length < 3) return;
+    setRuleBusy(true);
+    setError(null);
+    try {
+      if (editingRule) {
+        await securityApi.updateRule(editingRule.id, {
+          name: ruleDraft.name.trim(),
+          description: ruleDraft.description.trim() || undefined,
+          severity: ruleDraft.severity,
+          action: 'block',
+          threshold_count: ruleDraft.threshold_count,
+          window_minutes: ruleDraft.window_minutes,
+          is_active: ruleDraft.is_active,
+          reason: ruleDraft.reason.trim(),
+        });
+        setActionMessage(t('BLOCK Rule ကို ပြင်ဆင်ပြီး မှတ်တမ်းတင်ထားပါသည်။'));
+      } else {
+        await securityApi.createRule({
+          code: ruleDraft.code.trim(),
+          name: ruleDraft.name.trim(),
+          description: ruleDraft.description.trim() || undefined,
+          event_type: ruleDraft.event_type,
+          severity: ruleDraft.severity,
+          action: 'block',
+          threshold_count: ruleDraft.threshold_count,
+          window_minutes: ruleDraft.window_minutes,
+          is_active: ruleDraft.is_active,
+          reason: ruleDraft.reason.trim(),
+        });
+        setActionMessage(t('BLOCK Rule အသစ်ကို ဖန်တီးပြီး မှတ်တမ်းတင်ထားပါသည်။'));
+      }
+      setRuleModalOpen(false);
+      reload();
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setRuleBusy(false);
+    }
+  }
+
+  async function saveEventStatus(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!eventToUpdate || eventReasonDraft.trim().length < 3) return;
+    setEventBusy(true);
+    setError(null);
+    try {
+      await securityApi.updateEventStatus(eventToUpdate.id, {
+        status: eventStatusDraft,
+        reason: eventReasonDraft.trim(),
+        notes: eventNotesDraft.trim() || undefined,
+      });
+      setEventToUpdate(null);
+      setEventReasonDraft('');
+      setEventNotesDraft('');
+      setActionMessage(t('Security Event အခြေအနေ ပြောင်းလဲမှုကို မှတ်တမ်းတင်ပြီးပါပြီ။'));
+      reload();
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setEventBusy(false);
+    }
+  }
 
   async function createExport() {
     if (exportReason.trim().length < 3) {
@@ -280,8 +393,8 @@ export function SecurityPage() {
         <section className="card">
           <div className="card-header"><div><h2 className="card-title">{t('Security Events')}</h2><p className="card-subtitle">{t('လုံခြုံရေးဖြစ်ရပ်များနှင့် ၎င်းတို့၏ လက်ရှိအခြေအနေ။')}</p></div></div>
           {loading ? <TableSkeleton rows={6} columns={6} /> : events?.data.length ? (
-            <DataTableFrame><thead><tr><th>ID</th><th>{t('ဖြစ်ရပ်')}</th><th>{t('ပြင်းထန်မှု')}</th><th>{t('အခြေအနေ')}</th><th>{t('ဖြစ်ပွားမှု')}</th><th>{t('နောက်ဆုံးတွေ့ရှိချိန်')}</th></tr></thead>
-              <tbody>{events.data.map((event) => <tr key={event.id}><td>{event.id}</td><td><strong>{event.event_type}</strong><div className="cell-muted">{event.reason}</div></td><td><StatusText value={event.severity} /></td><td><StatusText value={event.status} /></td><td>{event.occurrence_count}</td><td>{formatUtcDateTime(event.last_seen_at)}</td></tr>)}</tbody>
+            <DataTableFrame><thead><tr><th>ID</th><th>{t('ဖြစ်ရပ်')}</th><th>{t('ပြင်းထန်မှု')}</th><th>{t('အခြေအနေ')}</th><th>{t('ဖြစ်ပွားမှု')}</th><th>{t('နောက်ဆုံးတွေ့ရှိချိန်')}</th>{(isAdmin || isExecutive) ? <th>{t('လုပ်ဆောင်ချက်')}</th> : null}</tr></thead>
+              <tbody>{events.data.map((event) => <tr key={event.id}><td>{event.id}</td><td><strong>{event.event_type}</strong><div className="cell-muted">{event.reason}</div></td><td><StatusText value={event.severity} /></td><td><StatusText value={event.status} /></td><td>{event.occurrence_count}</td><td>{formatUtcDateTime(event.last_seen_at)}</td>{(isAdmin || isExecutive) ? <td>{event.status === 'open' || event.status === 'investigating' ? <button type="button" className="button button-secondary" onClick={() => { setEventToUpdate(event); setEventStatusDraft(event.status === 'open' ? 'investigating' : 'resolved'); setEventReasonDraft(''); setEventNotesDraft(''); }}>{t('အခြေအနေ ပြောင်းရန်')}</button> : '—'}</td> : null}</tr>)}</tbody>
             </DataTableFrame>
           ) : <EmptyState title={t('Security Event မရှိသေးပါ')} description={t('သတ်မှတ်ထားသော Scope အတွင်း ဖြစ်ရပ်မှတ်တမ်း မတွေ့ပါ။')} />}
           <Pagination pagination={pagination} onPageChange={setPage} />
@@ -303,14 +416,14 @@ export function SecurityPage() {
 
       {tab === 'rules' ? (
         <section className="card">
-          <div className="card-header"><div><h2 className="card-title">{t('Security BLOCK Rules')}</h2><p className="card-subtitle">{t('စည်းမျဉ်းများသည် ထပ်ဆောင်း Deny-only ကာကွယ်မှုဖြစ်သည်။')}</p></div></div>
+          <div className="card-header"><div><h2 className="card-title">{t('Security BLOCK Rules')}</h2><p className="card-subtitle">{t('စည်းမျဉ်းများသည် ထပ်ဆောင်း Deny-only ကာကွယ်မှုဖြစ်သည်။')}</p></div>{isAdmin ? <button type="button" className="button button-primary" onClick={openCreateRule}><Icon name="plus" size={15} />{t('BLOCK Rule အသစ်')}</button> : null}</div>
           {loading ? <TableSkeleton rows={6} columns={6} /> : rules?.data.length ? (
-            <DataTableFrame><thead><tr><th>{t('ကုဒ်')}</th><th>{t('စည်းမျဉ်း')}</th><th>{t('ဖြစ်ရပ်အမျိုးအစား')}</th><th>{t('Action')}</th><th>{t('အခြေအနေ')}</th><th>{t('Trigger')}</th></tr></thead>
-              <tbody>{rules.data.map((rule) => <tr key={rule.id}><td>{rule.code}</td><td><strong>{rule.name}</strong><div className="cell-muted">{rule.description ?? '—'}</div></td><td>{rule.event_type}</td><td><StatusText value={rule.action} /></td><td><StatusText value={rule.is_active ? 'active' : 'inactive'} /></td><td>{rule.trigger_count}</td></tr>)}</tbody>
+            <DataTableFrame><thead><tr><th>{t('ကုဒ်')}</th><th>{t('စည်းမျဉ်း')}</th><th>{t('ဖြစ်ရပ်အမျိုးအစား')}</th><th>{t('Action')}</th><th>{t('အခြေအနေ')}</th><th>{t('Trigger')}</th>{isAdmin ? <th>{t('လုပ်ဆောင်ချက်')}</th> : null}</tr></thead>
+              <tbody>{rules.data.map((rule) => <tr key={rule.id}><td>{rule.code}</td><td><strong>{rule.name}</strong><div className="cell-muted">{rule.description ?? '—'}</div></td><td>{rule.event_type}</td><td><StatusText value={rule.action} /></td><td><StatusText value={rule.is_active ? 'active' : 'inactive'} /></td><td>{rule.trigger_count}</td>{isAdmin ? <td><button type="button" className="button button-secondary" onClick={() => openEditRule(rule)}>{t('ပြင်ဆင်ရန်')}</button></td> : null}</tr>)}</tbody>
             </DataTableFrame>
           ) : <EmptyState title={t('Security Rule မရှိသေးပါ')} description={t('သတ်မှတ်ထားသော စည်းမျဉ်းများ မတွေ့ပါ။')} />}
           <Pagination pagination={pagination} onPageChange={setPage} />
-          <div className="card-body"><Alert variant="warning">{t('Rule အသစ်ဖန်တီးခြင်းနှင့် ပြင်ဆင်ခြင်းကို Backend မူဝါဒအတိုင်း System Administrator သာ လုပ်ဆောင်နိုင်သည်။ ဤပထမ UI အဆင့်တွင် စာရင်းကို ဖတ်ရှုနိုင်ရန်သာ ချိတ်ဆက်ထားသည်။')}</Alert></div>
+          
         </section>
       ) : null}
 
@@ -345,6 +458,44 @@ export function SecurityPage() {
           <Pagination pagination={pagination} onPageChange={setPage} />
         </section>
       ) : null}
+
+      <Modal
+        open={ruleModalOpen}
+        onClose={() => setRuleModalOpen(false)}
+        title={editingRule ? t('BLOCK Rule ပြင်ဆင်ရန်') : t('BLOCK Rule အသစ် ဖန်တီးရန်')}
+        wide
+      >
+        <form onSubmit={saveRule} className="form-stack">
+          <div className="module-grid">
+            {!editingRule ? <div className="field"><label htmlFor="security-rule-code">{t('Rule ကုဒ်')}</label><input id="security-rule-code" value={ruleDraft.code} onChange={(event) => setRuleDraft({ ...ruleDraft, code: event.target.value })} required maxLength={100} /></div> : null}
+            <div className="field"><label htmlFor="security-rule-name">{t('Rule အမည်')}</label><input id="security-rule-name" value={ruleDraft.name} onChange={(event) => setRuleDraft({ ...ruleDraft, name: event.target.value })} required maxLength={200} /></div>
+            {!editingRule ? <div className="field"><label htmlFor="security-rule-event">{t('ဖြစ်ရပ်အမျိုးအစား')}</label><select id="security-rule-event" value={ruleDraft.event_type} onChange={(event) => setRuleDraft({ ...ruleDraft, event_type: event.target.value })}><option value="authentication_failure">authentication_failure</option><option value="authorization_denied">authorization_denied</option><option value="sensitive_access">sensitive_access</option><option value="classification_violation">classification_violation</option><option value="audit_tampering">audit_tampering</option><option value="audit_export">audit_export</option><option value="configuration_change">configuration_change</option><option value="rule_triggered">rule_triggered</option><option value="critical_audit_failure">critical_audit_failure</option><option value="other">other</option></select></div> : null}
+            <div className="field"><label htmlFor="security-rule-severity">{t('ပြင်းထန်မှု')}</label><select id="security-rule-severity" value={ruleDraft.severity} onChange={(event) => setRuleDraft({ ...ruleDraft, severity: event.target.value })}><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="critical">critical</option></select></div>
+            <div className="field"><label htmlFor="security-rule-threshold">{t('Trigger အရေအတွက်')}</label><input id="security-rule-threshold" type="number" min={1} max={1000} value={ruleDraft.threshold_count} onChange={(event) => setRuleDraft({ ...ruleDraft, threshold_count: Number(event.target.value) })} required /></div>
+            <div className="field"><label htmlFor="security-rule-window">{t('အချိန်ကာလ (မိနစ်)')}</label><input id="security-rule-window" type="number" min={1} max={10080} value={ruleDraft.window_minutes} onChange={(event) => setRuleDraft({ ...ruleDraft, window_minutes: Number(event.target.value) })} required /></div>
+            <div className="field"><label htmlFor="security-rule-active">{t('အခြေအနေ')}</label><select id="security-rule-active" value={ruleDraft.is_active ? 'true' : 'false'} onChange={(event) => setRuleDraft({ ...ruleDraft, is_active: event.target.value === 'true' })}><option value="true">{t('အသက်ဝင်')}</option><option value="false">{t('ပိတ်ထားသည်')}</option></select></div>
+          </div>
+          <div className="field"><label htmlFor="security-rule-description">{t('ဖော်ပြချက်')}</label><textarea id="security-rule-description" value={ruleDraft.description} onChange={(event) => setRuleDraft({ ...ruleDraft, description: event.target.value })} maxLength={2000} rows={2} /></div>
+          <div className="field"><label htmlFor="security-rule-reason">{t('ပြင်ဆင်/ဖန်တီးရသည့် အကြောင်းပြချက်')}</label><textarea id="security-rule-reason" value={ruleDraft.reason} onChange={(event) => setRuleDraft({ ...ruleDraft, reason: event.target.value })} required minLength={3} maxLength={500} rows={2} /></div>
+          <Alert variant="warning">{t('BLOCK Rule သည် လက်ရှိ Role၊ Scope နှင့် Classification ခွင့်ပြုချက်များကို အစားမထိုးပါ။ ထပ်ဆောင်း ပိတ်ပင်မှုအဖြစ်သာ သက်ရောက်သည်။')}</Alert>
+          <div className="record-actions"><button type="button" className="button button-secondary" onClick={() => setRuleModalOpen(false)}>{t('မလုပ်တော့ပါ')}</button><button type="submit" className="button button-primary" disabled={ruleBusy || ruleDraft.reason.trim().length < 3}>{ruleBusy ? t('သိမ်းဆည်းနေသည်…') : t('သိမ်းဆည်းရန်')}</button></div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(eventToUpdate)}
+        onClose={() => setEventToUpdate(null)}
+        title={t('Security Event အခြေအနေ ပြောင်းရန်')}
+        wide
+      >
+        <form onSubmit={saveEventStatus} className="form-stack">
+          <div className="field"><label htmlFor="security-event-status">{t('အခြေအနေ')}</label><select id="security-event-status" value={eventStatusDraft} onChange={(event) => setEventStatusDraft(event.target.value)}><option value="investigating">investigating</option><option value="resolved">resolved</option><option value="dismissed">dismissed</option></select></div>
+          <div className="field"><label htmlFor="security-event-reason">{t('ပြောင်းလဲရသည့် အကြောင်းပြချက်')}</label><textarea id="security-event-reason" value={eventReasonDraft} onChange={(event) => setEventReasonDraft(event.target.value)} required minLength={3} maxLength={500} rows={2} /></div>
+          <div className="field"><label htmlFor="security-event-notes">{t('မှတ်ချက်')}</label><textarea id="security-event-notes" value={eventNotesDraft} onChange={(event) => setEventNotesDraft(event.target.value)} maxLength={2000} rows={2} /></div>
+          <Alert variant="info">{t('ပြောင်းလဲမှုကို immutable Security Event Transition နှင့် Critical Audit မှတ်တမ်းအဖြစ် သိမ်းဆည်းပါမည်။')}</Alert>
+          <div className="record-actions"><button type="button" className="button button-secondary" onClick={() => setEventToUpdate(null)}>{t('မလုပ်တော့ပါ')}</button><button type="submit" className="button button-primary" disabled={eventBusy || eventReasonDraft.trim().length < 3}>{eventBusy ? t('သိမ်းဆည်းနေသည်…') : t('အတည်ပြုရန်')}</button></div>
+        </form>
+      </Modal>
     </>
   );
 }
