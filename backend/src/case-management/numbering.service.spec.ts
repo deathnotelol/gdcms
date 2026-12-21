@@ -195,6 +195,54 @@ describe('NumberingService (B1 / F29)', () => {
     expect(store.get('case_file', 2025, 8).next_value).toBe(2);
   });
 
+  it('allocates the canonical document number from the UTC year', async () => {
+    const first = await service.nextDocumentNumber(
+      new Date('2026-01-01T00:30:00.000Z'),
+    );
+    const second = await service.nextDocumentNumber(
+      new Date('2026-01-01T01:30:00.000Z'),
+    );
+
+    expect(first).toEqual({
+      numbering_year: 2026,
+      sequence_no: 1,
+      document_number: 'GDCMS-DOC/2026/000001',
+    });
+    expect(second.document_number).toBe('GDCMS-DOC/2026/000002');
+    expect(store.get('document', 2026, 0)).toEqual({
+      scope: 'document',
+      year: 2026,
+      owner_id: 0,
+      next_value: 3,
+    });
+  });
+
+  it('allocates document sequences independently per year', async () => {
+    await service.nextDocumentNumber(new Date('2025-12-31T23:30:00.000Z'));
+    const nextYear = await service.nextDocumentNumber(
+      new Date('2026-01-01T00:00:00.000Z'),
+    );
+
+    expect(nextYear.document_number).toBe('GDCMS-DOC/2026/000001');
+    expect(store.get('document', 2025, 0).next_value).toBe(2);
+    expect(store.get('document', 2026, 0).next_value).toBe(2);
+  });
+
+  it('never duplicates document numbers across concurrent reservations', async () => {
+    const at = new Date('2026-06-01T00:00:00.000Z');
+    const allocations = await Promise.all(
+      Array.from({ length: 12 }, () => service.nextDocumentNumber(at)),
+    );
+
+    const sequences = allocations
+      .map((allocation) => allocation.sequence_no)
+      .sort((left, right) => left - right);
+    expect(sequences).toEqual(
+      Array.from({ length: 12 }, (_unused, index) => index + 1),
+    );
+    expect(new Set(allocations.map((item) => item.document_number)).size).toBe(12);
+  });
+
   it('always reads counters with a pessimistic write lock', async () => {
     await service.nextCaseNumber(new Date('2026-01-01T00:00:00.000Z'));
     await service.nextCaseNumber(new Date('2026-01-01T00:00:00.000Z'));

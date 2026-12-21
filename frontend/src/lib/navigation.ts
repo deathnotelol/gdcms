@@ -1,3 +1,4 @@
+import { getCaseDetailLabel } from './caseDetailTitle';
 import { localizeMap, t } from './i18n';
 
 /** Role codes seeded by the backend and carried in the login response. */
@@ -48,6 +49,8 @@ export type NavItemId =
   | 'users'
   | 'roles'
   | 'cases'
+  | 'case-files'
+  | 'case-types'
   | 'documents'
   | 'archive'
   | 'submissions'
@@ -104,6 +107,16 @@ const OVERSIGHT_ROLES: readonly RoleCode[] = [
   'assistant_secretary',
 ];
 const ADMIN_ROLES: readonly RoleCode[] = ['system_administrator'];
+const ORGANIZATION_ROLES: readonly RoleCode[] = [
+  'system_administrator',
+  'assistant_secretary',
+  'officer',
+  'staff',
+];
+const ORGANIZATION_SECTION_ROLES: readonly RoleCode[] = [
+  'system_administrator',
+  'assistant_secretary',
+];
 
 /**
  * Navigation is derived from the authenticated role code only. It is a UX
@@ -120,8 +133,13 @@ const RAW_NAV_ITEMS: readonly NavItem[] = [
     icon: 'dashboard',
     group: 'workspace',
     roles: ALL_ROLES,
-    capabilities: [t("အစည်းအဝေး အကျဉ်းချုပ်"), t("အခန်းကဏ္ဍအလိုက် လင့်ခ်များ")],
-    accessNote: t("အကောင့်ဝင်ထားသော အသုံးပြုသူအားလုံးအတွက် ရနိုင်ပါသည်။"),
+    capabilities: [
+      t("အခန်းကဏ္ဍအလိုက် အချက်အလက် အကျဉ်းချုပ်"),
+      t("ခွင့်ပြုထားသော လုပ်ငန်းခွင် လင့်ခ်များ"),
+      t("မပြီးဆုံးသော မော်ဂျူးများအတွက် ရိုးသားသော placeholder"),
+    ],
+    accessNote:
+      t("အခန်းကဏ္ဍအလိုက် မြင်ကွင်း ကန့်သတ်ထားပါသည်။ ဆာဗာမှ နယ်နိမိတ်ကို အတည်ပြုပါသည်။"),
   },
   {
     id: 'organization',
@@ -131,12 +149,7 @@ const RAW_NAV_ITEMS: readonly NavItem[] = [
     description: t("ဌာနများ၊ ဌာနခွဲများ၊ ဝန်ထမ်းတာဝန်ခွဲဝေမှုနှင့် ခွင့်ပြုချက်များ။"),
     icon: 'organization',
     group: 'organization',
-    roles: [
-      'system_administrator',
-      'assistant_secretary',
-      'officer',
-      'staff',
-    ],
+    roles: ORGANIZATION_ROLES,
     step: 2,
     capabilities: [
       t("ဌာနခွဲ တာဝန်ခွဲဝေမှု"),
@@ -188,19 +201,54 @@ const RAW_NAV_ITEMS: readonly NavItem[] = [
     label: t('အမှု စီမံခန့်ခွဲမှု'),
     shortLabel: t('အမှုများ'),
     path: '/cases',
-    description: t("အမှုများနှင့် အမှုဖိုင်များကို မှတ်ပုံတင်ပြီး လမ်းကြောင်းခွဲခြား စီမံပါ။"),
+    description: t("အမှုများကို မှတ်ပုံတင်၊ တာဝန်ခွဲဝေ၊ အခြေအနေ ပြောင်းလဲပြီး မှတ်တမ်းများ စီမံပါ။"),
     icon: 'cases',
     group: 'operations',
     roles: ALL_ROLES,
     step: 3,
     capabilities: [
       t("အမှုစာရင်း"),
-      t("အမှုဖိုင်များ"),
       t("တာဝန်ခွဲဝေ နယ်နိမိတ်"),
       t("အမှု မှတ်တမ်း"),
     ],
     accessNote:
       t("ဌာန၊ ဌာနခွဲနှင့် တာဝန်ခွဲဝေမှု အတိုင်း ဆာဗာမှ ဝင်ရောက်ခွင့်ကို ကန့်သတ်ပါသည်။"),
+  },
+  {
+    id: 'case-files',
+    label: t('အမှုဖိုင် စီမံခန့်ခွဲမှု'),
+    shortLabel: t('အမှုဖိုင်များ'),
+    path: '/case-files',
+    description: t("အမှုဖိုင်များကို သီးခြား မှတ်ပုံတင်၊ ပြင်ဆင်၊ အခြေအနေ ပြောင်းလဲပြီး မိဘအမှုနှင့် ချိတ်ဆက်မှုကို ကြည့်ရှုပါ။"),
+    icon: 'inbox',
+    group: 'operations',
+    roles: ALL_ROLES,
+    step: 3,
+    capabilities: [
+      t("အမှုဖိုင် မှတ်တမ်း"),
+      t("အမှုဖိုင် အခြေအနေ"),
+      t("မိဘအမှု"),
+    ],
+    accessNote:
+      t("ဌာန၊ ဌာနခွဲနှင့် တာဝန်ခွဲဝေမှု အတိုင်း ဆာဗာမှ ဝင်ရောက်ခွင့်ကို ကန့်သတ်ပါသည်။"),
+  },
+  {
+    id: 'case-types',
+    label: t('အမှုအမျိုးအစား စီမံခန့်ခွဲမှု'),
+    shortLabel: t('အမှုအမျိုးအစားများ'),
+    path: '/case-types',
+    description: t("အမှုအမျိုးအစားများကို ဌာနအလိုက် ပြင်ဆင်ပြီး အသက်ဝင်/မဝင် အခြေအနေကို စီမံပါ။"),
+    icon: 'roles',
+    group: 'operations',
+    roles: ALL_ROLES,
+    step: 3,
+    capabilities: [
+      t("အမှုအမျိုးအစား မှတ်တမ်း"),
+      t("ဌာနအလိုက် နယ်နိမိတ်"),
+      t("အသက်ဝင် အမှုအမျိုးအစားများ"),
+    ],
+    accessNote:
+      t("အရာရှိနှင့် စနစ်စီမံအုပ်ချုပ်သူများသာ ပြင်ဆင်နိုင်ပါသည်။ ဝင်ရောက်ခွင့်ကို ဆာဗာမှ အတည်ပြုပါသည်။"),
   },
   {
     id: 'documents',
@@ -302,6 +350,16 @@ export function formatRoleLabel(roleCode: string | null | undefined): string {
   return isRoleCode(roleCode) ? ROLE_LABELS[roleCode] : 'Role unknown';
 }
 
+/**
+ * Every authenticated role now lands on its own role-scoped Dashboard. The
+ * backend remains authoritative for the data each dashboard may display.
+ */
+export function getLandingPathForRole(
+  roleCode: string | null | undefined,
+): string {
+  return isRoleCode(roleCode) ? '/dashboard' : '/profile';
+}
+
 export function getNavigationForRole(
   roleCode: string | null | undefined,
 ): NavItem[] {
@@ -321,7 +379,126 @@ export function getNavItem(id: NavItemId): NavItem {
   return item;
 }
 
+export type OrganizationWorkspaceId =
+  | 'departments-sections'
+  | 'department-assignments'
+  | 'section-assignments'
+  | 'assistant-secretary-mappings'
+  | 'assignment-requests';
+
+export interface OrganizationWorkspace {
+  id: OrganizationWorkspaceId;
+  path: string;
+  label: string;
+  description: string;
+  icon: IconName;
+  roles: readonly RoleCode[];
+}
+
+/**
+ * Dedicated Organization workspace metadata. The sidebar item remains the
+ * single `/organization` entry; these paths only resolve page chrome such as
+ * breadcrumbs, document titles, and landing-page cards.
+ */
+const RAW_ORGANIZATION_WORKSPACES: readonly OrganizationWorkspace[] = [
+  {
+    id: 'departments-sections',
+    path: '/organization/departments-sections',
+    label: t('ဌာနများနှင့် ဌာနခွဲများ'),
+    description: t('ဌာန အချက်အလက်၊ ဌာနခွဲ သက်တမ်းစဉ်နှင့် ဝန်ထမ်း ပြင်ဆင်မှုအတွက် စီမံအုပ်ချုပ်ရေး လမ်းညွှန်ချက်။'),
+    icon: 'organization',
+    roles: ORGANIZATION_SECTION_ROLES,
+  },
+  {
+    id: 'department-assignments',
+    path: '/organization/department-assignments',
+    label: t('ဌာန တာဝန်ခွဲဝေမှုများ'),
+    description: t('UTC ရက်စွဲ စစ်ထုတ်မှုနှင့် လုံခြုံသော ဆောင်ရွက်သူ အချက်အလက်များ ပါဝင်သည့် စာမျက်နှာခွဲထားသော ဌာန တာဝန်ခွဲဝေမှု မှတ်တမ်းများ။'),
+    icon: 'users',
+    roles: ORGANIZATION_ROLES,
+  },
+  {
+    id: 'section-assignments',
+    path: '/organization/section-assignments',
+    label: t('ဌာနခွဲ တာဝန်ခွဲဝေမှုများ'),
+    description: t('ကနဦး ဝန်ထမ်းခွဲဝေမှု၊ တာဝန်ခံအရာရှိ မြင်ကွင်းနှင့် ပြည့်စုံသော တာဝန်ခွဲဝေမှု မှတ်တမ်း။'),
+    icon: 'roles',
+    roles: ORGANIZATION_ROLES,
+  },
+  {
+    id: 'assistant-secretary-mappings',
+    path: '/organization/assistant-secretary-mappings',
+    label: t('လက်ထောက်အတွင်းရေးမှူး သတ်မှတ်မှုများ'),
+    description: t('စီမံအုပ်ချုပ်ရေး သတ်မှတ်ခြင်း၊ ပြန်လည်သတ်မှတ်ခြင်းနှင့် ဆုံးသပ်ခြင်းတို့ ပါဝင်သော ဌာန သတ်မှတ်မှု မှတ်တမ်း။'),
+    icon: 'shield',
+    roles: ORGANIZATION_ROLES,
+  },
+  {
+    id: 'assignment-requests',
+    path: '/organization/assignment-requests',
+    label: t('တာဝန်ခွဲဝေမှု တောင်းဆိုချက်များ'),
+    description: t('ဌာန၊ ဌာနခွဲနှင့် လက်ထောက်အတွင်းရေးမှူး သတ်မှတ်မှု တောင်းဆိုချက်များ တင်သွင်းခြင်း၊ ပြန်လည်သုံးသပ်ခြင်းနှင့် ခြေရာခံခြင်း။'),
+    icon: 'inbox',
+    roles: ORGANIZATION_ROLES,
+  },
+];
+
+/** Same live-translation pattern as NAV_ITEMS for locale switches. */
+export const ORGANIZATION_WORKSPACES: readonly OrganizationWorkspace[] =
+  RAW_ORGANIZATION_WORKSPACES.map((workspace) =>
+    new Proxy(workspace, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'string' ? t(value) : value;
+      },
+    }),
+  );
+
+export const ORGANIZATION_SECTION_ROLE_CODES = ORGANIZATION_SECTION_ROLES;
+
+export function getOrganizationWorkspace(
+  id: OrganizationWorkspaceId,
+): OrganizationWorkspace {
+  const workspace = ORGANIZATION_WORKSPACES.find((item) => item.id === id);
+  if (!workspace) {
+    throw new Error(`Unknown Organization workspace: ${id}`);
+  }
+  return workspace;
+}
+
+export function getOrganizationWorkspaceByPath(
+  pathname: string,
+): OrganizationWorkspace | undefined {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  return ORGANIZATION_WORKSPACES.find((item) => item.path === normalized);
+}
+
+/** Case detail routes are protected by the same Role set as the Case list. */
+export function getCaseDetailIdFromPath(pathname: string): string | null {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const match = normalized.match(/^\/cases\/([1-9]\d*)$/);
+  return match ? match[1] : null;
+}
+
+export function getRouteLabelForPath(pathname: string): string | undefined {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const caseId = getCaseDetailIdFromPath(normalized);
+  if (caseId) {
+    const caseNumber = getCaseDetailLabel(Number(caseId));
+    return caseNumber
+      ? t('အမှု {p0}', { p0: caseNumber })
+      : t('အမှု အသေးစိတ်');
+  }
+  return (
+    getOrganizationWorkspaceByPath(normalized)?.label ??
+    getNavItemByPath(normalized)?.label
+  );
+}
+
 export function getNavItemByPath(pathname: string): NavItem | undefined {
+  if (getCaseDetailIdFromPath(pathname)) {
+    return NAV_ITEMS.find((item) => item.id === 'cases');
+  }
   return NAV_ITEMS.find((item) => item.path === pathname);
 }
 
@@ -338,8 +515,33 @@ export interface BreadcrumbContext {
 export function breadcrumbsForPath(pathname: string): BreadcrumbContext[] {
   const normalized = pathname.replace(/\/+$/, '') || '/';
   const root: BreadcrumbContext = { label: t('GDCMS'), to: '/dashboard' };
-  const item = getNavItemByPath(normalized);
+  const organization = getNavItem('organization');
 
+  if (normalized === organization.path) {
+    return [root, { label: organization.label }];
+  }
+
+  const workspace = getOrganizationWorkspaceByPath(normalized);
+  if (workspace) {
+    return [
+      root,
+      { label: organization.label, to: organization.path },
+      { label: workspace.label },
+    ];
+  }
+
+  const caseId = getCaseDetailIdFromPath(normalized);
+  if (caseId) {
+    const cases = getNavItem('cases');
+    const caseNumber = getCaseDetailLabel(Number(caseId));
+    return [
+      root,
+      { label: cases.label, to: cases.path },
+      { label: caseNumber ?? t('အမှု အသေးစိတ်') },
+    ];
+  }
+
+  const item = getNavItemByPath(normalized);
   if (!item || item.id === 'dashboard') {
     return [root];
   }

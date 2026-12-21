@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -21,18 +22,25 @@ import { UserDepartmentAssignment } from '../user-department-assignments/user-de
 import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
 import { CaseTypesService } from '../case-types/case-types.service';
 import { SecurityClassification } from '../security-classification.enum';
-import { assertClassificationAtLeast } from '../security-classification.rules';
+import {
+  assertClassificationAtLeast,
+  isTopSecretClassification,
+} from '../security-classification.rules';
 import {
   buildEscapedLikePattern,
   LIKE_ESCAPE_CLAUSE,
 } from '../query-text-filter.util';
 
 import {
-  CaseFileCategory,
   CaseFileStatus,
   CasePriority,
   CaseStatus,
 } from './case-management.enums';
+import {
+  CASE_FILE_APPROVAL_STATUSES,
+  CASE_FILE_METADATA_MUTABLE_STATUSES,
+  CASE_FILE_TRANSITIONS,
+} from './case-management.workflow-rules';
 import { Case } from './case.entity/case.entity';
 import { CaseAssignmentHistory } from './case.entity/case-assignment-history.entity/case-assignment-history.entity';
 import { CaseDueDateHistory } from './case.entity/case-due-date-history.entity/case-due-date-history.entity';
@@ -90,85 +98,6 @@ const MAX_DESCRIPTION_LENGTH = 5000;
 const CASE_AUDIT_ENTITY = 'case';
 const CASE_FILE_AUDIT_ENTITY = 'case_file';
 
-/** Target statuses that always require Officer/Assistant Secretary approval. */
-const CASE_FILE_APPROVAL_STATUSES: CaseFileStatus[] = [
-  CaseFileStatus.COMPLETED,
-  CaseFileStatus.CLOSED,
-  CaseFileStatus.REOPENED,
-  CaseFileStatus.ARCHIVED,
-  CaseFileStatus.ACTIVE,
-];
-
-/** Statuses whose metadata may still be edited. */
-const CASE_FILE_METADATA_MUTABLE_STATUSES: CaseFileStatus[] = [
-  CaseFileStatus.ACTIVE,
-  CaseFileStatus.DRAFT,
-  CaseFileStatus.IN_PROGRESS,
-  CaseFileStatus.PENDING,
-  CaseFileStatus.PENDING_EXTERNAL,
-  CaseFileStatus.REOPENED,
-];
-
-const CASE_FILE_TRANSITIONS: Record<CaseFileStatus, CaseFileStatus[]> = {
-  [CaseFileStatus.ACTIVE]: [
-    CaseFileStatus.ARCHIVED,
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-  ],
-  [CaseFileStatus.DRAFT]: [
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.IN_PROGRESS]: [
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.PENDING]: [
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.PENDING_EXTERNAL]: [
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.COMPLETED]: [
-    CaseFileStatus.REOPENED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.CLOSED]: [CaseFileStatus.REOPENED, CaseFileStatus.ARCHIVED],
-  [CaseFileStatus.REOPENED]: [
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.ARCHIVED]: [CaseFileStatus.ACTIVE, CaseFileStatus.REOPENED],
-};
-
 const CASE_TRANSITIONS: Record<CaseStatus, CaseStatus[]> = {
   [CaseStatus.OPEN]: [
     CaseStatus.IN_PROGRESS,
@@ -214,6 +143,10 @@ interface CaseScope {
   departmentId: number | null;
   sectionId: number | null;
   unrestricted: boolean;
+  /** Read-only cross-department oversight; never grants mutation access. */
+  executiveReadOversight: boolean;
+  /** Active mapping Department used for Assistant Secretary Top Secret scope. */
+  mappedDepartmentId: number | null;
 }
 
 interface CreateCaseInput {
@@ -270,7 +203,6 @@ interface CreateCaseFileInput {
   fileReference?: string;
   fileName: string;
   description?: string;
-  category?: CaseFileCategory;
   dueDate?: string;
   /** Bounded note describing the current due date. */
   dueDateNotes?: string;
@@ -282,7 +214,6 @@ interface UpdateCaseFileInput {
   caseFileId: number;
   fileName?: string;
   description?: string;
-  category?: CaseFileCategory;
   dueDate?: string;
   dueDateNotes?: string;
   classification?: SecurityClassification;
@@ -1200,8 +1131,10 @@ export class CaseManagementService {
 
       const caseRecord = await this.getCaseForMutation(manager, input.caseId);
       this.assertCaseWriteScope(caseRecord, scope);
-      // A Case is a permanent parent; closed/cancelled Cases still accept
-      // Case Files, so assertCaseMutable is intentionally not called here.
+      // A Case is a permanent parent. Closed Cases still accept Case Files;
+      // Cancelled Cases do not. assertCaseMutable would also block Closed,
+      // so only the Cancelled-specific guard is applied here.
+      this.assertCaseAcceptsCaseFileChanges(caseRecord);
 
       const numbering = await this.numberingService.nextCaseFileNumber(
         caseRecord.numbering_year,
@@ -1229,7 +1162,6 @@ export class CaseManagementService {
         file_number: numbering.file_number,
         file_name: input.fileName.trim(),
         description: this.normalizeDescription(input.description),
-        category: input.category ?? CaseFileCategory.DOCUMENT,
         due_date: dueDate,
         due_date_notes: this.normalizeNotes(input.dueDateNotes),
         classification,
@@ -1305,7 +1237,6 @@ export class CaseManagementService {
     if (
       input.fileName === undefined &&
       input.description === undefined &&
-      input.category === undefined &&
       input.dueDate === undefined &&
       input.dueDateNotes === undefined &&
       input.classification === undefined
@@ -1323,13 +1254,13 @@ export class CaseManagementService {
       const scope = await this.resolveScope(actor, manager);
       this.assertRoutineMutationRole(scope);
 
-      const caseFile = await this.getCaseFileForMutation(
+      const { caseRecord, caseFile } = await this.lockCaseFileMutationTargets(
         manager,
         input.caseFileId,
       );
-      const caseRecord = await this.getCaseById(manager, caseFile.case_id);
 
       this.assertCaseWriteScope(caseRecord, scope);
+      this.assertCaseAcceptsCaseFileChanges(caseRecord);
 
       const canManage = CASE_MANAGEMENT_ROLES.includes(scope.roleCode);
       if (!canManage && Number(caseFile.created_by) !== Number(scope.user.id)) {
@@ -1349,16 +1280,24 @@ export class CaseManagementService {
       const oldDueDateNotes = this.normalizeNotes(caseFile.due_date_notes);
       const oldClassification = caseFile.classification;
 
+      // Validate before mutating the tracked entity so a rejected
+      // classification leaves the Case File untouched even before rollback.
+      if (input.classification !== undefined) {
+        const parentClassification =
+          caseRecord.classification ?? SecurityClassification.INTERNAL;
+        assertClassificationAtLeast(
+          parentClassification,
+          input.classification,
+          'Case File classification',
+        );
+      }
+
       if (input.fileName !== undefined) {
         caseFile.file_name = input.fileName.trim();
       }
       if (input.description !== undefined) {
         caseFile.description = this.normalizeDescription(input.description);
       }
-      if (input.category !== undefined) {
-        caseFile.category = input.category;
-      }
-
       let newDueDate = oldDueDate;
       if (input.dueDate !== undefined) {
         newDueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
@@ -1369,13 +1308,6 @@ export class CaseManagementService {
       }
 
       if (input.classification !== undefined) {
-        const parentClassification =
-          caseRecord.classification ?? SecurityClassification.INTERNAL;
-        assertClassificationAtLeast(
-          parentClassification,
-          input.classification,
-          'Case File classification',
-        );
         caseFile.classification = input.classification;
       }
       caseFile.updated_by = scope.user.id;
@@ -1461,13 +1393,13 @@ export class CaseManagementService {
       const scope = await this.resolveScope(actor, manager);
       this.assertRoutineMutationRole(scope);
 
-      const caseFile = await this.getCaseFileForMutation(
+      const { caseRecord, caseFile } = await this.lockCaseFileMutationTargets(
         manager,
         input.caseFileId,
       );
-      const caseRecord = await this.getCaseById(manager, caseFile.case_id);
 
       this.assertCaseWriteScope(caseRecord, scope);
+      this.assertCaseAcceptsCaseFileChanges(caseRecord);
 
       if (caseFile.status === input.status) {
         throw new BadRequestException(
@@ -1561,6 +1493,24 @@ export class CaseManagementService {
         departmentId: actor.departmentId ?? null,
         sectionId: null,
         unrestricted,
+        executiveReadOversight: false,
+        mappedDepartmentId: null,
+      };
+    }
+
+    // Executive Officers provide global read-only oversight. They may have no
+    // Department assignment, and their approved access spans Departments.
+    // Routine mutations remain blocked by assertRoutineMutationRole in every
+    // public write method.
+    if (roleCode === EXECUTIVE_OFFICER) {
+      return {
+        user,
+        roleCode,
+        departmentId: actor.departmentId ?? null,
+        sectionId: null,
+        unrestricted: false,
+        executiveReadOversight: true,
+        mappedDepartmentId: null,
       };
     }
 
@@ -1571,6 +1521,7 @@ export class CaseManagementService {
     }
 
     const departmentIds: number[] = [];
+    let mappedDepartmentId: number | null = null;
     const activeDepartmentAssignment =
       await this.findActiveDepartmentAssignment(entityManager, user.id);
 
@@ -1585,7 +1536,8 @@ export class CaseManagementService {
       );
 
       if (activeMapping) {
-        departmentIds.push(Number(activeMapping.department_id));
+        mappedDepartmentId = Number(activeMapping.department_id);
+        departmentIds.push(mappedDepartmentId);
       }
     } else if (user.departmentId) {
       departmentIds.push(Number(user.departmentId));
@@ -1634,7 +1586,93 @@ export class CaseManagementService {
       departmentId: Number(actor.departmentId),
       sectionId,
       unrestricted,
+      executiveReadOversight: false,
+      mappedDepartmentId,
     };
+  }
+
+  /** System Administrator and Executive Officer read scope spans Departments. */
+  private hasGlobalReadScope(scope: CaseScope): boolean {
+    return scope.unrestricted || scope.executiveReadOversight;
+  }
+
+  private canViewTopSecretInDepartment(
+    scope: CaseScope,
+    departmentId: number | null | undefined,
+  ): boolean {
+    if (scope.roleCode === SYSTEM_ADMINISTRATOR) {
+      return false;
+    }
+
+    if (scope.roleCode !== ASSISTANT_SECRETARY) {
+      return true;
+    }
+
+    return (
+      scope.mappedDepartmentId !== null &&
+      departmentId !== null &&
+      departmentId !== undefined &&
+      Number(scope.mappedDepartmentId) === Number(departmentId)
+    );
+  }
+
+  private canViewCaseClassification(
+    scope: CaseScope,
+    classification: SecurityClassification | null | undefined,
+    departmentId: number | null | undefined,
+  ): boolean {
+    if (!classification || !isTopSecretClassification(classification)) {
+      return true;
+    }
+
+    // Executive oversight retains authorized Top Secret read access. Assistant
+    // Secretaries may read Top Secret only in their active mapped Department.
+    return this.canViewTopSecretInDepartment(scope, departmentId);
+  }
+
+  private assertCaseClassification(
+    scope: CaseScope,
+    caseRecord: Case,
+  ): void {
+    if (
+      !this.canViewCaseClassification(
+        scope,
+        caseRecord.classification,
+        caseRecord.department_id,
+      )
+    ) {
+      throw new ForbiddenException(
+        scope.roleCode === SYSTEM_ADMINISTRATOR
+          ? 'System administrators cannot view top_secret Cases.'
+          : 'Assistant Secretaries may view top_secret Cases only in the mapped Department.',
+      );
+    }
+  }
+
+  /**
+   * Case Files inherit the stricter of their own classification and the parent
+   * Case classification. A lower child value must never hide a Top Secret
+   * parent.
+   */
+  private assertCaseFileClassification(
+    scope: CaseScope,
+    caseFile: CaseFile,
+    caseRecord: Case,
+  ): void {
+    this.assertCaseClassification(scope, caseRecord);
+    if (
+      !this.canViewCaseClassification(
+        scope,
+        caseFile.classification,
+        caseRecord.department_id,
+      )
+    ) {
+      throw new ForbiddenException(
+        scope.roleCode === SYSTEM_ADMINISTRATOR
+          ? 'System administrators cannot view top_secret Case Files.'
+          : 'Assistant Secretaries may view top_secret Case Files only in the mapped Department.',
+      );
+    }
   }
 
   private async applyCaseScopeFilters(
@@ -1643,7 +1681,17 @@ export class CaseManagementService {
     filters: CaseQueryDto,
     manager?: EntityManager,
   ): Promise<void> {
-    if (!scope.unrestricted) {
+    if (
+      scope.roleCode === SYSTEM_ADMINISTRATOR ||
+      (scope.roleCode === ASSISTANT_SECRETARY &&
+        !this.canViewTopSecretInDepartment(scope, scope.departmentId))
+    ) {
+      qb.andWhere('caseRecord.classification <> :excludedCaseClassification', {
+        excludedCaseClassification: SecurityClassification.TOP_SECRET,
+      });
+    }
+
+    if (!this.hasGlobalReadScope(scope)) {
       qb.andWhere('caseRecord.department_id = :scopeDepartmentId', {
         scopeDepartmentId: scope.departmentId,
       });
@@ -1665,7 +1713,7 @@ export class CaseManagementService {
 
     if (filters.department_id !== undefined) {
       if (
-        !scope.unrestricted &&
+        !this.hasGlobalReadScope(scope) &&
         Number(filters.department_id) !== Number(scope.departmentId)
       ) {
         throw new ForbiddenException(
@@ -1689,7 +1737,7 @@ export class CaseManagementService {
       );
 
       if (
-        !scope.unrestricted &&
+        !this.hasGlobalReadScope(scope) &&
         Number(section.department_id) !== Number(scope.departmentId)
       ) {
         throw new ForbiddenException(
@@ -1718,7 +1766,7 @@ export class CaseManagementService {
       }
 
       if (
-        !scope.unrestricted &&
+        !this.hasGlobalReadScope(scope) &&
         Number(assignee.departmentId) !== Number(scope.departmentId)
       ) {
         throw new ForbiddenException(
@@ -1738,7 +1786,7 @@ export class CaseManagementService {
       );
 
       if (
-        !scope.unrestricted &&
+        !this.hasGlobalReadScope(scope) &&
         Number(creator.departmentId) !== Number(scope.departmentId)
       ) {
         throw new ForbiddenException(
@@ -1772,7 +1820,21 @@ export class CaseManagementService {
     filters: CaseFileQueryDto,
     manager?: EntityManager,
   ): Promise<void> {
-    if (!scope.unrestricted) {
+    if (
+      scope.roleCode === SYSTEM_ADMINISTRATOR ||
+      (scope.roleCode === ASSISTANT_SECRETARY &&
+        !this.canViewTopSecretInDepartment(scope, scope.departmentId))
+    ) {
+      qb.andWhere(
+        '(file.classification <> :excludedFileClassification AND fileCase.classification <> :excludedParentCaseClassification)',
+        {
+          excludedFileClassification: SecurityClassification.TOP_SECRET,
+          excludedParentCaseClassification: SecurityClassification.TOP_SECRET,
+        },
+      );
+    }
+
+    if (!this.hasGlobalReadScope(scope)) {
       qb.andWhere('fileCase.department_id = :scopeDepartmentId', {
         scopeDepartmentId: scope.departmentId,
       });
@@ -1804,7 +1866,7 @@ export class CaseManagementService {
 
     if (filters.department_id !== undefined) {
       if (
-        !scope.unrestricted &&
+        !this.hasGlobalReadScope(scope) &&
         Number(filters.department_id) !== Number(scope.departmentId)
       ) {
         throw new ForbiddenException(
@@ -1824,7 +1886,7 @@ export class CaseManagementService {
       );
 
       if (
-        !scope.unrestricted &&
+        !this.hasGlobalReadScope(scope) &&
         Number(section.department_id) !== Number(scope.departmentId)
       ) {
         throw new ForbiddenException(
@@ -1844,7 +1906,7 @@ export class CaseManagementService {
       );
 
       if (
-        !scope.unrestricted &&
+        !this.hasGlobalReadScope(scope) &&
         Number(creator.departmentId) !== Number(scope.departmentId)
       ) {
         throw new ForbiddenException(
@@ -1869,6 +1931,12 @@ export class CaseManagementService {
         `LOWER(file.file_name) LIKE :filterFileName ${LIKE_ESCAPE_CLAUSE}`,
         { filterFileName: buildEscapedLikePattern(filters.file_name) },
       );
+    }
+
+    if (filters.classification !== undefined) {
+      qb.andWhere('file.classification = :filterClassification', {
+        filterClassification: filters.classification,
+      });
     }
   }
 
@@ -1925,6 +1993,18 @@ export class CaseManagementService {
     ) {
       throw new BadRequestException(
         `A ${caseRecord.status} Case cannot be modified.`,
+      );
+    }
+  }
+
+  /**
+   * A Case File belongs to a permanent Case parent. Closed parents remain
+   * usable, while Cancelled parents reject Case File creation and mutation.
+   */
+  private assertCaseAcceptsCaseFileChanges(caseRecord: Case): void {
+    if (caseRecord.status === CaseStatus.CANCELLED) {
+      throw new BadRequestException(
+        `A ${caseRecord.status} Case cannot accept Case File changes.`,
       );
     }
   }
@@ -1995,6 +2075,10 @@ export class CaseManagementService {
     caseId: number,
   ): Promise<void> {
     const caseRecord = await this.getCaseById(manager, caseId);
+    this.assertCaseClassification(scope, caseRecord);
+    if (scope.executiveReadOversight) {
+      return;
+    }
     this.assertCaseWriteScope(caseRecord, scope);
   }
 
@@ -2005,6 +2089,10 @@ export class CaseManagementService {
   ): Promise<void> {
     const caseFile = await this.getCaseFileById(manager, caseFileId);
     const caseRecord = await this.getCaseById(manager, caseFile.case_id);
+    this.assertCaseFileClassification(scope, caseFile, caseRecord);
+    if (scope.executiveReadOversight) {
+      return;
+    }
     this.assertCaseWriteScope(caseRecord, scope);
   }
 
@@ -2019,22 +2107,73 @@ export class CaseManagementService {
     sectionIdInput?: number,
     assigneeIdInput?: number,
   ): Promise<ValidatedCaseTarget> {
+    if (
+      scope.roleCode === ASSISTANT_SECRETARY &&
+      !scope.mappedDepartmentId
+    ) {
+      throw new ForbiddenException(
+        'No active Assistant Secretary mapping was found for Case assignment.',
+      );
+    }
+
+    let assigneeDepartmentAssignment: UserDepartmentAssignment | null = null;
     let departmentId: number;
 
     if (departmentIdInput !== undefined) {
-      departmentId = departmentIdInput;
+      departmentId = Number(departmentIdInput);
     } else if (assigneeIdInput !== undefined) {
-      const assignee = await this.getActiveUser(manager, assigneeIdInput);
-      departmentId = assignee.departmentId;
+      assigneeDepartmentAssignment = await this.findActiveDepartmentAssignment(
+        manager,
+        assigneeIdInput,
+      );
+
+      if (!assigneeDepartmentAssignment) {
+        throw new BadRequestException(
+          'A Department is required to create or assign a Case.',
+        );
+      }
+
+      departmentId = Number(assigneeDepartmentAssignment.department_id);
+    } else if (
+      scope.roleCode === ASSISTANT_SECRETARY &&
+      scope.mappedDepartmentId
+    ) {
+      departmentId = Number(scope.mappedDepartmentId);
     } else if (scope.departmentId) {
-      departmentId = scope.departmentId;
+      departmentId = Number(scope.departmentId);
     } else {
       throw new BadRequestException(
         'A Department is required to create or assign a Case.',
       );
     }
 
-    if (
+    if (scope.roleCode === OFFICER) {
+      if (!scope.sectionId) {
+        throw new ForbiddenException(
+          'Your account has no active Section assignment for Case assignment.',
+        );
+      }
+
+      if (sectionIdInput === undefined) {
+        throw new BadRequestException(
+          'A Section is required for Officer Case assignment.',
+        );
+      }
+
+      if (Number(sectionIdInput) !== Number(scope.sectionId)) {
+        throw new ForbiddenException(
+          'The target Section is outside your authorized Section.',
+        );
+      }
+    }
+
+    if (scope.roleCode === ASSISTANT_SECRETARY) {
+      if (Number(departmentId) !== Number(scope.mappedDepartmentId)) {
+        throw new ForbiddenException(
+          'The target Department is outside your active Assistant Secretary mapping.',
+        );
+      }
+    } else if (
       !scope.unrestricted &&
       Number(departmentId) !== Number(scope.departmentId)
     ) {
@@ -2047,7 +2186,10 @@ export class CaseManagementService {
     let sectionId: number | null = null;
 
     if (sectionIdInput !== undefined) {
-      const section = await this.getActiveSection(manager, sectionIdInput);
+      const section = await this.getActiveSection(
+        manager,
+        Number(sectionIdInput),
+      );
 
       if (Number(section.department_id) !== Number(department.id)) {
         throw new BadRequestException(
@@ -2062,50 +2204,45 @@ export class CaseManagementService {
 
     if (assigneeIdInput !== undefined) {
       const assignee = await this.getActiveUser(manager, assigneeIdInput);
-      const departmentIds: number[] = [];
 
-      if (assignee.departmentId) {
-        departmentIds.push(Number(assignee.departmentId));
+      if (assignee.role?.code !== STAFF) {
+        throw new ForbiddenException(
+          'Only active Staff members may be assigned to a Case.',
+        );
+      }
+
+      if (sectionId === null) {
+        throw new BadRequestException(
+          'A Section is required when a Case Assignee is selected.',
+        );
       }
 
       const activeDepartmentAssignment =
-        await this.findActiveDepartmentAssignment(manager, assignee.id);
+        assigneeDepartmentAssignment ??
+        (await this.findActiveDepartmentAssignment(manager, assignee.id));
 
-      if (activeDepartmentAssignment) {
-        departmentIds.push(Number(activeDepartmentAssignment.department_id));
-      }
-
-      if (assignee.role?.code === ASSISTANT_SECRETARY) {
-        const activeMapping = await this.findActiveMapping(
-          manager,
-          assignee.id,
-        );
-
-        if (activeMapping) {
-          departmentIds.push(Number(activeMapping.department_id));
-        }
-      }
-
-      if (!departmentIds.includes(Number(department.id))) {
+      if (
+        !activeDepartmentAssignment ||
+        Number(activeDepartmentAssignment.department_id) !==
+          Number(department.id)
+      ) {
         throw new BadRequestException(
           'The target User has no active assignment to the target Department.',
         );
       }
 
-      if (sectionId !== null) {
-        const activeSection = await this.findActiveSectionAssignment(
-          manager,
-          assignee.id,
-        );
+      const activeSectionAssignment = await this.findActiveSectionAssignment(
+        manager,
+        assignee.id,
+      );
 
-        if (
-          !activeSection ||
-          Number(activeSection.section_id) !== Number(sectionId)
-        ) {
-          throw new BadRequestException(
-            'The target User has no active assignment to the target Section.',
-          );
-        }
+      if (
+        !activeSectionAssignment ||
+        Number(activeSectionAssignment.section_id) !== Number(sectionId)
+      ) {
+        throw new BadRequestException(
+          'The target User has no active assignment to the target Section.',
+        );
       }
 
       assigneeId = assignee.id;
@@ -2435,12 +2572,6 @@ export class CaseManagementService {
         filterStatus: query.status,
       });
     }
-
-    if (query.category !== undefined) {
-      qb.andWhere('file.category = :filterCategory', {
-        filterCategory: query.category,
-      });
-    }
   }
 
   private async paginate(
@@ -2633,7 +2764,6 @@ export class CaseManagementService {
       file_number: value.file_number,
       file_name: value.file_name,
       description: value.description ?? null,
-      category: value.category,
       due_date: value.due_date ?? null,
       classification: value.classification,
       status: value.status,
@@ -2722,36 +2852,63 @@ export class CaseManagementService {
     manager: EntityManager,
     userId: number,
   ): Promise<UserDepartmentAssignment | null> {
-    return manager
+    const rows = await manager
       .getRepository(UserDepartmentAssignment)
       .createQueryBuilder('assignment')
       .where('assignment.user_id = :userId', { userId })
       .andWhere('assignment.end_date IS NULL')
-      .getOne();
+      .getMany();
+
+    if (rows.length > 1) {
+      throw new ConflictException(
+        'Multiple active Department assignments found for this user.',
+      );
+    }
+
+    return rows[0] ?? null;
   }
 
   private async findActiveSectionAssignment(
     manager: EntityManager,
     userId: number,
   ): Promise<UserSectionAssignment | null> {
-    return manager
+    // Fail closed on ambiguous membership ledgers. Assignment eligibility must
+    // never be resolved from an arbitrary row when more than one active row
+    // exists for the same user.
+    const rows = await manager
       .getRepository(UserSectionAssignment)
       .createQueryBuilder('assignment')
       .where('assignment.user_id = :userId', { userId })
       .andWhere('assignment.end_date IS NULL')
-      .getOne();
+      .getMany();
+
+    if (rows.length > 1) {
+      throw new ConflictException(
+        'Multiple active Section assignments found for this user.',
+      );
+    }
+
+    return rows[0] ?? null;
   }
 
   private async findActiveMapping(
     manager: EntityManager,
     userId: number,
   ): Promise<AssistantSecretaryMapping | null> {
-    return manager
+    const rows = await manager
       .getRepository(AssistantSecretaryMapping)
       .createQueryBuilder('mapping')
       .where('mapping.user_id = :userId', { userId })
       .andWhere('mapping.end_date IS NULL')
-      .getOne();
+      .getMany();
+
+    if (rows.length > 1) {
+      throw new ConflictException(
+        'Multiple active Assistant Secretary mappings found for this user.',
+      );
+    }
+
+    return rows[0] ?? null;
   }
 
   private async getCaseById(
@@ -2818,6 +2975,33 @@ export class CaseManagementService {
     }
 
     return caseFile;
+  }
+
+  /**
+   * Lock the permanent parent Case before the Case File row, then re-check
+   * both inside the same transaction. The unlocked parent lookup is only used
+   * to discover the id to lock; all authorization and status checks use the
+   * locked rows. Case/Case File creation already takes the same parent-first
+   * order, so no path locks the Case File before its parent.
+   */
+  private async lockCaseFileMutationTargets(
+    manager: EntityManager,
+    caseFileId: number,
+  ): Promise<{ caseRecord: Case; caseFile: CaseFile }> {
+    const parentHint = await this.getCaseFileById(manager, caseFileId);
+    const caseRecord = await this.getCaseForMutation(
+      manager,
+      parentHint.case_id,
+    );
+    const caseFile = await this.getCaseFileForMutation(manager, caseFileId);
+
+    if (Number(caseFile.case_id) !== Number(caseRecord.id)) {
+      throw new ConflictException(
+        'The Case File parent changed during this mutation.',
+      );
+    }
+
+    return { caseRecord, caseFile };
   }
 
   // ---------------------------------------------------------------------------

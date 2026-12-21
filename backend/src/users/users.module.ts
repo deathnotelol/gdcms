@@ -8,12 +8,16 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { AuditModule } from '../audit/audit.module';
 import { GuardsModule } from '../auth/guards/guards.module';
+import { UserDepartmentAssignmentsModule } from '../user-department-assignments/user-department-assignments.module';
+import { UserSectionAssignmentsModule } from '../user-section-assignments/user-section-assignments.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, Role, Department]),
     AuditModule,
     GuardsModule,
+    UserDepartmentAssignmentsModule,
+    UserSectionAssignmentsModule,
   ],
   controllers: [UsersController],
   providers: [UsersService],

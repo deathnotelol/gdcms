@@ -12,16 +12,27 @@ import {
   SectionPicker,
   UserPicker,
 } from '../../components/organization/OrganizationBits';
-import { HistoryToolbar } from '../../components/organization/HistoryToolbar';
+import { DateRangeFilter } from '../../components/organization/DateRangeFilter';
+import {
+  HistoryPagingFields,
+  HistoryToolbar,
+} from '../../components/organization/HistoryToolbar';
+import {
+  QuickSearchField,
+  directoryUserLabel,
+  filterChip,
+  matchesQuickSearch,
+} from '../../components/organization/ProgressiveFilters';
 import {
   Badge,
   DataTable,
   ErrorNotice,
   Field,
   Modal,
-  PageHeader,
   Pagination,
+  RowActions,
   TableSkeleton,
+  type ActionItem,
 } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useAction } from '../../hooks/useAction';
@@ -93,7 +104,7 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
   const isAssistantSecretary = hasRole('assistant_secretary');
   const isOfficer = hasRole('officer');
   const isAdmin = hasRole('system_administrator');
-  const canCreateRequest = isAdmin || isAssistantSecretary || isOfficer || isStaff;
+  const canCreateRequest = isAssistantSecretary || isOfficer || isStaff;
   const roleCode = session?.user.roleCode ?? null;
   const currentUserId = session?.user.id;
   const currentDepartmentId = session?.user.departmentId ?? null;
@@ -102,6 +113,7 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
     roleCode === 'system_administrator' || isAssistantSecretary;
   const { busy, error: actionError, run, clearError } = useAction();
 
+  const [search, setSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [status, setStatus] = useState('');
@@ -182,6 +194,36 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
     query,
   );
 
+  const visibleData = search.trim()
+    ? data.filter((row) =>
+        matchesQuickSearch(
+          [
+            `#${row.id}`,
+            row.requested_at,
+            userLabel(row.user),
+            userSubLabel(row.user),
+            requestTargetLabel(row),
+            REQUEST_STATUS_LABELS[row.status],
+            REQUEST_TYPE_LABELS[row.request_type],
+            REQUEST_ACTION_LABELS[row.action],
+            row.reason,
+          ],
+          search,
+        ),
+      )
+    : data;
+
+  const selectedUser = users.find((user) => String(user.id) === userId);
+  const selectedRequester = users.find(
+    (user) => String(user.id) === requesterId,
+  );
+  const selectedDepartment = departments.find(
+    (department) => String(department.id) === departmentId,
+  );
+  const selectedSection = sections.find(
+    (section) => String(section.id) === sectionId,
+  );
+
   useEffect(() => {
     if (!isOfficer || !currentUserId) {
       setOwnSectionId(null);
@@ -243,24 +285,57 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
   const scopedSections =
     currentDepartmentId && (isStaff || isOfficer || isAssistantSecretary)
       ? sections.filter(
-          (section) => section.department_id === currentDepartmentId,
+          (section) =>
+            section.is_active &&
+            section.department_id === currentDepartmentId,
         )
-      : sections;
+      : sections.filter((section) => section.is_active);
 
   const availableSections = isSelfTransfer
     ? scopedSections
     : isOfficer
       ? ownSectionId
-        ? sections.filter((section) => section.id === ownSectionId)
+        ? sections.filter(
+            (section) => section.is_active && section.id === ownSectionId,
+          )
         : []
       : isAssistantSecretary
         ? scopedSections
-        : sections;
+        : sections.filter((section) => section.is_active);
+
+  const currentUserSectionId =
+    users.find((user) => Number(user.id) === Number(currentUserId))?.sectionId ??
+    null;
+  const targetSections = availableSections.filter(
+    (section) =>
+      form.action !== 'transfer' ||
+      currentUserSectionId === null ||
+      Number(section.id) !== Number(currentUserSectionId),
+  );
+
+  const eligibleRequestUserRoles =
+    form.requestType === 'assistant_secretary_mapping'
+      ? ['assistant_secretary']
+      : ['officer', 'staff'];
+  const activeUsers = users.filter((user) => user.isActive);
+  const eligibleUsers = activeUsers.filter((user) => {
+    const roleCode = user.roleCode ?? '';
+    if (!eligibleRequestUserRoles.includes(roleCode)) {
+      return false;
+    }
+
+    return (
+      !currentDepartmentId ||
+      user.departmentId === null ||
+      user.departmentId === undefined ||
+      Number(user.departmentId) === Number(currentDepartmentId)
+    );
+  });
 
   const availableUsers =
     isOfficer && !isSelfTransfer && ownSectionId
-      ? users.filter((user) => user.sectionId === ownSectionId)
-      : users;
+      ? eligibleUsers.filter((user) => user.sectionId === ownSectionId)
+      : eligibleUsers;
 
   useEffect(() => {
     if (
@@ -478,170 +553,310 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
 
   return (
     <>
-      <PageHeader
-        eyebrow={t("ဖွဲ့စည်းပုံ အဆင့် 2")}
-        title={t("တာဝန်ခွဲဝေမှု တောင်းဆိုချက်များ")}
-        description={t("ဌာန၊ ဌာနခွဲနှင့် လက်ထောက်အတွင်းရေးမှူး သတ်မှတ်မှု တောင်းဆိုချက်များ တင်သွင်းခြင်း၊ ပြန်လည်သုံးသပ်ခြင်းနှင့် ခြေရာခံခြင်း။")}
-        actions={
-          canCreateRequest ? (
-            <button type="button" className="button button-primary" onClick={openCreate}>
-              {t("တောင်းဆိုချက် အသစ်")}</button>
-          ) : null
-        }
-      />
+      {canCreateRequest ? (
+        <div className="org-panel-actions">
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={openCreate}
+          >
+            {t("တောင်းဆိုချက် အသစ်")}
+          </button>
+        </div>
+      ) : null}
 
-      <ScopeNote>
+      <ScopeNote variant="workspace">
         {t("လွှဲပြောင်းမှုနှင့် တာဝန်ဖယ်ရှားမှုများအတွက် တောင်းဆိုချက်များမှတစ်ဆင့် ဆောင်ရွက်ရပါမည်။ အသုံးပြုသူ 1 ဦး၊ တောင်းဆိုမှု အမျိုးအစား 1 ခုနှင့် လုပ်ဆောင်ချက် 1 ခုအတွက် ဆိုင်းငံ့တောင်းဆိုချက် 1 ခုသာ ခွင့်ပြုပါသည်။ ဆာဗာမှ ချမှတ်သော ဌာန နယ်နိမိတ်နှင့် ပြန်လည်သုံးသပ်သူ စည်းမျဉ်းများသာ အတည်ဖြစ်ပါသည်။")}</ScopeNote>
 
       <HistoryToolbar
-        fromDate={fromDate}
-        toDate={toDate}
-        onDateChange={(range) => {
-          setFromDate(range.fromDate);
-          setToDate(range.toDate);
-        }}
-        onDateReset={() => {
+        search={
+          <QuickSearchField
+            id="request-search"
+            value={search}
+            onChange={(value) => setSearch(value)}
+          />
+        }
+        quickFilters={
+          <Field label={t("အခြေအနေ")} htmlFor="request-status">
+            <select
+              id="request-status"
+              value={status}
+              onChange={(event) => {
+                setPage(1);
+                setStatus(event.target.value);
+              }}
+            >
+              <option value="">{t("အခြေအနေအားလုံး")}</option>
+              {REQUEST_STATUSES.map((value) => (
+                <option value={value} key={value}>
+                  {REQUEST_STATUS_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        }
+        advancedFilters={
+          <>
+            <DateRangeFilter
+              idPrefix="history-range"
+              fromDate={fromDate}
+              toDate={toDate}
+              onChange={(range) => {
+                setPage(1);
+                setFromDate(range.fromDate);
+                setToDate(range.toDate);
+              }}
+              onReset={() => {
+                setPage(1);
+                setFromDate('');
+                setToDate('');
+              }}
+            />
+            <Field label={t("အမျိုးအစား")} htmlFor="request-type">
+              <select
+                id="request-type"
+                value={requestType}
+                onChange={(event) => {
+                  setPage(1);
+                  setRequestType(event.target.value);
+                }}
+              >
+                <option value="">{t("အမျိုးအစားအားလုံး")}</option>
+                {REQUEST_TYPES.map((value) => (
+                  <option value={value} key={value}>
+                    {REQUEST_TYPE_LABELS[value]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={t("လုပ်ဆောင်ချက်")} htmlFor="request-action">
+              <select
+                id="request-action"
+                value={actionFilter}
+                onChange={(event) => {
+                  setPage(1);
+                  setActionFilter(event.target.value);
+                }}
+              >
+                <option value="">{t("လုပ်ဆောင်ချက်အားလုံး")}</option>
+                {REQUEST_ACTIONS.map((value) => (
+                  <option value={value} key={value}>
+                    {REQUEST_ACTION_LABELS[value]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <UserPicker
+              id="request-user"
+              label={t("ဆိုင်ရာ အသုံးပြုသူ")}
+              value={userId}
+              onChange={(value) => {
+                setPage(1);
+                setUserId(value);
+              }}
+              users={users}
+              sections={sections}
+              disabled={mine}
+            />
+            <UserPicker
+              id="request-requester"
+              label={t("တောင်းဆိုသူ")}
+              value={requesterId}
+              onChange={(value) => {
+                setPage(1);
+                setRequesterId(value);
+              }}
+              users={users}
+              sections={sections}
+              disabled={mine}
+            />
+            <DepartmentPicker
+              id="request-department"
+              label={t("ဌာန")}
+              value={departmentId}
+              onChange={(value) => {
+                setPage(1);
+                setDepartmentId(value);
+              }}
+              departments={departments}
+              placeholder={t("ဌာနအားလုံး")}
+              disabled={mine}
+            />
+            <SectionPicker
+              id="request-section"
+              label={t("ဌာနခွဲ")}
+              value={sectionId}
+              onChange={(value) => {
+                setPage(1);
+                setSectionId(value);
+              }}
+              sections={sections}
+              placeholder={t("ဌာနခွဲအားလုံး")}
+              disabled={mine}
+            />
+            <HistoryPagingFields
+              page={page}
+              limit={limit}
+              onPageChange={setPage}
+              onLimitChange={setLimit}
+            />
+          </>
+        }
+        activeFilters={[
+          filterChip('search', t("ရှာဖွေရန်"), search, () => setSearch('')),
+          filterChip(
+            'mine',
+            t("ကျွန်ုပ်၏ တောင်းဆိုချက်များ"),
+            mine ? t("ဟုတ်ပါသည်") : '',
+            () => {
+              setPage(1);
+              setMine(false);
+            },
+          ),
+          filterChip(
+            'dates',
+            t("ရက်စွဲများ"),
+            [fromDate, toDate].filter(Boolean).join(' – '),
+            () => {
+              setPage(1);
+              setFromDate('');
+              setToDate('');
+            },
+          ),
+          filterChip(
+            'status',
+            t("အခြေအနေ"),
+            status ? REQUEST_STATUS_LABELS[status as AssignmentRequestStatus] : '',
+            () => {
+              setPage(1);
+              setStatus('');
+            },
+          ),
+          filterChip(
+            'type',
+            t("အမျိုးအစား"),
+            requestType
+              ? REQUEST_TYPE_LABELS[requestType as AssignmentRequestType]
+              : '',
+            () => {
+              setPage(1);
+              setRequestType('');
+            },
+          ),
+          filterChip(
+            'action',
+            t("လုပ်ဆောင်ချက်"),
+            actionFilter
+              ? REQUEST_ACTION_LABELS[actionFilter as AssignmentRequestAction]
+              : '',
+            () => {
+              setPage(1);
+              setActionFilter('');
+            },
+          ),
+          mine
+            ? null
+            : filterChip(
+                'user',
+                t("ဆိုင်ရာ အသုံးပြုသူ"),
+                directoryUserLabel(selectedUser, userId),
+                () => {
+                  setPage(1);
+                  setUserId('');
+                },
+              ),
+          mine
+            ? null
+            : filterChip(
+                'requester',
+                t("တောင်းဆိုသူ"),
+                directoryUserLabel(selectedRequester, requesterId),
+                () => {
+                  setPage(1);
+                  setRequesterId('');
+                },
+              ),
+          mine
+            ? null
+            : filterChip(
+                'department',
+                t("ဌာန"),
+                selectedDepartment
+                  ? departmentLabel(selectedDepartment, null)
+                  : departmentId,
+                () => {
+                  setPage(1);
+                  setDepartmentId('');
+                },
+              ),
+          mine
+            ? null
+            : filterChip(
+                'section',
+                t("ဌာနခွဲ"),
+                selectedSection ? sectionLabel(selectedSection, null) : sectionId,
+                () => {
+                  setPage(1);
+                  setSectionId('');
+                },
+              ),
+        ]}
+        onClearAll={() => {
+          setPage(1);
+          setLimit(20);
+          setSearch('');
+          setMine(false);
           setFromDate('');
           setToDate('');
+          setStatus('');
+          setRequestType('');
+          setActionFilter('');
+          setUserId('');
+          setRequesterId('');
+          setDepartmentId('');
+          setSectionId('');
         }}
-        page={page}
-        limit={limit}
-        onPageChange={setPage}
-        onLimitChange={setLimit}
+        onResetAdvanced={() => {
+          setPage(1);
+          setLimit(20);
+          setFromDate('');
+          setToDate('');
+          setRequestType('');
+          setActionFilter('');
+          setUserId('');
+          setRequesterId('');
+          setDepartmentId('');
+          setSectionId('');
+        }}
         mine={mine}
-        onMineChange={setMine}
+        onMineChange={(next) => {
+          setPage(1);
+          setMine(next);
+        }}
         mineLabel={t("ကျွန်ုပ်၏ တောင်းဆိုချက်များ")}
-      >
-        <Field label={t("အခြေအနေ")} htmlFor="request-status">
-          <select
-            id="request-status"
-            value={status}
-            onChange={(event) => {
-              setPage(1);
-              setStatus(event.target.value);
-            }}
-          >
-            <option value="">{t("အခြေအနေအားလုံး")}</option>
-            {REQUEST_STATUSES.map((value) => (
-              <option value={value} key={value}>
-                {REQUEST_STATUS_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("အမျိုးအစား")} htmlFor="request-type">
-          <select
-            id="request-type"
-            value={requestType}
-            onChange={(event) => {
-              setPage(1);
-              setRequestType(event.target.value);
-            }}
-          >
-            <option value="">{t("အမျိုးအစားအားလုံး")}</option>
-            {REQUEST_TYPES.map((value) => (
-              <option value={value} key={value}>
-                {REQUEST_TYPE_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("လုပ်ဆောင်ချက်")} htmlFor="request-action">
-          <select
-            id="request-action"
-            value={actionFilter}
-            onChange={(event) => {
-              setPage(1);
-              setActionFilter(event.target.value);
-            }}
-          >
-            <option value="">{t("လုပ်ဆောင်ချက်အားလုံး")}</option>
-            {REQUEST_ACTIONS.map((value) => (
-              <option value={value} key={value}>
-                {REQUEST_ACTION_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <UserPicker
-          id="request-user"
-          label={t("ဆိုင်ရာ အသုံးပြုသူ")}
-          value={userId}
-          onChange={(value) => {
-            setPage(1);
-            setUserId(value);
-          }}
-          users={users}
-          sections={sections}
-          disabled={mine}
-        />
-        <UserPicker
-          id="request-requester"
-          label={t("တောင်းဆိုသူ")}
-          value={requesterId}
-          onChange={(value) => {
-            setPage(1);
-            setRequesterId(value);
-          }}
-          users={users}
-          sections={sections}
-          disabled={mine}
-        />
-        <Field label={t("ဌာန")} htmlFor="request-department">
-          <select
-            id="request-department"
-            value={departmentId}
-            onChange={(event) => {
-              setPage(1);
-              setDepartmentId(event.target.value);
-            }}
-            disabled={mine || departments.length === 0}
-          >
-            <option value="">{t("ဌာနအားလုံး")}</option>
-            {departments.map((department) => (
-              <option value={String(department.id)} key={department.id}>
-                {department.code} — {department.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("ဌာနခွဲ")} htmlFor="request-section">
-          <select
-            id="request-section"
-            value={sectionId}
-            onChange={(event) => {
-              setPage(1);
-              setSectionId(event.target.value);
-            }}
-            disabled={mine || sections.length === 0}
-          >
-            <option value="">{t("ဌာနခွဲအားလုံး")}</option>
-            {sections.map((section) => (
-              <option value={String(section.id)} key={section.id}>
-                {section.code} — {section.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </HistoryToolbar>
+      />
 
-      <ErrorNotice error={error} onRetry={reload} />
+      <ErrorNotice error={error} onRetry={reload} variant="workspace" />
 
       <PageSection
+        variant="workspace"
         title={t("တောင်းဆိုချက် စာရင်း")}
         subtitle={t("စစ်ထုတ်မှုများကို requested_at (UTC) အပေါ် အသုံးပြုပြီး Asia/Yangon (MMT) ဖြင့် ပြသပါသည်။")}
       >
         {loading ? (
-          <TableSkeleton rows={6} columns={6} />
+          <TableSkeleton rows={5} columns={6} variant="workspace" />
         ) : (
           <>
             <DataTable
+              variant="workspace"
               rowKey={(row) => row.id}
-              data={data}
+              data={visibleData}
               columns={[
                 {
                   key: 'id',
                   header: t("တောင်းဆိုချက်"),
+                  dataLabel: t("တောင်းဆိုချက်"),
+                  width: '16%',
                   render: (row) => (
                     <div className="cell-stack">
                       <strong>#{row.id}</strong>
@@ -654,8 +869,10 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
                 {
                   key: 'type',
                   header: t("အမျိုးအစား / လုပ်ဆောင်ချက်"),
+                  dataLabel: t("အမျိုးအစား / လုပ်ဆောင်ချက်"),
+                  width: '18%',
                   render: (row) => (
-                    <div className="record-actions">
+                    <div className="cell-badges">
                       <Badge variant={requestTypeVariant(row.request_type)}>
                         {REQUEST_TYPE_LABELS[row.request_type]}
                       </Badge>
@@ -666,23 +883,25 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
                   ),
                 },
                 {
-                  key: 'user',
-                  header: t("ဆိုင်ရာ အသုံးပြုသူ"),
+                  key: 'subject',
+                  header: t("ဆိုင်ရာ အသုံးပြုသူ / ပစ်မှတ်"),
+                  dataLabel: t("ဆိုင်ရာ အသုံးပြုသူ / ပစ်မှတ်"),
+                  width: '25%',
                   render: (row) => (
                     <div className="cell-stack">
                       <strong>{userLabel(row.user)}</strong>
                       <span className="cell-muted">{userSubLabel(row.user)}</span>
+                      <span className="cell-muted">
+                        {t("ပစ်မှတ်")}: {requestTargetLabel(row)}
+                      </span>
                     </div>
                   ),
                 },
                 {
-                  key: 'target',
-                  header: t("ပစ်မှတ်"),
-                  render: (row) => requestTargetLabel(row),
-                },
-                {
                   key: 'status',
                   header: t("အခြေအနေ"),
+                  dataLabel: t("အခြေအနေ"),
+                  width: '12%',
                   render: (row) => (
                     <Badge variant={requestStatusVariant(row.status)}>
                       {REQUEST_STATUS_LABELS[row.status]}
@@ -692,31 +911,36 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
                 {
                   key: 'reason',
                   header: t("အကြောင်းပြချက်"),
+                  dataLabel: t("အကြောင်းပြချက်"),
+                  width: '19%',
+                  title: (row) => row.reason || undefined,
                   render: (row) => <span className="cell-clamp">{row.reason}</span>,
                 },
                 {
                   key: 'actions',
                   header: t("လုပ်ဆောင်ချက်များ"),
+                  dataLabel: '',
                   align: 'right',
-                  render: (row) => (
-                    <div className="record-actions record-actions-right">
-                      <button
-                        type="button"
-                        className="button button-ghost button-small"
-                        onClick={() => openDetail(row)}
-                        disabled={detailLoading}
-                      >
-                        {t("ကြည့်ရှုရန်")}</button>
-                      {canCancelRequest(row, roleCode, currentUserId) ? (
-                        <button
-                          type="button"
-                          className="button button-ghost button-small"
-                          onClick={() => openDecision(row, 'cancel')}
-                        >
-                          {t("ပယ်ဖျက်ရန်")}</button>
-                      ) : null}
-                    </div>
-                  ),
+                  width: '10%',
+                  render: (row) => {
+                    const actions: ActionItem[] = [
+                      {
+                        label: t("ကြည့်ရှုရန်"),
+                        icon: 'eye',
+                        tone: 'view',
+                        onClick: () => openDetail(row),
+                        disabled: detailLoading,
+                      },
+                    ];
+                    if (canCancelRequest(row, roleCode, currentUserId)) {
+                      actions.push({
+                        label: t("ပယ်ဖျက်ရန်"),
+                        tone: 'danger',
+                        onClick: () => openDecision(row, 'cancel'),
+                      });
+                    }
+                    return <RowActions items={actions} visibleCount={2} />;
+                  },
                 },
               ]}
               emptyTitle={t("တာဝန်ခွဲဝေမှု တောင်းဆိုချက် မရှိပါ")}
@@ -726,6 +950,7 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
               pagination={pagination}
               onPageChange={setPage}
               disabled={loading}
+              variant="workspace"
             />
           </>
         )}
@@ -767,6 +992,8 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
                 setForm((current) => ({
                   ...current,
                   requestType: event.target.value as AssignmentRequestType,
+                  targetDepartmentId: '',
+                  targetSectionId: '',
                 }))
               }
             >
@@ -921,7 +1148,7 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
               onChange={(value) =>
                 setForm((current) => ({ ...current, targetSectionId: value }))
               }
-              sections={availableSections}
+              sections={targetSections}
               required
               hint={
                 isOfficer && !isSelfTransfer
@@ -939,7 +1166,11 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
               id="create-request-department"
               value={form.targetDepartmentId}
               onChange={(value) =>
-                setForm((current) => ({ ...current, targetDepartmentId: value }))
+                setForm((current) => ({
+                  ...current,
+                  targetDepartmentId: value,
+                  targetSectionId: '',
+                }))
               }
               departments={departments}
               required
@@ -952,7 +1183,10 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
             />
           ) : null}
 
-          {form.requestType === 'section_assignment' && needsTarget ? (
+          {form.requestType === 'section_assignment' &&
+          needsTarget &&
+          !isAdmin &&
+          (isOfficer || isAssistantSecretary) ? (
             <div className="checkbox-row">
               <input
                 id="create-request-responsible"
@@ -1028,7 +1262,7 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
                 <>
                   <button
                     type="button"
-                    className="button button-primary"
+                    className="button button-success"
                     onClick={() => openDecision(detail, 'approve')}
                     disabled={busy}
                   >
@@ -1061,7 +1295,7 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
           <>
             <ReadOnlyNotice />
             <ErrorNotice error={evidenceError} />
-            <div className="record-actions" style={{ marginBottom: '1rem' }}>
+            <div className="record-actions workspace-badge-row">
               <Badge variant={requestTypeVariant(detail.request_type)}>
                 {REQUEST_TYPE_LABELS[detail.request_type]}
               </Badge>
@@ -1224,7 +1458,11 @@ export function RequestsPanel({ directory }: { directory: OrganizationDirectory 
             <button
               type="button"
               className={`button ${
-                decision?.kind === 'reject' ? 'button-danger' : 'button-primary'
+                decision?.kind === 'reject'
+                  ? 'button-danger'
+                  : decision?.kind === 'cancel'
+                    ? 'button-secondary'
+                    : 'button-success'
               }`}
               onClick={submitDecision}
               disabled={busy || !decisionForm.reason.trim()}

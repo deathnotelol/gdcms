@@ -97,7 +97,6 @@ export interface SafeStep6CaseFileSummary {
   file_number?: string | null;
   file_name: string;
   status: string;
-  category: string;
   due_date?: string | null;
   classification?: SecurityClassification | null;
 }
@@ -262,7 +261,6 @@ export interface DocumentVersion {
   mime_type: string;
   /** Returned as a decimal string by the backend. */
   file_size: string;
-  sha256_checksum: string;
   original_filename: string;
   reason: string;
   notes: string | null;
@@ -336,7 +334,6 @@ export interface DocumentVersionQuery {
 }
 
 export interface UploadDocumentBody {
-  document_number?: string;
   title: string;
   description?: string;
   classification: SecurityClassification;
@@ -391,7 +388,6 @@ export interface DocumentDownloadReceipt {
   storage_provider: StorageProvider;
   mime_type: string;
   file_size: string;
-  sha256_checksum: string;
   original_filename: string;
   downloaded_by: number;
   downloaded_at: string;

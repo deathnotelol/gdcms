@@ -2,6 +2,8 @@ import { t } from '../lib/i18n';
 import { Link, useLocation } from 'react-router-dom';
 
 import { Alert, PageHeader } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { getLandingPathForRole } from '../lib/navigation';
 
 interface LocationState {
   from?: string;
@@ -9,6 +11,7 @@ interface LocationState {
 
 export function AccessDeniedPage() {
   const location = useLocation();
+  const { session } = useAuth();
   const attemptedPath = (location.state as LocationState | null)?.from;
 
   return (
@@ -24,8 +27,11 @@ export function AccessDeniedPage() {
           : null}
         {t("ဤအချက်အလက် မှားယွင်းသည်ဟု ထင်ပါက စနစ်စီမံအုပ်ချုပ်သူထံ ဆက်သွယ်ပါ။")}</Alert>
       <div className="page-header-actions" style={{ marginTop: '1.25rem' }}>
-        <Link className="button button-primary" to="/dashboard">
-          {t("အကျဉ်းချုပ်သို့ ပြန်သွားရန်")}</Link>
+        <Link
+          className="button button-primary"
+          to={getLandingPathForRole(session?.user.roleCode)}
+        >
+          {t("ခွင့်ပြုထားသော စာမျက်နှာသို့ ပြန်သွားရန်")}</Link>
       </div>
     </>
   );

@@ -15,6 +15,7 @@ export type PaginatedFetcher<T> = (
 export function usePaginatedList<T>(
   fetcher: PaginatedFetcher<T>,
   query: QueryParams,
+  enabled = true,
 ) {
   const [data, setData] = useState<T[]>([]);
   const [pagination, setPagination] = useState(createPagination());
@@ -25,6 +26,11 @@ export function usePaginatedList<T>(
   const queryKey = useMemo(() => JSON.stringify(query), [query]);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     let active = true;
 
@@ -57,7 +63,7 @@ export function usePaginatedList<T>(
       active = false;
       controller.abort();
     };
-  }, [queryKey, reloadToken, fetcher]);
+  }, [enabled, queryKey, reloadToken, fetcher]);
 
   const reload = useCallback(() => {
     setReloadToken((token) => token + 1);

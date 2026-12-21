@@ -45,7 +45,7 @@ This file describes the approved business workflows. Backend services, guards, a
 - May request transfer to another Section within assigned scope.
 - May create Case Files under assigned Cases without Officer preapproval.
 - Is a routine mutation role for allowed Case File states, but is not a Case/Case File management role for lifecycle control.
-- May move Case Files only among working states (`draft`, `in_progress`, `pending`, `pending_external`). Completed, closed, reopened, archived, and legacy `active` transitions require Officer or Assistant Secretary authority.
+- May move Case Files to working-state targets (`draft`, `in_progress`, `pending`, `pending_external`), including from a legacy `active` or reopened file. Moving to completed, closed, reopened, archived, or legacy `active` requires Officer or Assistant Secretary authority.
 - Cannot download Top Secret documents.
 - Cannot access arbitrary Cases or bypass assignment scope.
 
@@ -92,7 +92,8 @@ This file describes the approved business workflows. Backend services, guards, a
 - Routine mutation roles are Assistant Secretary, Officer, and Staff.
 - Staff may create Case Files under Cases inside their assignment scope without Officer preapproval.
 - Staff do not manage Case lifecycle transitions.
-- Closed and cancelled Cases cannot be modified. Closed Cases can be reopened using the existing approved transition.
+- Closed and Cancelled Cases reject direct Case-record edits, assignment, and unassignment. Closed Cases can be reopened using the existing approved transition.
+- Closed Cases remain valid parents for Case File creation, metadata edits, and status changes; Cancelled Cases reject Case File changes.
 - Case File completion and reopen behavior uses the existing backend workflow. Do not invent a different approval path.
 - Status transitions are validated by the backend; frontend target lists are advisory only.
 - Case and Case File classification must cover child classification levels (downward inheritance).

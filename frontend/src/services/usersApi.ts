@@ -2,12 +2,17 @@ import { apiRequest } from '../lib/api';
 import type {
   CreateUserBody,
   ManagedUser,
+  ProfileUser,
   RoleOption,
+  UpdateProfileBody,
   UpdateUserBody,
   UserLifecycleBody,
 } from '../types/users';
 
-/** All endpoints here require the `system_administrator` role on the server. */
+/**
+ * All methods except `updateProfile` require the `system_administrator` role.
+ * `updateProfile` is self-service and always uses the authenticated JWT user.
+ */
 export const usersApi = {
   /** GET /api/users — unpaginated safe projection. */
   list(signal?: AbortSignal): Promise<ManagedUser[]> {
@@ -34,6 +39,14 @@ export const usersApi = {
 
   deactivate(id: number, body: UserLifecycleBody): Promise<ManagedUser> {
     return apiRequest<ManagedUser>(`/users/${id}/deactivate`, {
+      method: 'PATCH',
+      body,
+    });
+  },
+
+  /** PATCH /api/users/me/profile — self-service, no user id in the request. */
+  updateProfile(body: UpdateProfileBody): Promise<ProfileUser> {
+    return apiRequest<ProfileUser>('/users/me/profile', {
       method: 'PATCH',
       body,
     });

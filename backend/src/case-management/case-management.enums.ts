@@ -33,11 +33,3 @@ export enum CaseFileStatus {
   REOPENED = 'reopened',
   ARCHIVED = 'archived',
 }
-
-/** Classification of a case file attachment. */
-export enum CaseFileCategory {
-  DOCUMENT = 'document',
-  EVIDENCE = 'evidence',
-  CORRESPONDENCE = 'correspondence',
-  OTHER = 'other',
-}

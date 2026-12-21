@@ -532,7 +532,6 @@ export class ArchivesService {
         storage_provider: version.storage_provider,
         mime_type: version.mime_type,
         file_size: version.file_size,
-        sha256_checksum: version.sha256_checksum,
         original_filename: version.original_filename,
         downloaded_by: scope.user.id,
         downloaded_at: downloadedAt,
@@ -1220,7 +1219,6 @@ export class ArchivesService {
             classification: version.classification,
             mime_type: version.mime_type,
             file_size: version.file_size,
-            sha256_checksum: version.sha256_checksum,
             original_filename: version.original_filename,
             uploaded_by: version.uploaded_by,
             created_at: version.created_at,
@@ -1251,6 +1249,10 @@ export class ArchivesService {
     };
   }
 
+  /**
+   * Audit-safe snapshot: internal storage coordinates and integrity hashes are
+   * never copied into audit values or external archive responses.
+   */
   private versionSnapshot(version: DocumentVersion): Record<string, any> {
     return {
       document_version_id: version.id,
@@ -1258,12 +1260,8 @@ export class ArchivesService {
       version_number: version.version_number,
       classification: version.classification,
       storage_provider: version.storage_provider,
-      storage_bucket: version.storage_bucket ?? null,
-      storage_path: version.storage_path,
-      storage_key: version.storage_key,
       mime_type: version.mime_type,
       file_size: version.file_size,
-      sha256_checksum: version.sha256_checksum,
       original_filename: version.original_filename,
       uploaded_by: version.uploaded_by,
     };

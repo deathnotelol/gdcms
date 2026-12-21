@@ -3,6 +3,7 @@ import {
   toSafeStep6User,
 } from '../document-access/step6-shared.mapper';
 import { Step6PaginationDto } from '../document-access/dto/step6-shared-response.dto/step6-shared-response.dto';
+import { sanitizeInternalResponseMetadata } from '../internal-response-sanitizer.util';
 
 import { AuditLog } from './audit-log.entity/audit-log.entity';
 import { AuditLogIntegrityCheck } from './audit-log-integrity-check.entity/audit-log-integrity-check.entity';
@@ -23,8 +24,8 @@ export function toSafeAuditLog(value: AuditLog): SafeAuditLogDto {
     entity_type: value.entity_type,
     entity_id: value.entity_id ?? null,
     description: value.description ?? null,
-    old_values: value.old_values ?? null,
-    new_values: value.new_values ?? null,
+    old_values: sanitizeInternalResponseMetadata(value.old_values ?? null),
+    new_values: sanitizeInternalResponseMetadata(value.new_values ?? null),
     ip_address: value.ip_address ?? null,
     user_agent: value.user_agent ?? null,
     created_at: value.created_at,
@@ -42,15 +43,13 @@ export function toSafeAuditIntegrityCheck(
     to_date: value.to_date ?? null,
     records_checked: value.records_checked,
     mismatch_count: value.mismatch_count,
-    expected_hash: value.expected_hash ?? null,
-    actual_hash: value.actual_hash,
     started_at: value.started_at,
     completed_at: value.completed_at,
     actor_user_id: value.actor_user_id ?? null,
     actor: toSafeStep6User((value as any).actor),
     actor_role: value.actor_role ?? null,
     error_message: value.error_message ?? null,
-    details: value.details ?? null,
+    details: sanitizeInternalResponseMetadata(value.details ?? null),
     created_at: value.created_at,
   };
 }
@@ -79,12 +78,11 @@ export function toSafeAuditExportLog(
     format: value.format,
     status: value.status,
     reason: value.reason,
-    filters: value.filters ?? null,
+    filters: sanitizeInternalResponseMetadata(value.filters ?? null),
     record_count: value.record_count,
-    checksum: value.checksum,
     exported_at: value.exported_at,
     error_message: value.error_message ?? null,
-    details: value.details ?? null,
+    details: sanitizeInternalResponseMetadata(value.details ?? null),
     created_at: value.created_at,
   };
 }

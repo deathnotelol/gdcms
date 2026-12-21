@@ -50,5 +50,4 @@ export interface SafeStep6CaseFileSummaryDto {
   file_reference: string;
   file_name: string;
   status: string;
-  category: string;
 }

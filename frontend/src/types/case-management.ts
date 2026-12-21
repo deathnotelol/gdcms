@@ -31,6 +31,12 @@ export const CASE_FILE_WORKFLOW_STATUSES = [
 
 export type CaseFileWorkflowStatus = (typeof CASE_FILE_WORKFLOW_STATUSES)[number];
 
+/** Status-level workflow hints supplied by the backend for UX gating only. */
+export interface CaseFileWorkflowHints {
+  allowed_status_transitions?: CaseFileStatus[] | null;
+  metadata_editable?: boolean | null;
+}
+
 export type CaseStatus =
   | 'open'
   | 'in_progress'
@@ -40,12 +46,6 @@ export type CaseStatus =
   | 'cancelled';
 
 export type CasePriority = 'low' | 'medium' | 'high' | 'urgent';
-
-export type CaseFileCategory =
-  | 'document'
-  | 'evidence'
-  | 'correspondence'
-  | 'other';
 
 /** Explicit allow-listed user projection — never contains secrets or flags. */
 export interface SafeCaseUser {
@@ -138,6 +138,7 @@ export interface CaseDueDateHistory {
   changer: SafeCaseUser | null;
   changed_at: string;
   reason: string | null;
+  notes: string | null;
 }
 
 export interface CaseAssignmentHistory {
@@ -188,6 +189,7 @@ export interface CaseRecord {
   assigned_at: string | null;
   opened_at: string;
   due_date: string | null;
+  due_date_notes: string | null;
   closed_at: string | null;
   reopened_at: string | null;
   status_history: CaseStatusHistory[];
@@ -229,7 +231,6 @@ export interface CaseFileRecord {
   file_number: string;
   file_name: string;
   description: string | null;
-  category: CaseFileCategory;
   due_date: string | null;
   classification: SecurityClassification;
   status: CaseFileStatus;
@@ -241,6 +242,7 @@ export interface CaseFileRecord {
   archiver: SafeCaseUser | null;
   archived_at: string | null;
   status_history: CaseFileStatusHistory[];
+  workflow?: CaseFileWorkflowHints | null;
   created_at: string;
   updated_at: string;
 }
@@ -260,6 +262,25 @@ export interface CreateCaseBody {
   section_id?: number;
   assignee_id?: number;
   due_date?: string;
+  notes?: string;
+}
+
+export interface CreateCaseTypeBody {
+  department_id: number;
+  code: string;
+  name: string;
+  description?: string;
+  notes?: string;
+}
+
+export interface UpdateCaseTypeBody {
+  name?: string;
+  description?: string;
+  notes?: string;
+}
+
+export interface CaseTypeStatusBody {
+  reason: string;
   notes?: string;
 }
 
@@ -295,7 +316,6 @@ export interface CreateCaseFileBody {
   case_id: number;
   file_name: string;
   description?: string;
-  category?: CaseFileCategory;
   due_date?: string;
   classification?: SecurityClassification;
   notes?: string;
@@ -304,7 +324,6 @@ export interface CreateCaseFileBody {
 export interface UpdateCaseFileBody {
   file_name?: string;
   description?: string;
-  category?: CaseFileCategory;
   due_date?: string;
   classification?: SecurityClassification;
   notes?: string;
@@ -346,7 +365,6 @@ export interface CaseFileListQuery {
   section_id?: number | '';
   created_by?: number | '';
   status?: CaseFileStatus | '';
-  category?: CaseFileCategory | '';
   classification?: SecurityClassification | '';
   fromDate?: string;
   toDate?: string;

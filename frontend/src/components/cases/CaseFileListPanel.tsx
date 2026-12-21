@@ -7,28 +7,40 @@ import {
 } from 'react';
 
 import {
+  Alert,
   DataTable,
   ErrorNotice,
   Field,
-  FilterBar,
   Pagination,
+  RowActions,
+  SearchableSelect,
   TableSkeleton,
+  type ActionItem,
   type DataTableColumn,
+  type SearchableSelectOption,
 } from '../ui';
 import {
-  CaseCategoryBadge,
   CaseFileStatusBadge,
-  CaseScopeNotice,
   CaseStatusBadge,
   CellStack,
   SafeProjectionNotice,
-  SafeUserCell,
 } from './CaseBits';
 import {
   ChangeCaseFileStatusDialog,
   UpdateCaseFileDialog,
 } from './CaseForms';
 import { CaseFileDetailDialog } from './CaseFileDetailDialog';
+import {
+  DepartmentPicker,
+  PageSection,
+  SectionPicker,
+  UserPicker,
+} from '../organization/OrganizationBits';
+import {
+  ProgressiveFilterBar,
+  filterChip,
+  type ActiveFilterChip,
+} from '../organization/ProgressiveFilters';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import { usePhase4Lookups } from '../../hooks/usePhase4Lookups';
 import {
@@ -39,26 +51,22 @@ import {
 import { COPY } from '../../lib/i18n';
 import {
   CASE_FILE_STATUS_LABELS,
+  canEditCaseFileMetadata,
   canManageCaseFileWorkflow,
-  canManageCaseFiles,
-  canUpdateCaseFile,
   caseFileStatusLabel,
   caseSummaryLabel,
   classificationLabel,
   generatedFileNumberLabel,
-  isCaseStatusMutable,
 } from '../../lib/case-management';
 import {
   caseFilesApi,
   normalizeCaseFileListQuery,
 } from '../../services/caseManagementApi';
 import type {
-  CaseFileCategory,
   CaseFileListQuery,
   CaseFileRecord,
   CaseFileStatus,
 } from '../../types/case-management';
-import { CASE_FILE_STATUSES } from '../../types/case-management';
 import { SECURITY_CLASSIFICATIONS } from '../../types/documents';
 import type { QueryParams } from '../../types/api';
 
@@ -72,13 +80,57 @@ const DEFAULT_FILTERS: CaseFileListQuery = {
   section_id: '',
   created_by: '',
   status: '',
-  category: '',
   classification: '',
   fromDate: '',
   toDate: '',
   page: 1,
   limit: 20,
 };
+
+function SearchField({
+  id,
+  label,
+  value,
+  placeholder,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <span className="case-search-control">
+        <input
+          id={id}
+          type="search"
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        {value ? (
+          <button
+            type="button"
+            className="case-search-clear"
+            aria-label={t('ရှာဖွေမှု ရှင်းလင်းရန်')}
+            title={t('ရှာဖွေမှု ရှင်းလင်းရန်')}
+            onClick={() => onChange('')}
+          >
+            ×
+          </button>
+        ) : null}
+      </span>
+    </Field>
+  );
+}
+
+function optionsFromEntries(
+  entries: Array<[string, string]>,
+): SearchableSelectOption[] {
+  return entries.map(([value, label]) => ({ value, label }));
+}
 
 function CaseFileFilters({
   filters,
@@ -97,13 +149,254 @@ function CaseFileFilters({
     toDate: filters.toDate,
   });
 
+  const statusOptions = optionsFromEntries(Object.entries(CASE_FILE_STATUS_LABELS));
+  const classificationOptions: SearchableSelectOption[] = SECURITY_CLASSIFICATIONS.map(
+    (value) => ({ value, label: classificationLabel(value) }),
+  );
+  const caseOptions: SearchableSelectOption[] = lookups.cases.map((item) => ({
+    value: String(item.id),
+    label: item.label,
+    searchText: [item.label, String(item.id)].join(' '),
+  }));
+
+  const selectedCase = lookups.cases.find(
+    (item) => String(item.id) === String(filters.case_id),
+  );
+  const selectedDepartment = lookups.departments.find(
+    (department) => String(department.id) === String(filters.department_id),
+  );
+  const selectedSection = lookups.sections.find(
+    (section) => String(section.id) === String(filters.section_id),
+  );
+  const selectedCreator = lookups.users.find(
+    (user) => String(user.id) === String(filters.created_by),
+  );
+
+  const activeFilters: Array<ActiveFilterChip | null> = [
+    filterChip('file_number', t('ဖိုင်နံပါတ်'), filters.file_number, () =>
+      onChange({ file_number: '', page: 1 }),
+    ),
+    filterChip('file_name', t('အမှုဖိုင်ခေါင်းစဉ် / အကြောင်းအရာ'), filters.file_name, () =>
+      onChange({ file_name: '', page: 1 }),
+    ),
+    filterChip(
+      'case_id',
+      t('မိဘအမှု'),
+      selectedCase ? selectedCase.label : filters.case_id,
+      () => onChange({ case_id: '', page: 1 }),
+    ),
+    filterChip(
+      'status',
+      COPY.status,
+      filters.status ? caseFileStatusLabel(filters.status) : '',
+      () => onChange({ status: '', page: 1 }),
+    ),
+    filterChip(
+      'classification',
+      COPY.classification,
+      filters.classification ? classificationLabel(filters.classification) : '',
+      () => onChange({ classification: '', page: 1 }),
+    ),
+    filterChip(
+      'department_id',
+      t('ဌာန'),
+      selectedDepartment
+        ? `${selectedDepartment.code} — ${selectedDepartment.name}`
+        : filters.department_id,
+      () => onChange({ department_id: '', page: 1 }),
+    ),
+    filterChip(
+      'section_id',
+      t('ဌာနခွဲ'),
+      selectedSection
+        ? `${selectedSection.code} — ${selectedSection.name}`
+        : filters.section_id,
+      () => onChange({ section_id: '', page: 1 }),
+    ),
+    filterChip(
+      'created_by',
+      t('ဖန်တီးသူ'),
+      selectedCreator
+        ? selectedCreator.fullName || selectedCreator.username
+        : filters.created_by,
+      () => onChange({ created_by: '', page: 1 }),
+    ),
+    filterChip('fromDate', COPY.fromDate, filters.fromDate, () =>
+      onChange({ fromDate: '', page: 1 }),
+    ),
+    filterChip('toDate', COPY.toDate, filters.toDate, () =>
+      onChange({ toDate: '', page: 1 }),
+    ),
+  ];
+
   return (
-    <FilterBar
-      actions={
-        <>
+    <>
+      {lookups.error ? (
+        <Alert
+          variant="warning"
+          density="compact"
+          title={t('ရွေးချယ်စရာ အချက်အလက် မတင်နိုင်ပါ')}
+        >
+          {lookups.error}
+        </Alert>
+      ) : null}
+
+      <ProgressiveFilterBar
+        search={
+          <div className="case-search-fields">
+            <SearchField
+              id="file-filter-number"
+              label={t('အမှုဖိုင်နံပါတ်ဖြင့် ရှာဖွေရန်')}
+              value={filters.file_number ?? ''}
+              placeholder={t('ဖိုင်နံပါတ်')}
+              onChange={(value) => onChange({ file_number: value, page: 1 })}
+            />
+            <SearchField
+              id="file-filter-name"
+              label={t('အမှုဖိုင်ခေါင်းစဉ်ဖြင့် ရှာဖွေရန်')}
+              value={filters.file_name ?? ''}
+              placeholder={t('ဖိုင်အမည်')}
+              onChange={(value) => onChange({ file_name: value, page: 1 })}
+            />
+          </div>
+        }
+        quickFilters={
+          <>
+            <Field label={COPY.status} htmlFor="file-filter-status">
+              <SearchableSelect
+                id="file-filter-status"
+                value={filters.status ?? ''}
+                onChange={(value) =>
+                  onChange({ status: value as CaseFileStatus | '', page: 1 })
+                }
+                options={statusOptions}
+                placeholder={t('အခြေအနေ အားလုံး')}
+              />
+            </Field>
+            <Field label={COPY.classification} htmlFor="file-filter-classification">
+              <SearchableSelect
+                id="file-filter-classification"
+                value={filters.classification ?? ''}
+                onChange={(value) =>
+                  onChange({
+                    classification: value as CaseFileListQuery['classification'],
+                    page: 1,
+                  })
+                }
+                options={classificationOptions}
+                placeholder={t('အမျိုးအစားခွဲခြားမှု အားလုံး')}
+              />
+            </Field>
+          </>
+        }
+        advancedFilters={
+          <>
+            <Field label={t('မိဘအမှု')} htmlFor="file-filter-case">
+              <SearchableSelect
+                id="file-filter-case"
+                value={String(filters.case_id ?? '')}
+                onChange={(value) =>
+                  onChange({ case_id: value ? Number(value) : '', page: 1 })
+                }
+                options={caseOptions}
+                placeholder={t('အမှု အားလုံး')}
+                disabled={lookups.loading}
+              />
+            </Field>
+            <DepartmentPicker
+              id="file-filter-department"
+              value={String(filters.department_id ?? '')}
+              onChange={(value) =>
+                onChange({
+                  department_id: value ? Number(value) : '',
+                  page: 1,
+                })
+              }
+              departments={lookups.departments}
+              disabled={lookups.loading}
+              label={t('ဌာန')}
+              placeholder={t('ဌာန အားလုံး')}
+            />
+            <SectionPicker
+              id="file-filter-section"
+              value={String(filters.section_id ?? '')}
+              onChange={(value) =>
+                onChange({
+                  section_id: value ? Number(value) : '',
+                  page: 1,
+                })
+              }
+              sections={lookups.sections.filter(
+                (section) =>
+                  filters.department_id === '' ||
+                  section.department_id === filters.department_id,
+              )}
+              disabled={lookups.loading}
+              label={t('ဌာနခွဲ')}
+              placeholder={t('ဌာနခွဲ အားလုံး')}
+            />
+            <UserPicker
+              id="file-filter-creator"
+              value={String(filters.created_by ?? '')}
+              onChange={(value) =>
+                onChange({
+                  created_by: value ? Number(value) : '',
+                  page: 1,
+                })
+              }
+              users={lookups.users}
+              disabled={lookups.loading}
+              label={t('ဖန်တီးသူ')}
+              placeholder={t('ဖန်တီးသူ အားလုံး')}
+            />
+            <Field
+              label={COPY.fromDate}
+              htmlFor="file-filter-from"
+              error={validation.error}
+            >
+              <input
+                id="file-filter-from"
+                type="date"
+                value={filters.fromDate ?? ''}
+                onChange={(event) =>
+                  onChange({ fromDate: event.target.value, page: 1 })
+                }
+              />
+            </Field>
+            <Field label={COPY.toDate} htmlFor="file-filter-to">
+              <input
+                id="file-filter-to"
+                type="date"
+                value={filters.toDate ?? ''}
+                onChange={(event) =>
+                  onChange({ toDate: event.target.value, page: 1 })
+                }
+              />
+            </Field>
+            <Field label={COPY.rowsPerPage} htmlFor="file-filter-limit">
+              <select
+                id="file-filter-limit"
+                value={filters.limit}
+                onChange={(event) =>
+                  onChange({ limit: Number(event.target.value), page: 1 })
+                }
+              >
+                {PAGE_LIMITS.map((limit) => (
+                  <option key={limit} value={limit}>
+                    {limit}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </>
+        }
+        activeFilters={activeFilters}
+        onClearAll={onReset}
+        onResetAdvanced={onReset}
+        actions={
           <button
             type="button"
-            className="button button-secondary button-small"
+            className="button button-secondary"
             onClick={() => {
               onReload();
               if (filters.page !== 1) {
@@ -113,224 +406,9 @@ function CaseFileFilters({
           >
             {COPY.refresh}
           </button>
-          <button
-            type="button"
-            className="button button-ghost button-small"
-            onClick={onReset}
-          >
-            {t('ရှာဖွေမှု ရှင်းလင်းရန်')}
-          </button>
-        </>
-      }
-    >
-      <Field
-        label={t('အမှုဖိုင်နံပါတ်ဖြင့် ရှာဖွေရန်')}
-        htmlFor="file-filter-number"
-      >
-        <input
-          id="file-filter-number"
-          type="search"
-          value={filters.file_number ?? ''}
-          placeholder={t('ဖိုင်နံပါတ်')}
-          onChange={(event) =>
-            onChange({ file_number: event.target.value, page: 1 })
-          }
-        />
-      </Field>
-      <Field
-        label={t('အမှုဖိုင်ခေါင်းစဉ်ဖြင့် ရှာဖွေရန်')}
-        htmlFor="file-filter-name"
-      >
-        <input
-          id="file-filter-name"
-          type="search"
-          value={filters.file_name ?? ''}
-          placeholder={t('ဖိုင်အမည်')}
-          onChange={(event) =>
-            onChange({ file_name: event.target.value, page: 1 })
-          }
-        />
-      </Field>
-      <Field label={t('အမှု')} htmlFor="file-filter-case">
-        <select
-          id="file-filter-case"
-          value={filters.case_id ?? ''}
-          disabled={lookups.loading}
-          onChange={(event) =>
-            onChange({
-              case_id: event.target.value ? Number(event.target.value) : '',
-              page: 1,
-            })
-          }
-        >
-          <option value="">{t('အမှု အားလုံး')}</option>
-          {lookups.cases.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t('ဌာန')} htmlFor="file-filter-department">
-        <select
-          id="file-filter-department"
-          value={filters.department_id ?? ''}
-          disabled={lookups.loading}
-          onChange={(event) =>
-            onChange({
-              department_id: event.target.value ? Number(event.target.value) : '',
-              page: 1,
-            })
-          }
-        >
-          <option value="">{t('ဌာန အားလုံး')}</option>
-          {lookups.departments.map((department) => (
-            <option key={department.id} value={department.id}>
-              {department.name} ({department.code})
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t('ဌာနခွဲ')} htmlFor="file-filter-section">
-        <select
-          id="file-filter-section"
-          value={filters.section_id ?? ''}
-          disabled={lookups.loading}
-          onChange={(event) =>
-            onChange({
-              section_id: event.target.value ? Number(event.target.value) : '',
-              page: 1,
-            })
-          }
-        >
-          <option value="">{t('ဌာနခွဲ အားလုံး')}</option>
-          {lookups.sections
-            .filter(
-              (section) =>
-                filters.department_id === '' ||
-                section.department_id === filters.department_id,
-            )
-            .map((section) => (
-              <option key={section.id} value={section.id}>
-                {section.name} ({section.code})
-              </option>
-            ))}
-        </select>
-      </Field>
-      <Field label={t('ဖန်တီးသူ')} htmlFor="file-filter-creator">
-        <select
-          id="file-filter-creator"
-          value={filters.created_by ?? ''}
-          disabled={lookups.loading}
-          onChange={(event) =>
-            onChange({
-              created_by: event.target.value ? Number(event.target.value) : '',
-              page: 1,
-            })
-          }
-        >
-          <option value="">{t('ဖန်တီးသူ အားလုံး')}</option>
-          {lookups.users.map((user) => (
-            <option key={user.id} value={user.id}>
-              {user.fullName || user.username}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={COPY.status} htmlFor="file-filter-status">
-        <select
-          id="file-filter-status"
-          value={filters.status ?? ''}
-          onChange={(event) =>
-            onChange({
-              status: event.target.value as CaseFileStatus | '',
-              page: 1,
-            })
-          }
-        >
-          <option value="">{t('အခြေအနေ အားလုံး')}</option>
-          {CASE_FILE_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {CASE_FILE_STATUS_LABELS[status]}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={COPY.classification} htmlFor="file-filter-classification">
-        <select
-          id="file-filter-classification"
-          value={filters.classification ?? ''}
-          onChange={(event) =>
-            onChange({
-              classification: event.target.value as CaseFileListQuery['classification'],
-              page: 1,
-            })
-          }
-        >
-          <option value="">{t('အမျိုးအစားခွဲခြားမှု အားလုံး')}</option>
-          {SECURITY_CLASSIFICATIONS.map((value) => (
-            <option key={value} value={value}>
-              {classificationLabel(value)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t('အမျိုးအစား')} htmlFor="file-filter-category">
-        <select
-          id="file-filter-category"
-          value={filters.category ?? ''}
-          onChange={(event) =>
-            onChange({
-              category: event.target.value as CaseFileCategory | '',
-              page: 1,
-            })
-          }
-        >
-          <option value="">{t('အမျိုးအစား အားလုံး')}</option>
-          <option value="document">{t('စာရွက်စာတမ်း')}</option>
-          <option value="evidence">{t('အထောက်အထား')}</option>
-          <option value="correspondence">{t('စာပေးစာယူ')}</option>
-          <option value="other">{t('အခြား')}</option>
-        </select>
-      </Field>
-      <Field
-        label={COPY.fromDate}
-        htmlFor="file-filter-from"
-        error={validation.error}
-      >
-        <input
-          id="file-filter-from"
-          type="date"
-          value={filters.fromDate ?? ''}
-          onChange={(event) =>
-            onChange({ fromDate: event.target.value, page: 1 })
-          }
-        />
-      </Field>
-      <Field label={COPY.toDate} htmlFor="file-filter-to">
-        <input
-          id="file-filter-to"
-          type="date"
-          value={filters.toDate ?? ''}
-          onChange={(event) => onChange({ toDate: event.target.value, page: 1 })}
-        />
-      </Field>
-      <Field label={COPY.rowsPerPage} htmlFor="file-filter-limit">
-        <select
-          id="file-filter-limit"
-          value={filters.limit}
-          onChange={(event) =>
-            onChange({ limit: Number(event.target.value), page: 1 })
-          }
-        >
-          {PAGE_LIMITS.map((limit) => (
-            <option key={limit} value={limit}>
-              {limit}
-            </option>
-          ))}
-        </select>
-      </Field>
-    </FilterBar>
+        }
+      />
+    </>
   );
 }
 
@@ -338,12 +416,10 @@ export function CaseFileListPanel({
   roleCode,
   userId,
   reloadSignal,
-  onCreateFile,
 }: {
   roleCode: string | null | undefined;
   userId: number | undefined;
   reloadSignal: number;
-  onCreateFile: () => void;
 }) {
   const [filters, setFilters] = useState<CaseFileListQuery>(DEFAULT_FILTERS);
   const [selectedFileId, setSelectedFileId] = useState<number | null>(null);
@@ -351,7 +427,12 @@ export function CaseFileListPanel({
   const [editing, setEditing] = useState<CaseFileRecord | null>(null);
   const [statusChanging, setStatusChanging] = useState<CaseFileRecord | null>(null);
 
-  const manager = canManageCaseFiles(roleCode);
+  const validation = validateDateRange({
+    fromDate: filters.fromDate,
+    toDate: filters.toDate,
+  });
+  const fromDate = validation.error ? '' : validation.fromDate ?? '';
+  const toDate = validation.error ? '' : validation.toDate ?? '';
 
   const serverQuery = useMemo(
     () => ({
@@ -362,10 +443,9 @@ export function CaseFileListPanel({
       section_id: filters.section_id,
       created_by: filters.created_by,
       status: filters.status,
-      category: filters.category,
       classification: filters.classification,
-      fromDate: filters.fromDate,
-      toDate: filters.toDate,
+      fromDate,
+      toDate,
       page: filters.page,
       limit: filters.limit,
     }),
@@ -377,10 +457,9 @@ export function CaseFileListPanel({
       filters.section_id,
       filters.created_by,
       filters.status,
-      filters.category,
       filters.classification,
-      filters.fromDate,
-      filters.toDate,
+      fromDate,
+      toDate,
       filters.page,
       filters.limit,
     ],
@@ -412,7 +491,10 @@ export function CaseFileListPanel({
   const columns: DataTableColumn<CaseFileRecord>[] = [
     {
       key: 'file',
-      header: t("အမှုဖိုင်"),
+      header: t('အမှုဖိုင်'),
+      dataLabel: t('အမှုဖိုင်'),
+      width: '26%',
+      title: (row) => `${row.file_name} · ${generatedFileNumberLabel(row.file_number, row.file_reference)}`,
       render: (row) => (
         <CellStack
           primary={
@@ -424,105 +506,90 @@ export function CaseFileListPanel({
               {generatedFileNumberLabel(row.file_number, row.file_reference)}
             </button>
           }
-          secondary={t("အစဉ် #{p0}", { p0: row.sequence_no })}
+          secondary={row.file_name}
         />
       ),
     },
     {
       key: 'case',
-      header: t("အမှု"),
+      header: t('မိဘအမှု'),
+      dataLabel: t('မိဘအမှု'),
+      width: '20%',
       render: (row) => (
-        <span className="cell-stack">
-          <span>{caseSummaryLabel(row.case)}</span>
-          {row.case ? <CaseStatusBadge status={row.case.status} /> : null}
-        </span>
+        <CellStack
+          primary={caseSummaryLabel(row.case)}
+          secondary={row.case ? <CaseStatusBadge status={row.case.status} /> : null}
+        />
       ),
     },
     {
-      key: 'category',
-      header: t("အမျိုးအစား"),
-      render: (row) => <CaseCategoryBadge category={row.category} />,
-    },
-    {
-      key: 'fileNumber',
-      header: COPY.fileNumber,
+      key: 'status',
+      header: COPY.status,
+      dataLabel: COPY.status,
+      width: '14%',
       render: (row) => (
-        <CellStack
-          primary={generatedFileNumberLabel(row.file_number, row.file_reference)}
-          secondary={t("အစဉ် #{p0}", { p0: row.sequence_no })}
-        />
+        <div className="cell-badges">
+          <CaseFileStatusBadge status={row.status} />
+        </div>
       ),
     },
     {
       key: 'classification',
       header: COPY.classification,
+      dataLabel: COPY.classification,
+      width: '12%',
       render: (row) => (
         <span className="badge">{classificationLabel(row.classification)}</span>
       ),
     },
     {
-      key: 'dueDate',
-      header: COPY.fileDueDate,
-      render: (row) =>
-        row.due_date ? formatUtcDate(row.due_date) : COPY.none,
-    },
-    {
-      key: 'status',
-      header: COPY.workflowStatus,
-      render: (row) => <CaseFileStatusBadge status={row.status} />,
-    },
-    {
-      key: 'creator',
-      header: t("ဖန်တီးသူ"),
-      render: (row) => <SafeUserCell user={row.creator} />,
-    },
-    {
-      key: 'created',
-      header: t("ဖန်တီးချိန်"),
-      render: (row) => formatUtcDateTime(row.created_at),
+      key: 'dates',
+      header: t('သတ်မှတ်ရက် / ဖန်တီးချိန်'),
+      dataLabel: t('ရက်စွဲ'),
+      width: '16%',
+      render: (row) => (
+        <CellStack
+          primary={
+            row.due_date
+              ? formatUtcDate(row.due_date)
+              : COPY.none
+          }
+          secondary={formatUtcDateTime(row.created_at)}
+        />
+      ),
     },
     {
       key: 'actions',
       header: COPY.actions,
+      dataLabel: '',
       align: 'right',
+      width: '12%',
       render: (row) => {
-        const parentMutable = row.case
-          ? isCaseStatusMutable(row.case.status)
-          : false;
-        const canUpdate =
-          canUpdateCaseFile(row, roleCode, userId) &&
-          canManageCaseFileWorkflow(row.status, roleCode) &&
-          parentMutable;
-        const canChange =
-          canManageCaseFileWorkflow(row.status, roleCode) && parentMutable;
-        return (
-          <div className="record-actions record-actions-right">
-            <button
-              type="button"
-              className="button button-ghost button-small"
-              onClick={() => setSelectedFileId(row.id)}
-            >
-              {COPY.view}
-            </button>
-            {canUpdate ? (
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                onClick={() => setEditing(row)}
-              >
-                {COPY.update}
-              </button>
-            ) : null}
-            {canChange ? (
-              <button
-                type="button"
-                className="button button-primary button-small"
-                onClick={() => setStatusChanging(row)}
-              >
-                {t("အခြေအနေ")}</button>
-            ) : null}
-          </div>
-        );
+        const canUpdate = canEditCaseFileMetadata(row, roleCode, userId);
+        const canChange = canManageCaseFileWorkflow(row, roleCode);
+        const actions: ActionItem[] = [
+          {
+            label: COPY.view,
+            icon: 'eye',
+            tone: 'view',
+            onClick: () => setSelectedFileId(row.id),
+          },
+        ];
+        if (canUpdate) {
+          actions.push({
+            label: COPY.update,
+            icon: 'edit',
+            onClick: () => setEditing(row),
+          });
+        }
+        if (canChange) {
+          actions.push({
+            label: t('အခြေအနေ ပြောင်းလဲရန်'),
+            tone: 'success',
+            onClick: () => setStatusChanging(row),
+          });
+        }
+        return <RowActions items={actions} visibleCount={2} />;
       },
     },
   ];
@@ -536,42 +603,36 @@ export function CaseFileListPanel({
         onReload={list.reload}
       />
 
-      {!manager ? <CaseScopeNotice roleCode={roleCode} /> : null}
-
-      <section className="card case-card">
-        <div className="card-header">
-          <div>
-            <h2 className="card-title">{t("အမှုဖိုင် မှတ်တမ်း")}</h2>
-            <p className="card-subtitle">
-              {caseFileStatusLabel('active')} / {caseFileStatusLabel('archived')} {t("အခြေအနေ ပြောင်းလဲမှုများကို မှတ်တမ်းတင်ပါသည်။ ဖိုင်အပ်လုဒ်မပါဝင်သော မက်တာဒေတာသာ ဖြစ်ပါသည်။")}</p>
-          </div>
-          <button
-            type="button"
-            className="button button-primary button-small"
-            onClick={onCreateFile}
-          >
-            {t("အမှုဖိုင် ထည့်သွင်းရန်")}</button>
-        </div>
-        <div className="card-body case-card-body">
-          {list.error ? <ErrorNotice error={list.error} onRetry={list.reload} /> : null}
-          {list.loading ? <TableSkeleton rows={6} columns={7} /> : null}
-          {!list.loading && !list.error ? (
+      <PageSection
+        variant="workspace"
+        title={t('အမှုဖိုင် မှတ်တမ်း')}
+        subtitle={t('မိဘအမှုနှင့် ချိတ်ဆက်ထားသော အမှုဖိုင် မက်တာဒေတာများ။')}
+      >
+        {list.error ? (
+          <ErrorNotice error={list.error} onRetry={list.reload} variant="workspace" />
+        ) : null}
+        {list.loading ? (
+          <TableSkeleton rows={6} columns={6} variant="workspace" />
+        ) : (
+          <>
             <DataTable
+              variant="workspace"
               columns={columns}
               data={list.data}
               rowKey={(row) => row.id}
-              emptyTitle={t("အမှုဖိုင် မတွေ့ပါ")}
-              emptyDescription={t("စစ်ထုတ်မှုများကို ပြင်ဆင်ပြီး ထပ်မံကြည့်ရှုပါ။")}
+              emptyTitle={t('အမှုဖိုင် မတွေ့ပါ')}
+              emptyDescription={t('စစ်ထုတ်မှုများကို ပြင်ဆင်ပြီး ထပ်မံကြည့်ရှုပါ။')}
             />
-          ) : null}
-          <SafeProjectionNotice />
-        </div>
-        <Pagination
-          pagination={list.pagination}
-          onPageChange={(page) => patchFilters({ page })}
-          disabled={list.loading}
-        />
-      </section>
+            <Pagination
+              variant="workspace"
+              pagination={list.pagination}
+              onPageChange={(page) => patchFilters({ page })}
+              disabled={list.loading}
+            />
+          </>
+        )}
+        <SafeProjectionNotice />
+      </PageSection>
 
       {selectedFileId ? (
         <CaseFileDetailDialog

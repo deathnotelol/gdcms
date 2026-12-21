@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../context/AuthContext';
@@ -7,9 +13,15 @@ import {
   breadcrumbsForPath,
   formatRoleLabel,
   getNavigationForRole,
+  getRouteLabelForPath,
   NAV_GROUPS,
+  type NavGroupId,
 } from '../lib/navigation';
 import { formatUtcDateTime } from '../lib/date';
+import {
+  getCaseDetailLabelVersion,
+  subscribeCaseDetailLabels,
+} from '../lib/caseDetailTitle';
 import { COPY, ROLE_CONTEXT, t } from '../lib/i18n';
 import { Breadcrumbs, Icon, type BreadcrumbItem } from './ui';
 
@@ -18,16 +30,20 @@ export function AppShell() {
   const { locale, setLocale } = useLocale();
   const location = useLocation();
   const navigate = useNavigate();
+  const detailLabelVersion = useSyncExternalStore(
+    subscribeCaseDetailLabels,
+    getCaseDetailLabelVersion,
+    getCaseDetailLabelVersion,
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<
+    Set<NavGroupId>
+  >(() => new Set());
 
   const navItems = useMemo(
     () => getNavigationForRole(session?.user.roleCode),
     [session?.user.roleCode],
-  );
-
-  const currentItem = navItems.find(
-    (item) => item.path === location.pathname,
   );
 
   const breadcrumbItems = useMemo<BreadcrumbItem[]>(() => {
@@ -36,12 +52,28 @@ export function AppShell() {
       label: crumb.label,
       to: index === crumbs.length - 1 ? undefined : crumb.to,
     }));
-  }, [location.pathname]);
+  }, [location.pathname, detailLabelVersion]);
 
   useEffect(() => {
     setSidebarOpen(false);
     setUserMenuOpen(false);
-  }, [location.pathname]);
+
+    const activeGroup = navItems.find(
+      (item) =>
+        location.pathname === item.path ||
+        location.pathname.startsWith(`${item.path}/`),
+    )?.group;
+    if (activeGroup) {
+      setCollapsedGroups((current) => {
+        if (!current.has(activeGroup)) {
+          return current;
+        }
+        const next = new Set(current);
+        next.delete(activeGroup);
+        return next;
+      });
+    }
+  }, [location.pathname, navItems]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
@@ -69,6 +101,37 @@ export function AppShell() {
     navigate('/login', { replace: true });
   }
 
+  function toggleNavGroup(groupId: NavGroupId): void {
+    setCollapsedGroups((current) => {
+      const next = new Set(current);
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  }
+
+  function handleNavGroupKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    groupId: NavGroupId,
+  ): void {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
+      return;
+    }
+    event.preventDefault();
+    setCollapsedGroups((current) => {
+      const next = new Set(current);
+      if (event.key === 'ArrowRight') {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  }
+
   return (
     <div className="app-shell">
       {sidebarOpen ? (
@@ -86,9 +149,12 @@ export function AppShell() {
         aria-label={COPY.primaryNavigation}
       >
         <div className="sidebar-brand">
-          <span className="sidebar-logo" aria-hidden="true">
-            GD
-          </span>
+          <img
+            className="sidebar-logo"
+            src="/logo.jpg"
+            alt=""
+            aria-hidden="true"
+          />
           <span className="sidebar-brand-text">
             <strong>{COPY.productName}</strong>
             <span>{COPY.documentControl}</span>
@@ -105,22 +171,41 @@ export function AppShell() {
               if (groupItems.length === 0) {
                 return null;
               }
+              const collapsed = collapsedGroups.has(group.id);
+              const groupPanelId = `nav-group-${group.id}`;
               return (
                 <div className="nav-group" key={group.id}>
-                  <p className="nav-group-title">{group.label}</p>
-                  {groupItems.map((item) => (
-                    <NavLink
-                      key={item.id}
-                      to={item.path}
-                      title={item.description}
-                      className={({ isActive }) =>
-                        `nav-item${isActive ? ' nav-item-active' : ''}`
-                      }
-                    >
-                      <Icon name={item.icon} />
-                      <span>{item.shortLabel}</span>
-                    </NavLink>
-                  ))}
+                  <button
+                    type="button"
+                    className="nav-group-toggle"
+                    aria-expanded={!collapsed}
+                    aria-controls={groupPanelId}
+                    aria-label={`${collapsed ? t('အုပ်စု ဖွင့်ရန်') : t('အုပ်စု ပိတ်ရန်')}: ${group.label}`}
+                    onClick={() => toggleNavGroup(group.id)}
+                    onKeyDown={(event) =>
+                      handleNavGroupKeyDown(event, group.id)
+                    }
+                  >
+                    <span className="nav-group-chevron" aria-hidden="true">
+                      <Icon name="chevron" size={14} />
+                    </span>
+                    <span>{group.label}</span>
+                  </button>
+                  <div className="nav-group-items" id={groupPanelId} hidden={collapsed}>
+                    {groupItems.map((item) => (
+                      <NavLink
+                        key={item.id}
+                        to={item.path}
+                        title={item.description}
+                        className={({ isActive }) =>
+                          `nav-item${isActive ? ' nav-item-active' : ''}`
+                        }
+                      >
+                        <Icon name={item.icon} />
+                        <span>{item.shortLabel}</span>
+                      </NavLink>
+                    ))}
+                  </div>
                 </div>
               );
             })}
@@ -158,7 +243,7 @@ export function AppShell() {
             <div className="topbar-context">
               <Breadcrumbs items={breadcrumbItems} />
               <span className="topbar-section">
-                {currentItem?.label ?? COPY.productName}
+                {getRouteLabelForPath(location.pathname) ?? COPY.productName}
               </span>
             </div>
           </div>
@@ -223,6 +308,17 @@ export function AppShell() {
                   </div>
                   <button
                     type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      navigate('/profile');
+                    }}
+                  >
+                    <Icon name="users" size={16} />
+                    {t('ကျွန်ုပ်၏ ပရိုဖိုင်')}
+                  </button>
+                  <button
+                    type="button"
                     className="button button-danger"
                     onClick={handleLogout}
                   >
@@ -235,7 +331,16 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="app-content">
+        <main
+          className={`app-content${
+            location.pathname.startsWith('/organization')
+              ? ' app-content-organization'
+              : location.pathname.startsWith('/cases') ||
+                  location.pathname.startsWith('/case-files')
+                ? ' app-content-case'
+                : ''
+          }`}
+        >
           <Outlet />
         </main>
       </div>

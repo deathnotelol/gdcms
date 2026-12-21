@@ -80,7 +80,8 @@ A generic permission is never a bypass mechanism.
 - Canonical numbers are human-readable, for example `GDCMS/2026/000003` and `GDCMS/2026/000003/01`.
 - Staff may create Case Files under assigned Cases without Officer preapproval.
 - Preserve the existing approved Case File completion/reopen workflow. Do not invent a different one.
-- Closed and cancelled Cases reject content mutations; closed Cases may be reopened through the existing transition.
+- Closed and Cancelled Cases reject direct Case-record and assignment mutations; closed Cases may be reopened through the existing transition.
+- Closed Cases remain valid parents for Case File creation, metadata edits, and status changes; Cancelled Cases reject all Case File changes.
 - Case/Case File lifecycle mutations are limited to the backend’s approved management/mutation role sets.
 - Document source versions are immutable. Never overwrite an existing version; create a new version and maintain integrity metadata.
 - Classification inheritance is downward-only: a child may equal or exceed its parent classification but may never be looser.
@@ -106,6 +107,13 @@ A generic permission is never a bypass mechanism.
 - Minimal backend text-search filters (`case_number`, `file_number`, `case_file_number`, `title`, `original_filename`) were approved because they unblock server-backed human-readable search.
 - `file_number` was added to the safe Step 6 Case File summary so document parent context can show a canonical Case File number.
 - No new workflow, Phase 5/OCR work, deployment, or migration was authorized by the UI redesign task.
+
+## F14 development/test-data decision
+
+- The current database is development/test data, not production history. Legacy users with a Department pointer but no active Department assignment ledger are not required to be preserved as immutable history.
+- Controlled repair, recreation, removal, or rebuild of these test records is approved provided the resulting database is internally consistent and the Organization module remains valid.
+- The approved F14 cleanup created missing active Department assignment ledgers with `administrative_correction` source and matching audit records; no new workflow, role, permission, migration, or automatic reconciliation service was introduced.
+- Manual Organization setup/trial use is the next validation step. Issues discovered during manual use are handled as separate controlled fixes.
 
 ## Conflicts and historical notes
 

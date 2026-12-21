@@ -16,6 +16,8 @@ export interface OrganizationUser {
   email: string | null;
   departmentId: number | null;
   roleCode: string | null;
+  /** Present on Section assignment projections; absent on other safe projections. */
+  is_active?: boolean;
 }
 
 /** Limited user fields returned by `GET /api/departments` (admin only). */
@@ -115,6 +117,39 @@ export interface UserSectionAssignment {
   assigner: OrganizationUser | null;
   created_at: string;
   updated_at: string;
+}
+
+/** Admin-only correction options returned by the assignment module. */
+export interface AdministrativeCorrectionSection {
+  id: number;
+  name: string;
+  code: string;
+  is_active: boolean;
+  department_id: number;
+}
+
+export interface AdministrativeCorrectionRosterMember {
+  assignment_id: number;
+  user: OrganizationUser | null;
+  is_responsible_officer: boolean;
+  assignment_source: AssignmentSource;
+  start_date: string;
+}
+
+export interface AdministrativeCorrectionRosterResponse {
+  section: AdministrativeCorrectionSection;
+  members: AdministrativeCorrectionRosterMember[];
+}
+
+export interface AdministrativeCorrectionCandidate {
+  user: OrganizationUser | null;
+  /** True for an existing member of the selected Section. */
+  is_current_member: boolean;
+  assignment_id: number | null;
+}
+
+export interface AdministrativeCorrectionCandidatesResponse {
+  candidates: AdministrativeCorrectionCandidate[];
 }
 
 export interface AssistantSecretaryMapping {
@@ -229,6 +264,22 @@ export interface AssignmentRequestEvidence extends AssignmentRequest {
 /* Request bodies                                                             */
 /* -------------------------------------------------------------------------- */
 
+export interface CreateDepartmentBody {
+  name: string;
+  code: string;
+  unitType: UnitType;
+}
+
+export interface UpdateDepartmentBody {
+  name?: string;
+  code?: string;
+  unitType?: UnitType;
+}
+
+export interface DepartmentStatusBody {
+  reason: string;
+}
+
 export interface CreateSectionBody {
   department_id: number;
   name: string;
@@ -267,6 +318,16 @@ export interface InitialSectionAssignmentBody {
   user_id: number;
   section_id: number;
   is_responsible_officer?: boolean;
+  reason: string;
+}
+
+/** Full replacement roster used by the Admin-only Section correction route. */
+export interface AdministrativeSectionCorrectionBody {
+  section_id: number;
+  assignments: Array<{
+    user_id: number;
+    is_responsible_officer?: boolean;
+  }>;
   reason: string;
 }
 

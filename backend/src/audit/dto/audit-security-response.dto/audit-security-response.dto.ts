@@ -32,8 +32,6 @@ export interface SafeAuditIntegrityCheckDto {
   to_date: string | null;
   records_checked: number;
   mismatch_count: number;
-  expected_hash: string | null;
-  actual_hash: string;
   started_at: Date;
   completed_at: Date;
   actor_user_id: number | null;
@@ -62,7 +60,6 @@ export interface SafeAuditExportLogDto {
   reason: string;
   filters: Record<string, any> | null;
   record_count: number;
-  checksum: string;
   exported_at: Date;
   error_message: string | null;
   details: Record<string, any> | null;
@@ -77,6 +74,5 @@ export interface PaginatedAuditExportLogResponseDto {
 export interface AuditExportResponseDto {
   log: SafeAuditExportLogDto;
   records: SafeAuditLogDto[];
-  checksum: string;
   content?: string;
 }

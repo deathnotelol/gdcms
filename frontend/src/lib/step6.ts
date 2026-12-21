@@ -353,7 +353,6 @@ const RECEIPT_FIELDS = [
   'storage_provider',
   'mime_type',
   'file_size',
-  'sha256_checksum',
   'original_filename',
   'downloaded_by',
   'downloaded_at',

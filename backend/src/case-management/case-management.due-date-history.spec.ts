@@ -2,7 +2,6 @@ import { SecurityClassification } from '../security-classification.enum';
 
 import { CaseManagementService } from './case-management.service';
 import {
-  CaseFileCategory,
   CaseFileStatus,
   CasePriority,
   CaseStatus,
@@ -61,7 +60,6 @@ function makeCaseFile(): CaseFile {
     file_number: 'GDCMS/2026/000001/01',
     file_name: 'Evidence.pdf',
     description: null,
-    category: CaseFileCategory.DOCUMENT,
     status: CaseFileStatus.DRAFT,
     due_date: new Date('2026-01-15T00:00:00.000Z'),
     due_date_notes: 'original file note',
@@ -246,10 +244,13 @@ describe('Case/Case File due-date history (F15)', () => {
       caseFile = makeCaseFile();
       parentCase = makeCase();
       jest
+        .spyOn(service as any, 'getCaseFileById')
+        .mockImplementation(async () => caseFile);
+      jest
         .spyOn(service as any, 'getCaseFileForMutation')
         .mockImplementation(async () => caseFile);
       jest
-        .spyOn(service as any, 'getCaseById')
+        .spyOn(service as any, 'getCaseForMutation')
         .mockImplementation(async () => parentCase);
       jest
         .spyOn(service as any, 'loadCaseFileDetail')

@@ -14,6 +14,7 @@ import {
 import type {
   CaseFileRecord,
   CaseRecord,
+  CaseStatus,
 } from '../types/case-management';
 import type {
   IncomingLetter,
@@ -23,6 +24,7 @@ import type {
 export interface CaseOption {
   id: number;
   label: string;
+  status: CaseStatus;
   classification: SecurityClassification;
 }
 
@@ -97,6 +99,7 @@ export function useDocumentOptions(enabled = true): DocumentOptionsState {
                 },
                 record.id,
               ),
+              status: record.status,
               classification: record.classification,
             }))
           : [];
@@ -114,7 +117,6 @@ export function useDocumentOptions(enabled = true): DocumentOptionsState {
                   file_number: record.file_number,
                   file_name: record.file_name,
                   status: record.status,
-                  category: record.category,
                 },
                 record.id,
               ),

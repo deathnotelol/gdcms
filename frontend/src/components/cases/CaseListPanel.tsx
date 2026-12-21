@@ -5,34 +5,40 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import {
   DataTable,
   ErrorNotice,
   Pagination,
+  RowActions,
   TableSkeleton,
+  type ActionItem,
   type DataTableColumn,
 } from '../ui';
 import {
   CasePriorityBadge,
-  CaseScopeNotice,
   CaseStatusBadge,
   CellStack,
   SafeProjectionNotice,
   SafeUserCell,
 } from './CaseBits';
+import { PageSection } from '../organization/OrganizationBits';
 import { CaseFilters } from './CaseFilters';
-import { CaseDetailDialog } from './CaseDetailDialog';
 import {
   AssignCaseDialog,
   ChangeCaseStatusDialog,
+  CreateCaseFileDialog,
   UnassignCaseDialog,
   UpdateCaseDialog,
 } from './CaseForms';
+import { CaseFileDetailDialog } from './CaseFileDetailDialog';
+import { CaseFileInlinePanel } from './CaseFileInlinePanel';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import {
   formatUtcDate,
   formatUtcDateTime,
+  validateDateRange,
 } from '../../lib/date';
 import { COPY } from '../../lib/i18n';
 import {
@@ -41,7 +47,6 @@ import {
   caseSectionLabel,
   caseTypeLabel,
   classificationLabel,
-  generatedCaseNumberLabel,
   isCaseMutable,
   transitionTargets,
 } from '../../lib/case-management';
@@ -73,26 +78,72 @@ const DEFAULT_FILTERS: CaseListQuery = {
   limit: 20,
 };
 
+const FILTER_STORAGE_KEY = 'gdcms.case-list.filters';
+
+function readStoredFilters(): CaseListQuery {
+  if (typeof window === 'undefined') {
+    return DEFAULT_FILTERS;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(FILTER_STORAGE_KEY);
+    if (!raw) {
+      return DEFAULT_FILTERS;
+    }
+    const parsed = JSON.parse(raw) as Partial<CaseListQuery>;
+    return {
+      ...DEFAULT_FILTERS,
+      ...parsed,
+      page: Number(parsed.page) > 0 ? Number(parsed.page) : 1,
+      limit: Number(parsed.limit) > 0 ? Number(parsed.limit) : 20,
+    };
+  } catch {
+    return DEFAULT_FILTERS;
+  }
+}
+
+export interface CaseListSummary {
+  total: number | null;
+  visible: number | null;
+  page: number | null;
+  totalPages: number | null;
+}
+
 export function CaseListPanel({
   roleCode,
   userId,
   reloadSignal,
-  onCreateFile,
+  onSummaryChange,
 }: {
   roleCode: string | null | undefined;
-  userId: number | undefined;
+  userId?: number | null;
   reloadSignal: number;
-  onCreateFile: (caseId: number) => void;
+  onSummaryChange?: (summary: CaseListSummary) => void;
 }) {
-  const [filters, setFilters] = useState<CaseListQuery>(DEFAULT_FILTERS);
-  const [selectedCaseId, setSelectedCaseId] = useState<number | null>(null);
-  const [detailVersion, setDetailVersion] = useState(0);
+  const navigate = useNavigate();
+  const [filters, setFilters] = useState<CaseListQuery>(readStoredFilters);
   const [editing, setEditing] = useState<CaseRecord | null>(null);
   const [assigning, setAssigning] = useState<CaseRecord | null>(null);
   const [unassigning, setUnassigning] = useState<CaseRecord | null>(null);
   const [statusChanging, setStatusChanging] = useState<CaseRecord | null>(null);
+  const [expandedCaseIds, setExpandedCaseIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [caseFileReloads, setCaseFileReloads] = useState<
+    Record<number, number>
+  >({});
+  const [selectedFile, setSelectedFile] = useState<{
+    id: number;
+    caseId: number;
+  } | null>(null);
+  const [createCaseFor, setCreateCaseFor] = useState<CaseRecord | null>(null);
 
   const manager = canManageCases(roleCode);
+  const dateValidation = validateDateRange({
+    fromDate: filters.fromDate,
+    toDate: filters.toDate,
+  });
+  const fromDate = dateValidation.error ? '' : dateValidation.fromDate ?? '';
+  const toDate = dateValidation.error ? '' : dateValidation.toDate ?? '';
 
   const serverQuery = useMemo(
     () => ({
@@ -107,8 +158,8 @@ export function CaseListPanel({
       department_id: filters.department_id,
       section_id: filters.section_id,
       assignee_id: filters.assignee_id,
-      fromDate: filters.fromDate,
-      toDate: filters.toDate,
+      fromDate,
+      toDate,
       page: filters.page,
       limit: filters.limit,
     }),
@@ -124,8 +175,8 @@ export function CaseListPanel({
       filters.department_id,
       filters.section_id,
       filters.assignee_id,
-      filters.fromDate,
-      filters.toDate,
+      fromDate,
+      toDate,
       filters.page,
       filters.limit,
     ],
@@ -140,86 +191,161 @@ export function CaseListPanel({
   const list = usePaginatedList<CaseRecord>(fetcher, serverQuery);
 
   useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(filters));
+    } catch {
+      // Session storage is a convenience only; filtering still works without it.
+    }
+  }, [filters]);
+
+  useEffect(() => {
     if (reloadSignal > 0) {
       list.reload();
     }
   }, [reloadSignal, list.reload]);
 
+  useEffect(() => {
+    const ready = !list.loading && !list.error;
+    onSummaryChange?.({
+      total: ready ? list.pagination.total : null,
+      visible: ready ? list.data.length : null,
+      page: ready ? list.pagination.page : null,
+      totalPages: ready ? list.pagination.totalPages : null,
+    });
+  }, [
+    list.loading,
+    list.error,
+    list.pagination.total,
+    list.pagination.page,
+    list.pagination.totalPages,
+    list.data.length,
+    onSummaryChange,
+  ]);
+
   function patchFilters(patch: Partial<CaseListQuery>) {
     setFilters((current) => ({ ...current, ...patch }));
   }
 
+  function openCase(caseId: number) {
+    navigate(`/cases/${caseId}`);
+  }
+
   function refreshAll() {
     list.reload();
-    setDetailVersion((value) => value + 1);
+  }
+
+  function toggleCase(caseId: number) {
+    setExpandedCaseIds((current) => {
+      const next = new Set(current);
+      if (next.has(caseId)) {
+        next.delete(caseId);
+      } else {
+        next.add(caseId);
+      }
+      return next;
+    });
+  }
+
+  function refreshCaseFiles(caseId: number) {
+    setCaseFileReloads((current) => ({
+      ...current,
+      [caseId]: (current[caseId] ?? 0) + 1,
+    }));
   }
 
   const columns: DataTableColumn<CaseRecord>[] = [
     {
       key: 'case',
-      header: t("အမှု"),
+      header: t('အမှု'),
+      dataLabel: t('အမှု'),
+      width: '24%',
+      title: (row) =>
+        [row.case_number, row.title, `${row.numbering_year}/${row.sequence_no}`]
+          .filter(Boolean)
+          .join(' · '),
       render: (row) => (
-        <CellStack
-          primary={
-            <button
-              type="button"
-              className="record-link"
-              onClick={() => setSelectedCaseId(row.id)}
-            >
-              {row.case_number}
-            </button>
-          }
-          secondary={`${generatedCaseNumberLabel(row)} · ${row.title}`}
-        />
+        <div className="case-expand-cell">
+          <button
+            type="button"
+            className="case-expand-toggle"
+            aria-expanded={expandedCaseIds.has(row.id)}
+            aria-label={
+              expandedCaseIds.has(row.id)
+                ? t('အမှုဖိုင်များကို ပိတ်ရန်')
+                : t('အမှုဖိုင်များကို ဖွင့်ရန်')
+            }
+            onClick={() => toggleCase(row.id)}
+          >
+            <span aria-hidden="true">
+              {expandedCaseIds.has(row.id) ? '▾' : '▸'}
+            </span>
+          </button>
+          <CellStack
+            primary={
+              <button
+                type="button"
+                className="record-link"
+                onClick={() => openCase(row.id)}
+              >
+                {row.case_number}
+              </button>
+            }
+            secondary={`${row.numbering_year}/${row.sequence_no} · ${row.title}`}
+          />
+        </div>
       ),
-    },
-    {
-      key: 'caseType',
-      header: COPY.caseType,
-      render: (row) => caseTypeLabel(row.case_type, row.case_type_id),
     },
     {
       key: 'classification',
       header: COPY.classification,
+      dataLabel: COPY.classification,
+      width: '14%',
       render: (row) => (
-        <span className="badge">{classificationLabel(row.classification)}</span>
+        <CellStack
+          primary={<span className="badge">{classificationLabel(row.classification)}</span>}
+          secondary={caseTypeLabel(row.case_type, row.case_type_id)}
+        />
       ),
     },
     {
       key: 'status',
       header: COPY.status,
+      dataLabel: COPY.status,
+      width: '14%',
       render: (row) => (
-        <CellStack
-          primary={<CaseStatusBadge status={row.status} />}
-          secondary={<CasePriorityBadge priority={row.priority} />}
-        />
+        <div className="cell-badges">
+          <CaseStatusBadge status={row.status} />
+          <CasePriorityBadge priority={row.priority} />
+        </div>
       ),
     },
     {
       key: 'scope',
-      header: t("ဌာန / ဌာနခွဲ"),
+      header: t('ဌာန / တာဝန်ခံ'),
+      dataLabel: t('ဌာန / တာဝန်ခံ'),
+      width: '22%',
       render: (row) => (
         <CellStack
-          primary={caseDepartmentLabel(row.department, row.department_id)}
-          secondary={caseSectionLabel(row.section, row.section_id)}
+          primary={`${caseDepartmentLabel(row.department, row.department_id)} · ${caseSectionLabel(row.section, row.section_id)}`}
+          secondary={<SafeUserCell user={row.assignee} fallback={COPY.none} />}
         />
       ),
     },
     {
-      key: 'assignee',
-      header: t("တာဝန်ခံ"),
-      render: (row) => <SafeUserCell user={row.assignee} fallback={COPY.none} />,
-    },
-    {
       key: 'dates',
-      header: t("ဖွင့်ချိန် / သတ်မှတ်ရက်"),
+      header: t('ဖွင့်ချိန် / သတ်မှတ်ရက်'),
+      dataLabel: t('ရက်စွဲ'),
+      width: '16%',
       render: (row) => (
         <CellStack
           primary={formatUtcDateTime(row.opened_at)}
           secondary={
             row.due_date
-              ? t("သတ်မှတ်ရက် {p0}", { p0: formatUtcDate(row.due_date) })
-              : t("သတ်မှတ်ရက် မရှိပါ")
+              ? t('သတ်မှတ်ရက် {p0}', { p0: formatUtcDate(row.due_date) })
+              : t('သတ်မှတ်ရက် မရှိပါ')
           }
         />
       ),
@@ -227,61 +353,66 @@ export function CaseListPanel({
     {
       key: 'actions',
       header: COPY.actions,
+      dataLabel: '',
       align: 'right',
+      width: '10%',
       render: (row) => {
         const mutable = isCaseMutable(row);
-        const canStatus = transitionTargets(row.status).length > 0;
-        return (
-          <div className="record-actions record-actions-right">
-            <button
-              type="button"
-              className="button button-ghost button-small"
-              onClick={() => setSelectedCaseId(row.id)}
-            >
-              {COPY.view}
-            </button>
-            {manager ? (
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                onClick={() => setEditing(row)}
-                disabled={!mutable}
-              >
-                {COPY.update}
-              </button>
-            ) : null}
-            {manager ? (
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                onClick={() => setAssigning(row)}
-                disabled={!mutable}
-              >
-                {t("တာဝန်ခွဲဝေရန်")}</button>
-            ) : null}
-            {manager ? (
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                onClick={() => setUnassigning(row)}
-                disabled={!mutable || !row.assigned_to_id}
-              >
-                {t("ဖယ်ရှားရန်")}</button>
-            ) : null}
-            {manager ? (
-              <button
-                type="button"
-                className="button button-primary button-small"
-                onClick={() => setStatusChanging(row)}
-                disabled={!canStatus}
-              >
-                {t("အခြေအနေ")}</button>
-            ) : null}
-          </div>
-        );
+        const actions: ActionItem[] = [
+          {
+            label: t('ကြည့်ရှုရန်'),
+            icon: 'eye',
+            tone: 'view',
+            onClick: () => openCase(row.id),
+          },
+        ];
+
+        if (manager) {
+          actions.push(
+            {
+              label: COPY.update,
+              icon: 'edit',
+              onClick: () => setEditing(row),
+              disabled: !mutable,
+            },
+            {
+              label: t('တာဝန်ခွဲဝေရန်'),
+              onClick: () => setAssigning(row),
+              disabled: !mutable,
+            },
+            {
+              label: t('ဖယ်ရှားရန်'),
+              onClick: () => setUnassigning(row),
+              disabled: !mutable || !row.assigned_to_id,
+            },
+            {
+              label: t('အခြေအနေ'),
+              tone: 'success',
+              onClick: () => setStatusChanging(row),
+              disabled: transitionTargets(row.status).length === 0,
+            },
+          );
+        }
+
+        return <RowActions items={actions} visibleCount={2} />;
       },
     },
   ];
+
+  function renderExpandedRow(row: CaseRecord) {
+    if (!expandedCaseIds.has(row.id)) {
+      return null;
+    }
+    return (
+      <CaseFileInlinePanel
+        caseRecord={row}
+        roleCode={roleCode}
+        reloadSignal={caseFileReloads[row.id] ?? 0}
+        onCreate={() => setCreateCaseFor(row)}
+        onOpenFile={(fileId) => setSelectedFile({ id: fileId, caseId: row.id })}
+      />
+    );
+  }
 
   return (
     <>
@@ -292,53 +423,42 @@ export function CaseListPanel({
         onReload={list.reload}
       />
 
-      {!manager ? <CaseScopeNotice roleCode={roleCode} /> : null}
-
       <p className="case-helper-text">
         {t('အမှုနံပါတ်နှင့် ခေါင်းစဉ် ရှာဖွေမှုများကို ဆာဗာတွင် စစ်ထုတ်ပါသည်။ ရလဒ်များသည် သင့်ဌာနနှင့် တာဝန်ခွဲဝေမှုအတွင်းသာ ဖြစ်ပါသည်။')}
       </p>
 
-      <section className="card case-card">
-        <div className="card-header">
-          <div>
-            <h2 className="card-title">{t("အမှု မှတ်တမ်း")}</h2>
-            <p className="card-subtitle">
-              {t("ဆာဗာမှ စာမျက်နှာခွဲ၍ ပြန်လည်ရရှိသော အမှုများ။ အချိန်များကို Asia/Yangon (MMT) ဖြင့် ပြသထားပါသည်။")}</p>
-          </div>
-        </div>
-        <div className="card-body case-card-body">
-          {list.error ? <ErrorNotice error={list.error} onRetry={list.reload} /> : null}
-          {list.loading ? <TableSkeleton rows={6} columns={6} /> : null}
-          {!list.loading && !list.error ? (
+      <PageSection
+        variant="workspace"
+        title={t('အမှု မှတ်တမ်း')}
+        subtitle={t('ဆာဗာမှ စာမျက်နှာခွဲ၍ ပြန်လည်ရရှိသော အမှုများ။ အချိန်များကို Asia/Yangon (MMT) ဖြင့် ပြသထားပါသည်။')}
+      >
+        {list.error ? (
+          <ErrorNotice error={list.error} onRetry={list.reload} variant="workspace" />
+        ) : null}
+        {list.loading ? (
+          <TableSkeleton rows={6} columns={6} variant="workspace" />
+        ) : (
+          <>
             <DataTable
+              variant="workspace"
               columns={columns}
               data={list.data}
               rowKey={(row) => row.id}
-              emptyTitle={t("အမှု မတွေ့ပါ")}
-              emptyDescription={t("စစ်ထုတ်မှုများကို ပြင်ဆင်ပြီး ထပ်မံကြည့်ရှုပါ။")}
+              isRowExpanded={(row) => expandedCaseIds.has(row.id)}
+              renderExpandedRow={renderExpandedRow}
+              emptyTitle={t('အမှု မတွေ့ပါ')}
+              emptyDescription={t('စစ်ထုတ်မှုများကို ပြင်ဆင်ပြီး ထပ်မံကြည့်ရှုပါ။')}
             />
-          ) : null}
-          <SafeProjectionNotice />
-        </div>
-        <Pagination
-          pagination={list.pagination}
-          onPageChange={(page) => patchFilters({ page })}
-          disabled={list.loading}
-        />
-      </section>
-
-      {selectedCaseId ? (
-        <CaseDetailDialog
-          caseId={selectedCaseId}
-          roleCode={roleCode}
-          userId={userId}
-          version={detailVersion}
-          reloadSignal={reloadSignal}
-          onClose={() => setSelectedCaseId(null)}
-          onChanged={refreshAll}
-          onCreateFile={onCreateFile}
-        />
-      ) : null}
+            <Pagination
+              variant="workspace"
+              pagination={list.pagination}
+              onPageChange={(page) => patchFilters({ page })}
+              disabled={list.loading}
+            />
+          </>
+        )}
+        <SafeProjectionNotice />
+      </PageSection>
 
       <UpdateCaseDialog
         open={Boolean(editing)}
@@ -364,6 +484,28 @@ export function CaseListPanel({
         onClose={() => setStatusChanging(null)}
         onChanged={refreshAll}
       />
+      <CreateCaseFileDialog
+        open={Boolean(createCaseFor)}
+        defaultCaseId={createCaseFor?.id ?? null}
+        defaultCase={createCaseFor}
+        onClose={() => setCreateCaseFor(null)}
+        onCreated={() => {
+          if (createCaseFor) {
+            refreshCaseFiles(createCaseFor.id);
+          }
+          refreshAll();
+        }}
+      />
+      {selectedFile ? (
+        <CaseFileDetailDialog
+          fileId={selectedFile.id}
+          roleCode={roleCode}
+          userId={userId ?? undefined}
+          reloadSignal={caseFileReloads[selectedFile.caseId] ?? 0}
+          onClose={() => setSelectedFile(null)}
+          onChanged={() => refreshCaseFiles(selectedFile.caseId)}
+        />
+      ) : null}
     </>
   );
 }

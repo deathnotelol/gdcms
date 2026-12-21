@@ -639,6 +639,35 @@ export class AssignmentRequestsService {
 
       await this.assertReviewer(manager, reviewer, actor, request, targetUser);
 
+      try {
+        await this.assertRequesterAuthorityAtDecision(
+          manager,
+          request,
+          targetUser,
+        );
+      } catch (error) {
+        // Write the blocked-decision reason outside the decision transaction:
+        // throwing rolls back the request and status-history writes, but the
+        // audit trail must still show why approval was refused.
+        await this.auditService.create({
+          user_id: actor.userId,
+          action: 'ASSIGNMENT_REQUEST_APPROVAL_BLOCKED',
+          entity_type: AUDIT_ENTITY_TYPE,
+          entity_id: request.id,
+          description: 'Approval blocked by requester revalidation.',
+          old_values: {
+            status: request.status,
+            requested_by: request.requested_by,
+          },
+          new_values: {
+            status: request.status,
+            requested_by: request.requested_by,
+            reason: error instanceof Error ? error.message : String(error),
+          },
+        });
+        throw error;
+      }
+
       if (request.applied_at || request.applied_record_id) {
         throw new ConflictException(
           'This assignment request has already been applied.',
@@ -1107,6 +1136,13 @@ export class AssignmentRequestsService {
           );
         }
 
+        if (input.isResponsibleOfficer === true) {
+          await this.assertResponsibleOfficerAvailable(
+            manager,
+            targetSection!.id,
+            targetUser.id,
+          );
+        }
         resolved.sourceDepartmentId = targetUser.departmentId ?? null;
         resolved.targetDepartmentId = targetSection!.department_id;
         resolved.targetSectionId = targetSection!.id;
@@ -1134,6 +1170,14 @@ export class AssignmentRequestsService {
           activeAssignment,
           targetUser,
         );
+
+        if (input.isResponsibleOfficer === true) {
+          await this.assertResponsibleOfficerAvailable(
+            manager,
+            targetSection!.id,
+            targetUser.id,
+          );
+        }
         resolved.sourceDepartmentId = targetUser.departmentId ?? null;
         resolved.targetDepartmentId = targetSection!.department_id;
         resolved.sourceSectionId = activeAssignment.section_id;
@@ -1211,6 +1255,7 @@ export class AssignmentRequestsService {
           targetUser.id,
           targetDepartment.id,
         );
+        await this.assertDepartmentMappingAvailable(manager, targetDepartment.id);
         resolved.targetDepartmentId = targetDepartment.id;
         break;
 
@@ -1241,6 +1286,7 @@ export class AssignmentRequestsService {
           targetUser.id,
           targetDepartment.id,
         );
+        await this.assertDepartmentMappingAvailable(manager, targetDepartment.id);
         resolved.sourceDepartmentId = activeMapping.department_id;
         resolved.targetDepartmentId = targetDepartment.id;
         resolved.mappingId = Number(activeMapping.id);
@@ -1268,15 +1314,16 @@ export class AssignmentRequestsService {
   // Approval application
   // ---------------------------------------------------------------------------
 
-  private async revalidateForApproval(
-    manager: EntityManager,
+  private buildSubmissionInputFromRequest(
     request: AssignmentRequest,
-    targetUser: User,
-  ): Promise<void> {
-    const input: CreateRequestInput = {
+  ): CreateRequestInput {
+    return {
       requestType: request.request_type,
       action: request.action,
       userId: request.user_id ?? undefined,
+      externalFullName: request.external_officer_full_name ?? undefined,
+      externalEmail: request.external_officer_email ?? undefined,
+      externalUsername: request.external_officer_username ?? undefined,
       targetDepartmentId: request.target_department_id ?? undefined,
       targetSectionId: request.target_section_id ?? undefined,
       assignmentId: request.assignment_id ?? undefined,
@@ -1286,8 +1333,68 @@ export class AssignmentRequestsService {
       notes: request.notes ?? undefined,
       approvalEvidence: request.approval_evidence ?? undefined,
     };
+  }
 
-    await this.validateSubmission(manager, targetUser, input);
+  /**
+   * F11: creation-time authority is not enough. The original requester must
+   * still satisfy the same role, active-status, Department, Section, Assistant
+   * Secretary mapping, and origination-scope rules at decision time.
+   */
+  private async assertRequesterAuthorityAtDecision(
+    manager: EntityManager,
+    request: AssignmentRequest,
+    targetUser: User,
+  ): Promise<void> {
+    let requester: User;
+
+    try {
+      requester = await this.getActiveUser(manager, request.requested_by);
+    } catch {
+      throw new ForbiddenException(
+        'Approval blocked: the original requester is no longer active or no longer exists.',
+      );
+    }
+
+    const actor: AssignmentRequestActor = {
+      userId: requester.id,
+      roleCode: requester.role?.code ?? '',
+      departmentId: requester.departmentId ?? null,
+    };
+
+    try {
+      await this.assertSubmissionScope(
+        manager,
+        actor,
+        requester,
+        targetUser,
+        this.resolveRequestTargets(request),
+        this.buildSubmissionInputFromRequest(request),
+      );
+    } catch (error) {
+      if (
+        error instanceof ForbiddenException ||
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException ||
+        error instanceof ConflictException
+      ) {
+        throw new ForbiddenException(
+          `Approval blocked: the original requester's authority is no longer valid. ${(error as Error).message}`,
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async revalidateForApproval(
+    manager: EntityManager,
+    request: AssignmentRequest,
+    targetUser: User,
+  ): Promise<void> {
+    await this.validateSubmission(
+      manager,
+      targetUser,
+      this.buildSubmissionInputFromRequest(request),
+    );
   }
 
   private async applyLinkedMutation(
@@ -1508,8 +1615,23 @@ export class AssignmentRequestsService {
     }
 
     if (actor.roleCode === SYSTEM_ADMINISTRATOR) {
-      return;
+      throw new ForbiddenException(
+        'System Administrators cannot originate normal internal assignment requests. Use the administrative correction workflow for setup mistakes.',
+      );
     }
+
+    if (
+      ![ASSISTANT_SECRETARY, OFFICER, STAFF].includes(actor.roleCode)
+    ) {
+      throw new ForbiddenException(
+        'Your role cannot originate normal internal assignment requests.',
+      );
+    }
+
+    const assistantSecretaryMapping =
+      actor.roleCode === ASSISTANT_SECRETARY
+        ? await this.findActiveMapping(manager, actor.userId)
+        : null;
 
     if (actor.roleCode === ASSISTANT_SECRETARY) {
       if (Number(targetUser.id) === Number(actor.userId)) {
@@ -1519,13 +1641,19 @@ export class AssignmentRequestsService {
       }
 
       if (input.mappingId !== undefined) {
-        const ownMapping = await this.findActiveMapping(manager, actor.userId);
+        const ownMapping = assistantSecretaryMapping;
 
         if (ownMapping && Number(input.mappingId) === Number(ownMapping.id)) {
           throw new ForbiddenException(
             'Assistant Secretaries cannot submit requests against their own active mapping.',
           );
         }
+      }
+
+      if (!assistantSecretaryMapping) {
+        throw new ForbiddenException(
+          'You have no active Assistant Secretary mapping for this Department.',
+        );
       }
     }
 
@@ -1585,7 +1713,7 @@ export class AssignmentRequestsService {
         input.action,
       )
     ) {
-      const mapping = await this.findActiveMapping(manager, actor.userId);
+      const mapping = assistantSecretaryMapping;
 
       if (!mapping) {
         throw new ForbiddenException(
@@ -1612,7 +1740,10 @@ export class AssignmentRequestsService {
       return;
     }
 
-    if (!actor.departmentId) {
+    const scopedDepartmentId =
+      assistantSecretaryMapping?.department_id ?? actor.departmentId;
+
+    if (!scopedDepartmentId) {
       throw new ForbiddenException(
         'Your account has no Department scope for assignment requests.',
       );
@@ -1627,7 +1758,7 @@ export class AssignmentRequestsService {
       );
     }
 
-    const actorDepartmentId = Number(actor.departmentId);
+    const actorDepartmentId = Number(scopedDepartmentId);
 
     if (Number(targetUser.departmentId) !== actorDepartmentId) {
       throw new ForbiddenException(
@@ -2054,6 +2185,46 @@ export class AssignmentRequestsService {
     if (assignment.is_responsible_officer) {
       throw new BadRequestException(
         'Assign a replacement responsible Officer before removing this assignment.',
+      );
+    }
+  }
+
+  private async assertResponsibleOfficerAvailable(
+    manager: EntityManager,
+    sectionId: number,
+    targetUserId: number,
+  ): Promise<void> {
+    const existing = await manager
+      .getRepository(UserSectionAssignment)
+      .createQueryBuilder('assignment')
+      .where('assignment.section_id = :sectionId', { sectionId })
+      .andWhere('assignment.end_date IS NULL')
+      .andWhere('assignment.is_responsible_officer = :isResponsibleOfficer', {
+        isResponsibleOfficer: true,
+      })
+      .getOne();
+
+    if (existing && Number(existing.user_id) !== Number(targetUserId)) {
+      throw new ConflictException(
+        'This Section already has an active responsible Officer.',
+      );
+    }
+  }
+
+  private async assertDepartmentMappingAvailable(
+    manager: EntityManager,
+    departmentId: number,
+  ): Promise<void> {
+    const existing = await manager
+      .getRepository(AssistantSecretaryMapping)
+      .createQueryBuilder('mapping')
+      .where('mapping.department_id = :departmentId', { departmentId })
+      .andWhere('mapping.end_date IS NULL')
+      .getOne();
+
+    if (existing) {
+      throw new ConflictException(
+        'The Department already has an active Assistant Secretary mapping.',
       );
     }
   }

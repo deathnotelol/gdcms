@@ -39,7 +39,11 @@ export class AssignmentRequestsController {
   constructor(private readonly requestsService: AssignmentRequestsService) {}
 
   // POST /api/assignment-requests
+  // Origination is limited to the approved operational roles. System
+  // Administrators use the separate administrative-correction path.
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles('assistant_secretary', 'officer', 'staff')
   create(
     @Req() req: AuthenticatedRequest,
     @Body() dto: CreateAssignmentRequestDto,

@@ -1,7 +1,14 @@
 import { t } from '../../lib/i18n';
 import {
+  Fragment,
   useEffect,
   useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
@@ -9,6 +16,7 @@ import { Link } from 'react-router-dom';
 import { COPY } from '../../lib/i18n';
 import type { IconName } from '../../lib/navigation';
 import type { PaginationMeta } from '../../types/api';
+import { acquireScrollLock, releaseScrollLock } from './scroll-lock';
 
 /* -------------------------------------------------------------------------- */
 /* Icons                                                                      */
@@ -164,13 +172,18 @@ export function Alert({
   variant = 'info',
   title,
   children,
+  density = 'default',
 }: {
   variant?: AlertVariant;
   title?: string;
   children: ReactNode;
+  density?: 'default' | 'compact';
 }) {
   return (
-    <div className={`alert alert-${variant}`} role="alert">
+    <div
+      className={`alert alert-${variant}${density === 'compact' ? ' alert-compact' : ''}`}
+      role="alert"
+    >
       <span className="alert-icon" aria-hidden="true">
         <span>{variant === 'success' ? '✓' : variant === 'info' ? 'i' : '!'}</span>
       </span>
@@ -246,14 +259,18 @@ export function PageHeader({
   title,
   description,
   actions,
+  variant = 'default',
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
   actions?: ReactNode;
+  variant?: 'default' | 'workspace';
 }) {
   return (
-    <header className="page-header">
+    <header
+      className={`page-header${variant === 'workspace' ? ' page-header-workspace' : ''}`}
+    >
       <div>
         {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         <h1>{title}</h1>
@@ -301,13 +318,17 @@ export function EmptyState({
   title,
   description,
   action,
+  variant = 'default',
 }: {
   title: string;
   description: string;
   action?: ReactNode;
+  variant?: 'default' | 'workspace';
 }) {
   return (
-    <div className="empty-state">
+    <div
+      className={`empty-state${variant === 'workspace' ? ' empty-state-workspace' : ''}`}
+    >
       <span className="empty-icon">
         <Icon name="inbox" size={24} />
       </span>
@@ -347,6 +368,14 @@ export interface DataTableColumn<T> {
   header: string;
   render: (row: T) => ReactNode;
   align?: 'left' | 'center' | 'right';
+  /** Opt-in label for the workspace card layout; empty hides the label. */
+  dataLabel?: string;
+  /** Optional table column width, applied through a colgroup. */
+  width?: string;
+  /** Optional class applied to both the header and body cells. */
+  className?: string;
+  /** Full-value tooltip for compact or clamped cells. */
+  title?: (row: T) => string | undefined;
 }
 
 export function DataTable<T,>({
@@ -355,44 +384,219 @@ export function DataTable<T,>({
   rowKey,
   emptyTitle = COPY.noRecords,
   emptyDescription = COPY.noRecordsDescription,
+  variant = 'default',
+  isRowExpanded,
+  renderExpandedRow,
 }: {
   columns: DataTableColumn<T>[];
   data: T[];
   rowKey: (row: T) => string | number;
   emptyTitle?: string;
   emptyDescription?: string;
+  variant?: 'default' | 'workspace';
+  /** Optional expandable-row support for parent/child workspaces. */
+  isRowExpanded?: (row: T) => boolean;
+  renderExpandedRow?: (row: T) => ReactNode | null;
 }) {
+  const isWorkspace = variant === 'workspace';
+  const hasExpandedRows =
+    Boolean(renderExpandedRow) &&
+    data.some((row) => Boolean(isRowExpanded?.(row)));
+
   if (data.length === 0) {
-    return <EmptyState title={emptyTitle} description={emptyDescription} />;
+    return (
+      <EmptyState
+        title={emptyTitle}
+        description={emptyDescription}
+        variant={isWorkspace ? 'workspace' : 'default'}
+      />
+    );
   }
 
   return (
-    <div className="table-wrap">
-      <table className="data-table">
+    <div className={isWorkspace ? 'table-wrap table-wrap-workspace' : 'table-wrap'}>
+      <table
+        className={[
+          'data-table',
+          isWorkspace ? 'data-table-workspace' : '',
+          hasExpandedRows ? 'data-table-has-expanded' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {columns.some((column) => column.width) ? (
+          <colgroup>
+            {columns.map((column) => (
+              <col
+                key={column.key}
+                className={column.className}
+                style={column.width ? { width: column.width } : undefined}
+              />
+            ))}
+          </colgroup>
+        ) : null}
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} style={{ textAlign: column.align ?? 'left' }}>
+              <th
+                key={column.key}
+                scope={isWorkspace ? 'col' : undefined}
+                className={column.className}
+                style={{ textAlign: column.align ?? 'left' }}
+              >
                 {column.header}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {data.map((row) => (
-            <tr key={rowKey(row)}>
-              {columns.map((column) => (
-                <td
-                  key={column.key}
-                  style={{ textAlign: column.align ?? 'left' }}
-                >
-                  {column.render(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {data.map((row) => {
+            const expanded =
+              Boolean(renderExpandedRow) && Boolean(isRowExpanded?.(row));
+            return (
+              <Fragment key={rowKey(row)}>
+                <tr>
+                  {columns.map((column, columnIndex) => (
+                    <td
+                      key={column.key}
+                      className={`${columnIndex === 0 ? 'record-primary-cell' : ''}${column.className ? ` ${column.className}` : ''}`.trim()}
+                      data-label={isWorkspace ? column.dataLabel ?? column.header : undefined}
+                      style={{ textAlign: column.align ?? 'left' }}
+                      title={column.title?.(row)}
+                    >
+                      {column.render(row)}
+                    </td>
+                  ))}
+                </tr>
+                {expanded ? (
+                  <tr className="data-table-expanded-row">
+                    <td
+                      className="data-table-expanded-cell"
+                      colSpan={columns.length}
+                      data-label=""
+                    >
+                      {renderExpandedRow?.(row) ?? null}
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+export type ActionTone =
+  | 'neutral'
+  | 'view'
+  | 'primary'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'delete';
+
+export interface ActionItem {
+  label: string;
+  onClick: () => void;
+  tone?: ActionTone;
+  icon?: IconName;
+  disabled?: boolean;
+}
+
+/** Compact row actions with a neutral overflow menu for secondary actions. */
+export function RowActions({
+  items,
+  visibleCount = 2,
+  align = 'right',
+}: {
+  items: ActionItem[];
+  visibleCount?: number;
+  align?: 'left' | 'right';
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const visibleItems = items.slice(0, visibleCount);
+  const overflowItems = items.slice(visibleCount);
+
+  useEffect(() => {
+    if (!open || overflowItems.length === 0) {
+      return;
+    }
+    function handlePointerDown(event: PointerEvent): void {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, overflowItems.length]);
+
+  function renderAction(item: ActionItem, inMenu = false): ReactNode {
+    return (
+      <button
+        key={`${item.label}-${inMenu ? 'menu' : 'inline'}`}
+        type="button"
+        role={inMenu ? 'menuitem' : undefined}
+        className={`button button-small row-action${item.tone ? ` row-action-${item.tone}` : ''}`}
+        title={item.label}
+        aria-label={item.label}
+        disabled={item.disabled}
+        onClick={() => {
+          setOpen(false);
+          item.onClick();
+        }}
+      >
+        {item.icon ? <Icon name={item.icon} size={14} /> : null}
+        <span>{item.label}</span>
+      </button>
+    );
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className={`row-actions${align === 'right' ? ' row-actions-right' : ''}`}
+    >
+      {visibleItems.map((item) => renderAction(item))}
+      {overflowItems.length > 0 ? (
+        <div className="action-menu">
+          <button
+            ref={triggerRef}
+            type="button"
+            className="button button-small row-action row-action-neutral action-menu-trigger"
+            title={t("အခြား လုပ်ဆောင်ချက်များ")}
+            aria-label={t("အခြား လုပ်ဆောင်ချက်များ")}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            aria-controls={menuId}
+            onClick={() => setOpen((current) => !current)}
+          >
+            <span aria-hidden="true" className="action-menu-glyph">⋯</span>
+          </button>
+          <div
+            id={menuId}
+            className="action-menu-popover"
+            role="menu"
+            hidden={!open}
+          >
+            {overflowItems.map((item) => renderAction(item, true))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -416,10 +620,12 @@ export function Pagination({
   pagination,
   onPageChange,
   disabled = false,
+  variant = 'default',
 }: {
   pagination: PaginationMeta;
   onPageChange: (page: number) => void;
   disabled?: boolean;
+  variant?: 'default' | 'workspace';
 }) {
   const start =
     pagination.total === 0
@@ -429,7 +635,7 @@ export function Pagination({
   const pages = visiblePages(pagination.page, pagination.totalPages);
 
   return (
-    <div className="pagination">
+    <div className={`pagination${variant === 'workspace' ? ' pagination-workspace' : ''}`}>
       <p className="pagination-summary">
         {pagination.total === 0
           ? COPY.noRecords
@@ -491,46 +697,143 @@ export function Modal({
   wide?: boolean;
 }) {
   const titleId = useId();
+  const defaultDrawerWidth = wide ? 720 : 560;
+  const [drawerWidth, setDrawerWidth] = useState<number | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+  } | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) {
       return;
     }
 
+    setDrawerWidth(null);
+    dragRef.current = null;
+    document.body.classList.remove('is-resizing-drawer');
+
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
     }
 
     document.addEventListener('keydown', handleKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const scrollLock = acquireScrollLock();
 
     return () => {
+      releaseScrollLock(scrollLock);
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      setDrawerWidth(null);
+      dragRef.current = null;
+      document.body.classList.remove('is-resizing-drawer');
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;
   }
 
+  function clampDrawerWidth(width: number): number {
+    const viewportWidth = window.innerWidth;
+    const max = Math.min(viewportWidth * 0.85, 1100, viewportWidth);
+    const min = Math.min(420, max);
+    return Math.min(max, Math.max(min, width));
+  }
+
+  function currentDrawerWidth(): number {
+    return drawerWidth ?? defaultDrawerWidth;
+  }
+
+  function handleResizePointerDown(
+    event: ReactPointerEvent<HTMLDivElement>,
+  ): void {
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      return;
+    }
+    event.preventDefault();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: currentDrawerWidth(),
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    document.body.classList.add('is-resizing-drawer');
+  }
+
+  function handleResizePointerMove(
+    event: ReactPointerEvent<HTMLDivElement>,
+  ): void {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    setDrawerWidth(
+      clampDrawerWidth(drag.startWidth + drag.startX - event.clientX),
+    );
+  }
+
+  function handleResizePointerEnd(
+    event: ReactPointerEvent<HTMLDivElement>,
+  ): void {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    dragRef.current = null;
+    document.body.classList.remove('is-resizing-drawer');
+  }
+
+  function handleResizeKeyDown(
+    event: ReactKeyboardEvent<HTMLDivElement>,
+  ): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+      return;
+    }
+    event.preventDefault();
+    const delta = event.key === 'ArrowLeft' ? 24 : -24;
+    setDrawerWidth(clampDrawerWidth(currentDrawerWidth() + delta));
+  }
+
+  const modalStyle = {
+    '--drawer-width': `${drawerWidth ?? defaultDrawerWidth}px`,
+  } as CSSProperties;
+
   return (
     <div className="modal-overlay" onMouseDown={onClose}>
       <div
         className={`modal${wide ? ' modal-wide' : ''}`}
+        style={modalStyle}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onMouseDown={(event) => event.stopPropagation()}
       >
+        <div
+          className="modal-resize-handle"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('ဘေးဘောင်အနိမ့် ချိန်ညှိရန်')}
+          tabIndex={0}
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={handleResizePointerEnd}
+          onPointerCancel={handleResizePointerEnd}
+          onLostPointerCapture={handleResizePointerEnd}
+          onKeyDown={handleResizeKeyDown}
+        />
         <div className="modal-header">
           <h2 id={titleId}>{title}</h2>
           <button
             type="button"
-            className="button button-ghost button-icon"
+            className="button button-ghost button-icon modal-close"
             onClick={onClose}
             aria-label={COPY.close}
           >
@@ -602,6 +905,290 @@ export function Tabs<T extends string,>({
   );
 }
 
+export interface SearchableSelectOption {
+  value: string;
+  label: string;
+  /** Extra case-insensitive search text, such as a code or username. */
+  searchText?: string;
+  disabled?: boolean;
+}
+
+/**
+ * Accessible, client-side filterable select. Options are filtered locally, so
+ * it works with the scoped directory data already loaded by Organization.
+ */
+export function SearchableSelect({
+  id,
+  value,
+  onChange,
+  options,
+  placeholder = t('ရွေးချယ်ပါ'),
+  noOptionsLabel = t('ရွေးချယ်စရာ မရှိပါ'),
+  noResultsLabel = t('ကိုက်ညီမှု မရှိပါ'),
+  clearLabel = t('ရွေးချယ်မှု ရှင်းလင်းရန်'),
+  disabled = false,
+  required = false,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: SearchableSelectOption[];
+  placeholder?: string;
+  noOptionsLabel?: string;
+  noResultsLabel?: string;
+  clearLabel?: string;
+  disabled?: boolean;
+  required?: boolean;
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const optionRefs = useRef<Array<HTMLLIElement | null>>([]);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const listId = `${id}-listbox`;
+
+  const selected = options.find((option) => option.value === value) ?? null;
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    if (!needle) {
+      return options;
+    }
+    return options.filter((option) =>
+      `${option.label} ${option.searchText ?? ''}`
+        .toLocaleLowerCase()
+        .includes(needle),
+    );
+  }, [options, query]);
+
+  const optionKey = options.map((option) => option.value).join('|');
+
+  useEffect(() => {
+    const firstEnabled = filtered.findIndex((option) => !option.disabled);
+    setActiveIndex(firstEnabled >= 0 ? firstEnabled : 0);
+  }, [query, open, optionKey]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    optionRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, open]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    function handlePointerDown(event: PointerEvent): void {
+      if (
+        rootRef.current &&
+        !rootRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+        setQuery('');
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [open]);
+
+  function focusInput(): void {
+    inputRef.current?.focus();
+  }
+
+  function close(): void {
+    setOpen(false);
+    setQuery('');
+  }
+
+  function selectOption(option: SearchableSelectOption): void {
+    if (option.disabled) {
+      return;
+    }
+    onChange(option.value);
+    close();
+    focusInput();
+  }
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLInputElement>): void {
+    if (disabled) {
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      if (open) {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        focusInput();
+      }
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+        return;
+      }
+      const selectable = filtered.flatMap((option, index) =>
+        option.disabled ? [] : [index],
+      );
+      if (selectable.length === 0) {
+        return;
+      }
+      const delta = event.key === 'ArrowDown' ? 1 : -1;
+      setActiveIndex((current) => {
+        const position = selectable.indexOf(current);
+        if (position === -1) {
+          return delta > 0 ? selectable[0] : selectable[selectable.length - 1];
+        }
+        const next = (position + delta + selectable.length) % selectable.length;
+        return selectable[next];
+      });
+      return;
+    }
+
+    if (event.key === 'Home' || event.key === 'End') {
+      if (!open) {
+        return;
+      }
+      const selectable = filtered.flatMap((option, index) =>
+        option.disabled ? [] : [index],
+      );
+      if (selectable.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      setActiveIndex(
+        event.key === 'Home' ? selectable[0] : selectable[selectable.length - 1],
+      );
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+        return;
+      }
+      const option = filtered[activeIndex];
+      if (option && !option.disabled) {
+        selectOption(option);
+      }
+    }
+  }
+
+  const activeDescendant =
+    open && filtered.length > 0 ? `${id}-option-${activeIndex}` : undefined;
+
+  return (
+    <div
+      ref={rootRef}
+      className="searchable-select"
+      onBlur={(event) => {
+        if (
+          !event.currentTarget.contains(event.relatedTarget as Node | null)
+        ) {
+          close();
+        }
+      }}
+    >
+      <div
+        className={`searchable-select-control${disabled ? ' is-disabled' : ''}`}
+      >
+        <input
+          ref={inputRef}
+          id={id}
+          type="text"
+          className="searchable-select-input"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={activeDescendant}
+          aria-required={required || undefined}
+          autoComplete="off"
+          disabled={disabled}
+          value={open ? query : selected?.label ?? ''}
+          placeholder={placeholder}
+          onFocus={() => {
+            if (!disabled) {
+              setOpen(true);
+            }
+          }}
+          onClick={() => {
+            if (!disabled) {
+              setOpen(true);
+            }
+          }}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={handleKeyDown}
+        />
+        {value && !disabled ? (
+          <button
+            type="button"
+            className="searchable-select-clear"
+            aria-label={clearLabel}
+            title={clearLabel}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              onChange('');
+              close();
+              focusInput();
+            }}
+          >
+            ×
+          </button>
+        ) : null}
+      </div>
+      {open ? (
+        <ul
+          id={listId}
+          className="searchable-select-menu"
+          role="listbox"
+          aria-label={placeholder}
+        >
+          {options.length === 0 ? (
+            <li className="searchable-select-empty" role="status">
+              {noOptionsLabel}
+            </li>
+          ) : filtered.length === 0 ? (
+            <li className="searchable-select-empty" role="status">
+              {noResultsLabel}
+            </li>
+          ) : (
+            filtered.map((option, index) => (
+              <li
+                key={option.value}
+                id={`${id}-option-${index}`}
+                ref={(node) => {
+                  optionRefs.current[index] = node;
+                }}
+                className={`searchable-select-option${
+                  index === activeIndex ? ' is-active' : ''
+                }`}
+                role="option"
+                aria-selected={option.value === value}
+                aria-disabled={option.disabled || undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => selectOption(option)}
+              >
+                {option.label}
+              </li>
+            ))
+          )}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 export function Field({
   label,
   htmlFor,
@@ -638,12 +1225,16 @@ export function Field({
 export function FilterBar({
   children,
   actions,
+  variant = 'default',
 }: {
   children: ReactNode;
   actions?: ReactNode;
+  variant?: 'default' | 'workspace';
 }) {
   return (
-    <div className="filter-bar">
+    <div
+      className={`filter-bar${variant === 'workspace' ? ' filter-bar-workspace' : ''}`}
+    >
       <div className="filter-fields">{children}</div>
       {actions ? <div className="filter-actions">{actions}</div> : null}
     </div>
@@ -653,14 +1244,24 @@ export function FilterBar({
 export function TableSkeleton({
   rows = 5,
   columns = 4,
+  variant = 'default',
 }: {
   rows?: number;
   columns?: number;
+  variant?: 'default' | 'workspace';
 }) {
   return (
-    <div className="table-skeleton" aria-label={COPY.loadingRecords} role="status">
+    <div
+      className={`table-skeleton${variant === 'workspace' ? ' table-skeleton-workspace' : ''}`}
+      aria-label={COPY.loadingRecords}
+      role="status"
+    >
       {Array.from({ length: rows }, (_, rowIndex) => (
-        <div className="table-skeleton-row" key={rowIndex}>
+        <div
+          className="table-skeleton-row"
+          key={rowIndex}
+          style={{ '--skeleton-columns': columns } as CSSProperties}
+        >
           {Array.from({ length: columns }, (_, columnIndex) => (
             <div className="skeleton" key={columnIndex} />
           ))}
@@ -673,26 +1274,30 @@ export function TableSkeleton({
 export function ErrorNotice({
   error,
   onRetry,
+  variant = 'default',
 }: {
   error: string | null;
   onRetry?: () => void;
+  variant?: 'default' | 'workspace';
 }) {
   if (!error) {
     return null;
   }
 
+  const isWorkspace = variant === 'workspace';
+
   return (
-    <div style={{ marginBottom: '1rem' }}>
-      <Alert
-        variant="error"
-        title={COPY.loadErrorTitle}
-        >{error}</Alert>
+    <div
+      className={isWorkspace ? 'notice-stack' : undefined}
+      style={isWorkspace ? undefined : { marginBottom: '1rem' }}
+    >
+      <Alert variant="error" title={COPY.loadErrorTitle}>{error}</Alert>
       {onRetry ? (
         <button
           type="button"
           className="button button-secondary"
           onClick={onRetry}
-          style={{ marginTop: '0.75rem' }}
+          style={isWorkspace ? undefined : { marginTop: '0.75rem' }}
         >
           {COPY.retry}
         </button>

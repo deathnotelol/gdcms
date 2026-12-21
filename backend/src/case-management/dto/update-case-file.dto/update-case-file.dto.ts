@@ -11,7 +11,6 @@ import {
 
 import { SecurityClassification } from '../../../security-classification.enum';
 import { normalizeClassification } from '../../../security-classification.rules';
-import { CaseFileCategory } from '../../case-management.enums';
 
 export class UpdateCaseFileDto {
   @IsOptional()
@@ -27,10 +26,6 @@ export class UpdateCaseFileDto {
   @IsString()
   @MaxLength(5000)
   description?: string;
-
-  @IsOptional()
-  @IsEnum(CaseFileCategory)
-  category?: CaseFileCategory;
 
   @IsOptional()
   @IsDateString()

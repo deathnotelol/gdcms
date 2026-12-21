@@ -82,6 +82,5 @@ export function toSafeStep6CaseFileSummary(
     file_reference: value.file_reference,
     file_name: value.file_name,
     status: value.status,
-    category: value.category,
   };
 }

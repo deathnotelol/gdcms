@@ -1489,7 +1489,6 @@ export class SubmissionsService {
         'caseFile.file_reference',
         'caseFile.file_name',
         'caseFile.status',
-        'caseFile.category',
       ])
       .leftJoin('submission.parentSubmission', 'parentSubmission')
       .addSelect([

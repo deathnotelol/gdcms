@@ -1,13 +1,9 @@
-import {
-  type AlertVariant,
-  type BadgeVariant,
-} from '../components/ui';
+import type { BadgeVariant } from '../components/ui';
 import { COPY, localizeMap, t } from './i18n';
 import { formatRoleLabel } from './navigation';
 import type {
-  CaseFileCategory,
   CaseFileStatus,
-  CaseFileWorkflowStatus,
+  CaseFileWorkflowHints,
   CasePriority,
   CaseRecord,
   CaseStatus,
@@ -47,13 +43,6 @@ export const CASE_FILE_STATUS_LABELS: Record<CaseFileStatus, string> = localizeM
   active: 'အသက်ဝင်',
 });
 
-export const CASE_FILE_CATEGORY_LABELS: Record<CaseFileCategory, string> = localizeMap({
-  document: 'စာရွက်စာတမ်း',
-  evidence: 'အထောက်အထား',
-  correspondence: 'စာပေးစာယူ',
-  other: 'အခြား',
-});
-
 const STATUS_VARIANTS: Record<CaseStatus, BadgeVariant> = {
   open: 'info',
   in_progress: 'brand',
@@ -70,6 +59,16 @@ const PRIORITY_VARIANTS: Record<CasePriority, BadgeVariant> = {
   urgent: 'danger',
 };
 
+const CLASSIFICATION_VARIANTS: Record<SecurityClassification, BadgeVariant> = {
+  unclassified: 'neutral',
+  public: 'info',
+  internal: 'brand',
+  restricted: 'warning',
+  confidential: 'warning',
+  secret: 'danger',
+  top_secret: 'danger',
+};
+
 const FILE_STATUS_VARIANTS: Record<CaseFileStatus, BadgeVariant> = {
   draft: 'neutral',
   in_progress: 'brand',
@@ -80,13 +79,6 @@ const FILE_STATUS_VARIANTS: Record<CaseFileStatus, BadgeVariant> = {
   reopened: 'accent',
   archived: 'neutral',
   active: 'success',
-};
-
-const CATEGORY_VARIANTS: Record<CaseFileCategory, BadgeVariant> = {
-  document: 'info',
-  evidence: 'warning',
-  correspondence: 'brand',
-  other: 'neutral',
 };
 
 /** Mirrors CASE_TRANSITIONS in case-management.service.ts. */
@@ -107,12 +99,16 @@ export function casePriorityVariant(priority: CasePriority): BadgeVariant {
   return PRIORITY_VARIANTS[priority] ?? 'neutral';
 }
 
-export function caseFileStatusVariant(status: CaseFileStatus): BadgeVariant {
-  return FILE_STATUS_VARIANTS[status] ?? 'neutral';
+export function caseClassificationVariant(
+  classification: SecurityClassification | null | undefined,
+): BadgeVariant {
+  return classification
+    ? CLASSIFICATION_VARIANTS[classification] ?? 'neutral'
+    : 'neutral';
 }
 
-export function caseCategoryVariant(category: CaseFileCategory): BadgeVariant {
-  return CATEGORY_VARIANTS[category] ?? 'neutral';
+export function caseFileStatusVariant(status: CaseFileStatus): BadgeVariant {
+  return FILE_STATUS_VARIANTS[status] ?? 'neutral';
 }
 
 export function caseStatusLabel(status: CaseStatus | null | undefined): string {
@@ -131,12 +127,6 @@ export function caseFileStatusLabel(
   return status ? CASE_FILE_STATUS_LABELS[status] ?? status : COPY.unknown;
 }
 
-export function caseCategoryLabel(
-  category: CaseFileCategory | null | undefined,
-): string {
-  return category ? CASE_FILE_CATEGORY_LABELS[category] ?? category : COPY.unknown;
-}
-
 export function transitionTargets(
   status: CaseStatus,
 ): readonly CaseStatus[] {
@@ -147,7 +137,7 @@ export function isTerminalCaseStatus(status: CaseStatus): boolean {
   return transitionTargets(status).length === 0;
 }
 
-/** Closed and cancelled cases reject content assignments and file mutations. */
+/** Closed and cancelled cases reject Case content assignments and mutations. */
 export function isCaseStatusMutable(status: CaseStatus): boolean {
   return status !== 'closed' && status !== 'cancelled';
 }
@@ -157,8 +147,24 @@ export function isCaseMutable(record: CaseRecord): boolean {
   return isCaseStatusMutable(record.status);
 }
 
+/**
+ * Case File metadata/status remain available under a Closed Case. Only a
+ * Cancelled Case blocks Case File creation and Case File changes. This mirrors
+ * the approved lifecycle rules; the server still makes the final decision.
+ */
+export function canMutateCaseFileUnderCase(status: CaseStatus): boolean {
+  return status !== 'cancelled';
+}
+
 export function canManageCases(roleCode: string | null | undefined): boolean {
   return roleCode === 'assistant_secretary' || roleCode === 'officer';
+}
+
+/** Mirrors the backend Case Type mutation roles; the server remains authoritative. */
+export function canManageCaseTypes(
+  roleCode: string | null | undefined,
+): boolean {
+  return roleCode === 'system_administrator' || roleCode === 'officer';
 }
 
 /** Case-file status changes use the same backend manager-role set. */
@@ -184,74 +190,129 @@ export function canUpdateCaseFile(
   roleCode: string | null | undefined,
   userId: number | undefined,
 ): boolean {
-  if (!record) {
+  if (!record || !canCreateCaseFiles(roleCode)) {
     return false;
   }
   return canManageCases(roleCode) || record.created_by === userId;
 }
 
 /**
- * Advisory workflow targets only; the server validates every transition.
- * Staff may move active working states. Completed/closed/reopened files require
- * officer or assistant-secretary review. Administrative/executive roles never
- * receive routine mutation controls here.
+ * Status-level fallbacks for responses that predate `workflow` hints. The API
+ * hints are preferred; these mirrors are advisory only and never authorize a
+ * mutation. Keep them aligned with `case-management.workflow-rules.ts`.
  */
-/** Staff may move only between these working states. */
-const STAFF_WORKFLOW_TARGETS: readonly CaseFileWorkflowStatus[] = [
+const CASE_FILE_APPROVAL_STATUSES_FALLBACK: readonly CaseFileStatus[] = [
+  'completed',
+  'closed',
+  'reopened',
+  'archived',
+  'active',
+];
+
+const CASE_FILE_METADATA_MUTABLE_STATUSES_FALLBACK: readonly CaseFileStatus[] = [
+  'active',
   'draft',
   'in_progress',
   'pending',
   'pending_external',
-];
-
-/** Officer/assistant-secretary-only states, plus the legacy `active` alias. */
-const OFFICER_WORKFLOW_STATUSES: readonly CaseFileStatus[] = [
-  ...STAFF_WORKFLOW_TARGETS,
-  'completed',
-  'closed',
   'reopened',
-  'active',
-  'archived',
 ];
 
-function isWorkflowStatus(status: CaseFileStatus): status is CaseFileWorkflowStatus {
-  return STAFF_WORKFLOW_TARGETS.includes(status as CaseFileWorkflowStatus);
+const CASE_FILE_TRANSITIONS_FALLBACK: Record<
+  CaseFileStatus,
+  readonly CaseFileStatus[]
+> = {
+  active: ['archived', 'draft', 'in_progress', 'pending', 'pending_external', 'completed', 'closed'],
+  draft: ['in_progress', 'pending', 'pending_external', 'completed', 'closed', 'archived'],
+  in_progress: ['draft', 'pending', 'pending_external', 'completed', 'closed', 'archived'],
+  pending: ['draft', 'in_progress', 'pending_external', 'completed', 'closed', 'archived'],
+  pending_external: ['draft', 'in_progress', 'pending', 'completed', 'closed', 'archived'],
+  completed: ['reopened', 'closed', 'archived'],
+  closed: ['reopened', 'archived'],
+  reopened: ['draft', 'in_progress', 'pending', 'pending_external', 'completed', 'closed', 'archived'],
+  archived: ['active', 'reopened'],
+};
+
+type CaseFileWorkflowRecord = {
+  status: CaseFileStatus;
+  created_by: number;
+  case?: { status: CaseStatus } | null;
+  workflow?: CaseFileWorkflowHints | null;
+};
+
+type CaseFileWorkflowInput = CaseFileStatus | CaseFileWorkflowRecord;
+
+function resolveWorkflowInput(input: CaseFileWorkflowInput): {
+  status: CaseFileStatus;
+  record: CaseFileWorkflowRecord | null;
+} {
+  if (typeof input === 'string') {
+    return { status: input, record: null };
+  }
+  return { status: input.status, record: input };
 }
 
-export function canStaffMoveCaseFile(status: CaseFileStatus): boolean {
-  return isWorkflowStatus(status);
-}
-
-export function canOfficerMoveCaseFile(
-  status: CaseFileStatus,
-  roleCode: string | null | undefined,
-): boolean {
-  return canManageCases(roleCode) && OFFICER_WORKFLOW_STATUSES.includes(status);
-}
-
-/**
- * Advisory targets only. The backend remains authoritative for every
- * transition. Administrative and executive roles never receive routine
- * case-file mutations here.
- */
+/** Advisory targets only; the backend validates and authorizes every change. */
 export function caseFileWorkflowTargets(
-  status: CaseFileStatus,
+  input: CaseFileWorkflowInput,
   roleCode: string | null | undefined,
 ): readonly CaseFileStatus[] {
-  if (canManageCases(roleCode)) {
-    return OFFICER_WORKFLOW_STATUSES.filter((target) => target !== status);
+  const { status, record } = resolveWorkflowInput(input);
+  if (record?.case && !canMutateCaseFileUnderCase(record.case.status)) {
+    return [];
   }
-  if (roleCode === 'staff' && isWorkflowStatus(status)) {
-    return STAFF_WORKFLOW_TARGETS.filter((target) => target !== status);
+  if (!canCreateCaseFiles(roleCode)) {
+    return [];
   }
-  return [];
+
+  const allowed =
+    record?.workflow?.allowed_status_transitions ??
+    CASE_FILE_TRANSITIONS_FALLBACK[status] ??
+    [];
+  const manager = canManageCases(roleCode);
+
+  return allowed.filter(
+    (target) =>
+      target !== status &&
+      (manager || !CASE_FILE_APPROVAL_STATUSES_FALLBACK.includes(target)),
+  );
 }
 
 export function canManageCaseFileWorkflow(
-  status: CaseFileStatus,
+  input: CaseFileWorkflowInput,
   roleCode: string | null | undefined,
 ): boolean {
-  return caseFileWorkflowTargets(status, roleCode).length > 0;
+  return caseFileWorkflowTargets(input, roleCode).length > 0;
+}
+
+/** Advisory metadata gate; the backend reapplies all role and scope checks. */
+export function canEditCaseFileMetadata(
+  record: CaseFileWorkflowRecord | null | undefined,
+  roleCode: string | null | undefined,
+  userId: number | undefined,
+): boolean {
+  if (!record || !canUpdateCaseFile(record, roleCode, userId)) {
+    return false;
+  }
+  if (!record.case || !canMutateCaseFileUnderCase(record.case.status)) {
+    return false;
+  }
+
+  return (
+    record.workflow?.metadata_editable ??
+    CASE_FILE_METADATA_MUTABLE_STATUSES_FALLBACK.includes(record.status)
+  );
+}
+
+export function canStaffMoveCaseFile(input: CaseFileWorkflowInput): boolean {
+  return caseFileWorkflowTargets(input, 'staff').length > 0;
+}
+
+export function canOfficerMoveCaseFile(
+  input: CaseFileWorkflowInput,
+  roleCode: string | null | undefined,
+): boolean {
+  return canManageCases(roleCode) && caseFileWorkflowTargets(input, roleCode).length > 0;
 }
 
 export function caseTypeLabel(
@@ -360,68 +421,4 @@ export function caseTransitionHint(target: CaseStatus): string {
     cancelled: t("အမှုကို ပယ်ဖျက်ရန် အကြောင်းပြချက် ထည့်ပါ။"),
   };
   return hints[target];
-}
-
-export interface CaseRoleContext {
-  title: string;
-  note: string;
-  variant: AlertVariant;
-  chips: readonly string[];
-}
-
-/**
- * Advisory UX only. The backend remains authoritative for scope, assignment,
- * classification, and every lifecycle transition.
- */
-export function caseRoleContext(
-  roleCode: string | null | undefined,
-): CaseRoleContext {
-  switch (roleCode) {
-    case 'system_administrator':
-      return {
-        title: t("System Administrator — ပုံမှန်လုပ်ငန်းစဉ်အပြင်"),
-        note: t("အမှုအချက်အလက်အားလုံးကို ဖတ်ရှုနိုင်သော်လည်း အမှုဖန်တီးခြင်း၊ တာဝန်ခွဲဝေခြင်းနှင့် အခြေအနေပြောင်းလဲခြင်းတို့သည် ပုံမှန်လုပ်ငန်းစဉ်အပြင်တွင် ရှိပါသည်။ လိုအပ်ပါက သတ်မှတ်ထားသော ဌာနအတွင်းမှ လက်ထောက်အတွင်းရေးမှူး သို့မဟုတ် အရာရှိထံ ဆက်သွယ်ပါ။"),
-        variant: 'warning',
-        chips: [
-          COPY.outsideRoutineOperations,
-          COPY.restrictedByScope,
-          COPY.readOnlyView,
-        ],
-      };
-    case 'executive_officer':
-      return {
-        title: t("Executive Officer — ကြီးကြပ်ရေး မြင်ကွင်း"),
-        note: t("ကြီးကြပ်မှုနှင့် ဆုံးဖြတ်ချက်အတွက် အမှုအချက်အလက်များကို ရှုမြင်နိုင်ပါသည်။ အမှုလုပ်ငန်းစဉ် ပြောင်းလဲမှုများကို ဆာဗာမှ ခွင့်ပြုထားသော အခန်းကဏ္ဍနှင့် ဌာနနယ်နိမိတ်အတွင်းသာ ဆောင်ရွက်ပါသည်။"),
-        variant: 'warning',
-        chips: [COPY.outsideRoutineOperations, COPY.restrictedByScope],
-      };
-    case 'assistant_secretary':
-      return {
-        title: t("Assistant Secretary — သတ်မှတ်ဌာန ကြီးကြပ်ရေး"),
-        note: t("သတ်မှတ်ထားသော ဌာနအတွင်း အမှုများကို စီမံနိုင်ပါသည်။ ဌာနခွဲနှင့် တာဝန်ခွဲဝေမှု စည်းမျဉ်းများကို ဆာဗာမှ ဆက်လက်စစ်ဆေးပါသည်။"),
-        variant: 'info',
-        chips: [COPY.restrictedByScope, t("ဌာနအလိုက် ကြီးကြပ်ရေး")],
-      };
-    case 'officer':
-      return {
-        title: t("Officer — ဌာနခွဲ လုပ်ငန်းအခန်းကဏ္ဍ"),
-        note: t("မိမိတာဝန်ခံထားသော ဌာနခွဲနှင့် မိမိအား တာဝန်ပေးထားသော အမှုများအတွင်းသာ အမှုလုပ်ငန်းစဉ်ကို ဆောင်ရွက်နိုင်ပါသည်။"),
-        variant: 'info',
-        chips: [COPY.restrictedByScope, t("ဌာနခွဲနှင့် တာဝန်ခံအမှု")],
-      };
-    case 'staff':
-      return {
-        title: t("Staff — တာဝန်ပေးထားသော အမှုများ"),
-        note: t("မိမိအား တာဝန်ပေးထားသော အမှုများကိုသာ မြင်ရပါသည်။ အမှုဖိုင်များ ထပ်ထည့်ခြင်းနှင့် မိမိဖန်တီးထားသော ဖိုင်များ ပြင်ဆင်ခြင်းတို့ လုပ်ဆောင်နိုင်ပါသည်။"),
-        variant: 'info',
-        chips: [COPY.restrictedByScope, t("အမှုဖိုင် ပြင်ဆင်ခွင့်")],
-      };
-    default:
-      return {
-        title: COPY.unknown,
-        note: COPY.scopeProtected,
-        variant: 'info',
-        chips: [COPY.readOnlyView],
-      };
-  }
 }

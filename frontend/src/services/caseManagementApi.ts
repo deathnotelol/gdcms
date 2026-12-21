@@ -13,7 +13,6 @@ import type {
   CaseAssignmentHistory,
   CaseDueDateHistory,
   CaseFileDueDateHistory,
-  CaseFileCategory,
   CaseFileListQuery,
   CaseFileRecord,
   CaseFileStatus,
@@ -25,15 +24,18 @@ import type {
   CaseStatusHistory,
   CaseTypeListQuery,
   CaseTypeResponseDto,
+  CaseTypeStatusBody,
   ChangeCaseFileStatusBody,
   ChangeCaseStatusBody,
   CreateCaseBody,
   CreateCaseFileBody,
+  CreateCaseTypeBody,
   DueDateHistoryQuery,
   HistoryListQuery,
   UnassignCaseBody,
   UpdateCaseBody,
   UpdateCaseFileBody,
+  UpdateCaseTypeBody,
 } from '../types/case-management';
 import type { SecurityClassification } from '../types/documents';
 
@@ -109,7 +111,6 @@ export function normalizeCaseFileListQuery(query: QueryParams): CaseFileListQuer
     section_id: queryId(query.section_id),
     created_by: queryId(query.created_by),
     status: stringValue(query.status) as CaseFileStatus | '',
-    category: stringValue(query.category) as CaseFileCategory | '',
     classification: stringValue(
       query.classification,
     ) as SecurityClassification | '',
@@ -155,7 +156,7 @@ export function normalizeDueDateHistoryQuery(query: QueryParams): DueDateHistory
   };
 }
 
-/** GET /api/case-types — active case types used for generated case numbers. */
+/** Case Type workspace and Case registration lookups. */
 export const caseTypesApi = {
   list(
     query: CaseTypeListQuery,
@@ -169,6 +170,47 @@ export const caseTypesApi = {
         search: query.search || undefined,
       }),
       signal,
+    });
+  },
+
+  get(
+    id: number,
+    signal?: AbortSignal,
+  ): Promise<CaseTypeResponseDto> {
+    return apiRequest<CaseTypeResponseDto>(`/case-types/${id}`, { signal });
+  },
+
+  create(body: CreateCaseTypeBody): Promise<CaseTypeResponseDto> {
+    return apiRequest<CaseTypeResponseDto>('/case-types', {
+      method: 'POST',
+      body,
+    });
+  },
+
+  update(
+    id: number,
+    body: UpdateCaseTypeBody,
+  ): Promise<CaseTypeResponseDto> {
+    return apiRequest<CaseTypeResponseDto>(`/case-types/${id}`, {
+      method: 'PATCH',
+      body,
+    });
+  },
+
+  activate(id: number, body: CaseTypeStatusBody): Promise<CaseTypeResponseDto> {
+    return apiRequest<CaseTypeResponseDto>(`/case-types/${id}/activate`, {
+      method: 'PATCH',
+      body,
+    });
+  },
+
+  deactivate(
+    id: number,
+    body: CaseTypeStatusBody,
+  ): Promise<CaseTypeResponseDto> {
+    return apiRequest<CaseTypeResponseDto>(`/case-types/${id}/deactivate`, {
+      method: 'PATCH',
+      body,
     });
   },
 };
@@ -272,7 +314,6 @@ export const casesApi = {
         file_number: query.file_number || undefined,
         file_name: query.file_name || undefined,
         status: query.status || undefined,
-        category: query.category || undefined,
       }),
       signal,
     });
@@ -333,7 +374,6 @@ export const caseFilesApi = {
         section_id: optionalId(query.section_id),
         created_by: optionalId(query.created_by),
         status: query.status || undefined,
-        category: query.category || undefined,
         classification: query.classification || undefined,
       }),
       signal,

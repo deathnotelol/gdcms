@@ -15,10 +15,8 @@ import {
   TableSkeleton,
 } from '../ui';
 import {
-  CaseCategoryBadge,
   CaseDetailGrid,
   CaseFileStatusBadge,
-  CaseScopeNotice,
   HistoryTimeline,
   HistoryToolbar,
   SafeProjectionNotice,
@@ -29,22 +27,23 @@ import {
   ChangeCaseFileStatusDialog,
   UpdateCaseFileDialog,
 } from './CaseForms';
+import { CaseFileDocumentUploadDialog } from './CaseFileDocumentUploadDialog';
+import { CaseFileDocumentsPanel } from './CaseFileDocumentsPanel';
 import { RecordContextTrail } from '../workflow/WorkflowTrail';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import { getErrorMessage } from '../../lib/api';
 import { formatUtcDate, formatUtcDateTime } from '../../lib/date';
 import { COPY } from '../../lib/i18n';
 import {
+  canEditCaseFileMetadata,
   canManageCaseFileWorkflow,
-  canManageCaseFiles,
-  canUpdateCaseFile,
-  caseCategoryLabel,
+  canMutateCaseFileUnderCase,
   caseFileStatusLabel,
   caseSummaryLabel,
   classificationLabel,
   generatedFileNumberLabel,
-  isCaseStatusMutable,
 } from '../../lib/case-management';
+import { canPerformRoutineStep6 } from '../../lib/step6';
 import {
   caseFilesApi,
   normalizeHistoryListQuery,
@@ -56,7 +55,7 @@ import type {
 } from '../../types/case-management';
 import type { QueryParams } from '../../types/api';
 
-type FileTab = 'overview' | 'history' | 'dueDates';
+type FileTab = 'overview' | 'documents' | 'history' | 'dueDates';
 
 const DEFAULT_HISTORY_QUERY: ToolbarQuery = {
   fromDate: '',
@@ -92,11 +91,8 @@ export function CaseFileDetailDialog({
   const [dueDateQuery, setDueDateQuery] = useState<ToolbarQuery>(DEFAULT_HISTORY_QUERY);
   const [editOpen, setEditOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
-
-  const manager = canManageCaseFiles(roleCode);
-  const parentMutable = record?.case
-    ? isCaseStatusMutable(record.case.status)
-    : false;
+  const [documentUploadOpen, setDocumentUploadOpen] = useState(false);
+  const [documentReload, setDocumentReload] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -174,20 +170,21 @@ export function CaseFileDetailDialog({
     setHistoryStatus('');
   }
 
-  const canUpdate =
-    canUpdateCaseFile(record, roleCode, userId) &&
-    parentMutable &&
-    Boolean(record && canManageCaseFileWorkflow(record.status, roleCode));
-  const canChangeStatus =
-    Boolean(record && canManageCaseFileWorkflow(record.status, roleCode)) &&
-    parentMutable;
+  const canUpdate = canEditCaseFileMetadata(record, roleCode, userId);
+  const canChangeStatus = record
+    ? canManageCaseFileWorkflow(record, roleCode)
+    : false;
+  const canAddDocuments =
+    Boolean(record) &&
+    canPerformRoutineStep6(roleCode) &&
+    canMutateCaseFileUnderCase(record?.case?.status ?? 'open');
 
   return (
     <>
       <Modal
         open
         onClose={onClose}
-        title={record ? `${record.file_reference} — ${record.file_name}` : t("အမှုဖိုင် အသေးစိတ်")}
+        title={record ? `${generatedFileNumberLabel(record.file_number, record.file_reference)} — ${record.file_name}` : t("အမှုဖိုင် အသေးစိတ်")}
         wide
         footer={
           <button type="button" className="button button-secondary" onClick={onClose}>
@@ -205,7 +202,7 @@ export function CaseFileDetailDialog({
                 { label: t('အမှုများ'), to: '/cases' },
                 {
                   label: caseSummaryLabel(record.case),
-                  to: '/cases',
+                  to: `/cases/${record.case_id}`,
                 },
                 {
                   label: generatedFileNumberLabel(
@@ -218,7 +215,6 @@ export function CaseFileDetailDialog({
             <div className="case-detail-toolbar">
               <div className="case-detail-badges">
                 <CaseFileStatusBadge status={record.status} />
-                <CaseCategoryBadge category={record.category} />
               </div>
               <div className="record-actions">
                 <button
@@ -232,6 +228,15 @@ export function CaseFileDetailDialog({
                 </button>
                 <button
                   type="button"
+                  className="button button-secondary button-small"
+                  onClick={() => setDocumentUploadOpen(true)}
+                  disabled={!canAddDocuments}
+                  title={canAddDocuments ? undefined : t("ဤအမှုဖိုင်တွင် Document ထည့်သွင်းရန် ခွင့်ပြုချက် သို့မဟုတ် မိခင်အမှု အခြေအနေ မပြည့်စုံပါ။")}
+                >
+                  {t("Document များ ထည့်သွင်းရန်")}
+                </button>
+                <button
+                  type="button"
                   className="button button-primary button-small"
                   onClick={() => setStatusOpen(true)}
                   disabled={!canChangeStatus}
@@ -241,11 +246,10 @@ export function CaseFileDetailDialog({
               </div>
             </div>
 
-            {!manager ? <CaseScopeNotice roleCode={roleCode} /> : null}
-
             <Tabs
               items={[
                 { id: 'overview', label: t("အကျဉ်းချုပ်") },
+                { id: 'documents', label: t("Document များ") },
                 { id: 'history', label: COPY.workflowStatus },
                 { id: 'dueDates', label: COPY.dueDateHistory },
               ]}
@@ -262,7 +266,6 @@ export function CaseFileDetailDialog({
                     { label: COPY.caseSequence, value: record.sequence_no },
                     { label: t("ဖိုင်အမည်"), value: record.file_name },
                     { label: t("အမှု"), value: caseSummaryLabel(record.case) },
-                    { label: t("အမျိုးအစား"), value: caseCategoryLabel(record.category) },
                     { label: COPY.fileDueDate, value: record.due_date ? formatUtcDate(record.due_date) : COPY.none },
                     { label: COPY.classification, value: classificationLabel(record.classification) },
                     { label: COPY.status, value: caseFileStatusLabel(record.status) },
@@ -279,6 +282,17 @@ export function CaseFileDetailDialog({
                   <SafeProjectionNotice />
                 </div>
               </div>
+            ) : null}
+
+            {tab === 'documents' ? (
+              <CaseFileDocumentsPanel
+                caseId={record.case_id}
+                caseFileId={record.id}
+                roleCode={roleCode}
+                reloadSignal={documentReload}
+                canAddDocuments={canAddDocuments}
+                onAddDocuments={() => setDocumentUploadOpen(true)}
+              />
             ) : null}
 
             {tab === 'history' ? (
@@ -329,6 +343,13 @@ export function CaseFileDetailDialog({
                     ),
                     createdAt: item.created_at,
                   }))}
+                />
+                <Pagination
+                  pagination={history.pagination}
+                  onPageChange={(page) =>
+                    setHistoryQuery((current) => ({ ...current, page }))
+                  }
+                  disabled={history.loading}
                 />
               </div>
             ) : null}
@@ -392,6 +413,12 @@ export function CaseFileDetailDialog({
         roleCode={roleCode}
         onClose={() => setStatusOpen(false)}
         onChanged={refreshDetail}
+      />
+      <CaseFileDocumentUploadDialog
+        open={documentUploadOpen}
+        caseFile={record}
+        onClose={() => setDocumentUploadOpen(false)}
+        onUploaded={() => setDocumentReload((value) => value + 1)}
       />
     </>
   );

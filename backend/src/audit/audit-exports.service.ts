@@ -186,7 +186,6 @@ export class AuditExportsService {
       return {
         log: toSafeAuditExportLog(savedLog),
         records: redactedRecords,
-        checksum,
         content:
           input.format === AuditExportFormat.CSV
             ? this.toCsv(redactedRecords)

@@ -23,8 +23,10 @@ import {
   AssignmentRequestAction,
   AssignmentRequestType,
 } from '../assignment-requests/assignment-request.enums';
+import { AssistantSecretaryMapping } from '../assistant-secretary-mappings/assistant-secretary-mapping.entity/assistant-secretary-mapping.entity';
 import { User } from '../users/user.entity';
 import { Section } from '../sections/section.entity/section.entity';
+import { UserDepartmentAssignment } from '../user-department-assignments/user-department-assignment.entity/user-department-assignment.entity';
 import { AuditService } from '../audit/audit.service';
 import { AssignmentHistoryQueryDto } from './dto/assignment-history-query.dto/assignment-history-query.dto';
 import { AssignmentScopeQueryDto } from './dto/assignment-scope-query.dto/assignment-scope-query.dto';
@@ -33,8 +35,14 @@ import {
   UserSectionAssignmentResponseDto,
 } from './dto/assignment-response.dto/assignment-response.dto';
 import {
+  AdministrativeCorrectionCandidateDto,
+  AdministrativeCorrectionCandidatesDto,
+  AdministrativeCorrectionRosterDto,
+} from './dto/administrative-correction-response.dto/administrative-correction-response.dto';
+import {
   toAssignmentResponse,
   toPaginatedAssignmentResponse,
+  toSafeAssignmentUser,
 } from './user-section-assignment.mapper';
 
 const SYSTEM_ADMINISTRATOR = 'system_administrator';
@@ -162,6 +170,71 @@ export class UserSectionAssignmentsService {
   }
 
   /**
+   * Admin-only active roster for the correction modal.
+   *
+   * This reads the live assignment ledger, never the paginated history table:
+   * only rows with no end date are current members.
+   */
+  async findAdministrativeRoster(
+    actor: AssignmentActor,
+    sectionId: number,
+  ): Promise<AdministrativeCorrectionRosterDto> {
+    const manager = this.assignmentRepository.manager;
+    await this.assertAdministrator(manager, actor);
+
+    const section = await this.getSection(manager, sectionId);
+    const rows = await this.buildHistoryQuery()
+      .andWhere('assignment.section_id = :sectionId', { sectionId })
+      .andWhere('assignment.end_date IS NULL')
+      .orderBy('assignment.is_responsible_officer', 'DESC')
+      .addOrderBy('assignment.id', 'ASC')
+      .getMany();
+
+    return {
+      section: {
+        id: section.id,
+        name: section.name,
+        code: section.code,
+        is_active: section.is_active,
+        department_id: section.department_id,
+      },
+      members: rows
+        .filter((row) => row.end_date == null)
+        .map((row) => ({
+          assignment_id: row.id,
+          user: toSafeAssignmentUser(row.user),
+          is_responsible_officer: row.is_responsible_officer,
+          assignment_source: row.assignment_source,
+          start_date: row.start_date,
+        })),
+    };
+  }
+
+  /**
+   * Admin-only eligible-user search for the correction modal.
+   *
+   * Users already assigned to the selected Section are returned with
+   * `is_current_member: true` so an existing Officer can be designated as the
+   * Responsible Officer. Users with an active assignment in another active
+   * Section are excluded, as are inactive users, cross-Department users, users
+   * without a matching active Department pointer, and users with an active
+   * Assistant Secretary mapping.
+   */
+  async findAdministrativeCandidates(
+    actor: AssignmentActor,
+    sectionId: number,
+    search?: string,
+  ): Promise<AdministrativeCorrectionCandidatesDto> {
+    const manager = this.assignmentRepository.manager;
+    await this.assertAdministrator(manager, actor);
+
+    const section = await this.getSection(manager, sectionId);
+    const candidates = await this.loadCorrectionCandidates(manager, section, search);
+
+    return { candidates };
+  }
+
+  /**
    * Internal application of an approved request.
    *
    * The AssignmentRequestsService supplies the reviewed request context from
@@ -258,6 +331,227 @@ export class UserSectionAssignmentsService {
     });
   }
 
+  /**
+   * Dedicated administrative correction for a Section roster.
+   *
+   * This is deliberately separate from the assignment-request approval path.
+   * An Administrator can correct a mistaken roster without approving a normal
+   * internal Staff/Officer request. The full replacement roster is applied in
+   * one transaction: every superseded active row is closed with `end_date`,
+   * every listed user receives a new `administrative_correction` row, and the
+   * before/after state is written to the audit log. History is never deleted.
+   */
+  async administrativeCorrection(
+    input: {
+      sectionId: number;
+      assignments: Array<{
+        userId: number;
+        isResponsibleOfficer?: boolean;
+      }>;
+      reason: string;
+      actorUserId: number;
+    },
+    transactionManager?: EntityManager,
+  ): Promise<UserSectionAssignmentResponseDto[]> {
+    return this.withManager(transactionManager, async (manager) => {
+      const actor = await this.getActiveUser(manager, input.actorUserId);
+
+      if (actor.role?.code !== SYSTEM_ADMINISTRATOR) {
+        throw new ForbiddenException(
+          'Only the System Administrator can correct Section assignments.',
+        );
+      }
+
+      this.validateReason(input.reason);
+      const section = await this.getSection(manager, input.sectionId, true);
+
+      const userIds = input.assignments.map((entry) => entry.userId);
+      if (new Set(userIds).size !== userIds.length) {
+        throw new BadRequestException(
+          'A user cannot be listed more than once in a Section roster.',
+        );
+      }
+
+      const responsibleCount = input.assignments.filter(
+        (entry) => entry.isResponsibleOfficer,
+      ).length;
+
+      if (section.is_active && responsibleCount !== 1) {
+        throw new BadRequestException(
+          'An active Section must have exactly one Responsible Officer.',
+        );
+      }
+
+      if (!section.is_active && responsibleCount > 1) {
+        throw new BadRequestException(
+          'A Section can have at most one Responsible Officer.',
+        );
+      }
+
+      const rosterParams: Record<string, unknown> = { sectionId: section.id };
+      const rosterCondition = userIds.length
+        ? '(assignment.section_id = :sectionId OR assignment.user_id IN (:...userIds))'
+        : 'assignment.section_id = :sectionId';
+
+      if (userIds.length) {
+        rosterParams.userIds = userIds;
+      }
+
+      const currentRows = await manager
+        .getRepository(UserSectionAssignment)
+        .createQueryBuilder('assignment')
+        .setLock('pessimistic_write')
+        .leftJoinAndSelect('assignment.section', 'section')
+        .where('assignment.end_date IS NULL')
+        .andWhere(rosterCondition, rosterParams)
+        .getMany();
+
+      const currentSectionUserIds = new Set(
+        currentRows
+          .filter((row) => Number(row.section_id) === Number(section.id))
+          .map((row) => Number(row.user_id)),
+      );
+
+      const validatedUsers = new Map<number, User>();
+      for (const entry of input.assignments) {
+        const user = await this.getActiveUser(manager, entry.userId, true);
+        validatedUsers.set(user.id, user);
+        this.validateUserForSection(
+          user,
+          section,
+          !!entry.isResponsibleOfficer,
+        );
+        await this.ensureNoAssistantSecretaryMapping(manager, user.id);
+        // Existing members are already proven by an active Section row and
+        // their current Department pointer. Some provisioned users predate the
+        // Department assignment ledger, so requiring that ledger here would
+        // make their own roster impossible to retain or correct. New members
+        // still require the active Department ledger below.
+        if (!currentSectionUserIds.has(Number(user.id))) {
+          await this.validateDepartmentPointer(manager, user, section);
+        }
+      }
+
+      if (
+        section.is_active &&
+        input.assignments.filter((entry) => {
+          const user = validatedUsers.get(entry.userId);
+          return user?.role?.code === STAFF;
+        }).length < MIN_ACTIVE_STAFF_PER_SECTION
+      ) {
+        throw new BadRequestException(
+          'An active Section must have at least one active Staff member.',
+        );
+      }
+
+      for (const row of currentRows) {
+        if (
+          Number(row.section_id) !== Number(section.id) &&
+          row.section?.is_active !== false
+        ) {
+          throw new BadRequestException(
+            'A listed user has an active assignment in another active Section. Correct that Section first.',
+          );
+        }
+      }
+
+      const currentSectionRows = currentRows.filter(
+        (row) => Number(row.section_id) === Number(section.id),
+      );
+      const intendedRoster = new Map(
+        input.assignments.map((entry) => [
+          Number(entry.userId),
+          !!entry.isResponsibleOfficer,
+        ]),
+      );
+      const isUnchanged =
+        currentSectionRows.length === intendedRoster.size &&
+        currentSectionRows.every((row) => {
+          const intendedResponsible = intendedRoster.get(Number(row.user_id));
+          return (
+            intendedResponsible !== undefined &&
+            intendedResponsible === !!row.is_responsible_officer
+          );
+        });
+
+      if (isUnchanged) {
+        const unchangedResponses: UserSectionAssignmentResponseDto[] = [];
+        for (const row of currentSectionRows) {
+          unchangedResponses.push(
+            toAssignmentResponse(await this.loadWithRelations(manager, row.id)),
+          );
+        }
+        return unchangedResponses;
+      }
+
+      const oldSnapshots = currentRows.map((row) =>
+        this.assignmentSnapshot(row, row.section ?? undefined),
+      );
+      const closedAt = new Date();
+
+      for (const row of currentRows) {
+        const closeResult = await manager
+          .createQueryBuilder()
+          .update(UserSectionAssignment)
+          .set({ end_date: closedAt })
+          .where('id = :id', { id: row.id })
+          .andWhere('end_date IS NULL')
+          .execute();
+
+        if (closeResult.affected !== 1) {
+          throw new BadRequestException(
+            'An active Section assignment changed during this correction.',
+          );
+        }
+      }
+
+      const savedRows: UserSectionAssignment[] = [];
+      for (const entry of input.assignments) {
+        const assignment = manager.create(UserSectionAssignment, {
+          user_id: entry.userId,
+          section_id: section.id,
+          start_date: closedAt,
+          end_date: null,
+          is_responsible_officer: !!entry.isResponsibleOfficer,
+          assignment_source: AssignmentSource.ADMINISTRATIVE_CORRECTION,
+          change_reason: input.reason.trim(),
+          assignment_request_id: null,
+          assigned_by: actor.id,
+        });
+        savedRows.push(await manager.save(UserSectionAssignment, assignment));
+      }
+
+      await this.auditService.createCritical(
+        {
+          user_id: actor.id,
+          action: 'USER_SECTION_ADMINISTRATIVE_CORRECTION',
+          entity_type: AUDIT_ENTITY_TYPE,
+          entity_id: Number(savedRows[0]?.id ?? section.id),
+          description: input.reason.trim(),
+          old_values: {
+            section: { id: section.id, name: section.name, code: section.code },
+            assignments: oldSnapshots,
+          },
+          new_values: {
+            section: { id: section.id, name: section.name, code: section.code },
+            assignments: savedRows.map((row) =>
+              this.assignmentSnapshot(row, section),
+            ),
+          },
+        },
+        manager,
+      );
+
+      const responses: UserSectionAssignmentResponseDto[] = [];
+      for (const row of savedRows) {
+        responses.push(
+          toAssignmentResponse(await this.loadWithRelations(manager, row.id)),
+        );
+      }
+      return responses;
+    });
+  }
+
   private async createInitialAssignment(
     manager: EntityManager,
     input: {
@@ -284,7 +578,15 @@ export class UserSectionAssignmentsService {
     const section = await this.getSection(manager, input.sectionId, true);
 
     this.validateReason(input.reason);
+
+    if (!section.is_active) {
+      throw new BadRequestException(
+        'The target Section must be active for an operational assignment.',
+      );
+    }
+
     this.validateUserForSection(user, section, !!input.isResponsibleOfficer);
+    await this.ensureNoAssistantSecretaryMapping(manager, user.id);
 
     if (provenance.assignmentRequestId) {
       await this.ensureRequestNotApplied(
@@ -380,11 +682,13 @@ export class UserSectionAssignmentsService {
         input.assignmentRequestId,
       );
 
-      // Cross-department Officer transfers must be coordinated with
-      // UserDepartmentAssignmentsService in a single transaction (Step 2).
+      // Cross-department internal transfers are intentionally unsupported.
+      // The approved paths are evidenced external/cross-department Officer
+      // entry with System Administrator verification, and administrative
+      // correction for legitimate setup/data correction.
       if (Number(user.departmentId) !== Number(targetSection.department_id)) {
         throw new BadRequestException(
-          'Cross-department transfers must be processed through the combined department and section assignment workflow.',
+          'Internal cross-department Department and Section transfers are not supported. External/cross-department Officer entry requires official approval evidence and System Administrator verification; administrative correction is only for legitimate setup/data correction.',
         );
       }
 
@@ -399,6 +703,7 @@ export class UserSectionAssignmentsService {
         targetSection,
         !!input.isResponsibleOfficer,
       );
+      await this.ensureNoAssistantSecretaryMapping(manager, user.id);
 
       const currentAssignment = await manager
         .getRepository(UserSectionAssignment)
@@ -714,6 +1019,7 @@ export class UserSectionAssignmentsService {
         'assigner.fullName',
         'assigner.email',
         'assigner.departmentId',
+        'assigner.isActive',
       ])
       .leftJoin('assigner.role', 'assignerRole')
       .addSelect(['assignerRole.id', 'assignerRole.code'])
@@ -724,6 +1030,7 @@ export class UserSectionAssignmentsService {
         'assignedUser.fullName',
         'assignedUser.email',
         'assignedUser.departmentId',
+        'assignedUser.isActive',
       ])
       .leftJoin('assignedUser.role', 'assignedUserRole')
       .addSelect(['assignedUserRole.id', 'assignedUserRole.code']);
@@ -1009,6 +1316,115 @@ export class UserSectionAssignmentsService {
     return user;
   }
 
+  private async assertAdministrator(
+    manager: EntityManager,
+    actor: AssignmentActor,
+  ): Promise<void> {
+    if (actor.roleCode !== SYSTEM_ADMINISTRATOR) {
+      throw new ForbiddenException(
+        'Only the System Administrator can load Section correction options.',
+      );
+    }
+
+    await this.getActiveUser(manager, actor.userId);
+  }
+
+  /**
+   * Build the candidate list from authoritative assignment ledgers. The
+   * frontend never has to infer eligibility from an incomplete user directory.
+   */
+  private async loadCorrectionCandidates(
+    manager: EntityManager,
+    section: Section,
+    search?: string,
+  ): Promise<AdministrativeCorrectionCandidateDto[]> {
+    const users = await manager
+      .getRepository(User)
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.role', 'role')
+      .where('user.isActive = :active', { active: true })
+      .andWhere('role.code IN (:...roleCodes)', {
+        roleCodes: [OFFICER, STAFF],
+      })
+      .andWhere('user.departmentId = :departmentId', {
+        departmentId: section.department_id,
+      })
+      .getMany();
+
+    const activeDepartmentRows = await manager
+      .getRepository(UserDepartmentAssignment)
+      .createQueryBuilder('assignment')
+      .where('assignment.end_date IS NULL')
+      .andWhere('assignment.department_id = :departmentId', {
+        departmentId: section.department_id,
+      })
+      .getMany();
+    const activeDepartmentUserIds = new Set(
+      activeDepartmentRows.map((row) => Number(row.user_id)),
+    );
+
+    const activeMappingRows = await manager
+      .getRepository(AssistantSecretaryMapping)
+      .createQueryBuilder('mapping')
+      .where('mapping.end_date IS NULL')
+      .getMany();
+    const mappedUserIds = new Set(
+      activeMappingRows.map((row) => Number(row.user_id)),
+    );
+
+    const activeSectionRows = await manager
+      .getRepository(UserSectionAssignment)
+      .createQueryBuilder('assignment')
+      .leftJoinAndSelect('assignment.section', 'section')
+      .where('assignment.end_date IS NULL')
+      .getMany();
+
+    const conflictingUserIds = new Set<number>();
+    const currentByUserId = new Map<number, number>();
+    for (const row of activeSectionRows) {
+      const userId = Number(row.user_id);
+      if (Number(row.section_id) === Number(section.id)) {
+        currentByUserId.set(userId, Number(row.id));
+        continue;
+      }
+      if (row.section?.is_active !== false) {
+        conflictingUserIds.add(userId);
+      }
+    }
+
+    const needle = search?.trim().toLocaleLowerCase();
+    const eligible = users.filter(
+      (user) =>
+        user.isActive &&
+        [OFFICER, STAFF].includes(user.role?.code) &&
+        Number(user.departmentId) === Number(section.department_id) &&
+        // Current members remain eligible even when their account predates
+        // the Department assignment ledger. New members must still have an
+        // active ledger row, matching administrativeCorrection validation.
+        (currentByUserId.has(Number(user.id)) ||
+          activeDepartmentUserIds.has(Number(user.id))) &&
+        !mappedUserIds.has(Number(user.id)) &&
+        !conflictingUserIds.has(Number(user.id)),
+    );
+
+    return eligible
+      .map((user) => ({
+        user: toSafeAssignmentUser(user),
+        is_current_member: currentByUserId.has(Number(user.id)),
+        assignment_id: currentByUserId.get(Number(user.id)) ?? null,
+      }))
+      .filter((candidate) => {
+        if (!needle) {
+          return true;
+        }
+
+        return [candidate.user?.fullName, candidate.user?.username, candidate.user?.roleCode]
+          .some((value) =>
+            String(value ?? '').toLocaleLowerCase().includes(needle),
+          );
+      });
+  }
+
   private async getSection(
     manager: EntityManager,
     sectionId: number,
@@ -1062,6 +1478,51 @@ export class UserSectionAssignmentsService {
     if (![OFFICER, STAFF].includes(user.role?.code)) {
       throw new BadRequestException(
         'Only Officers and Staff can be assigned to a Section.',
+      );
+    }
+  }
+
+  private async ensureNoAssistantSecretaryMapping(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<void> {
+    const mapping = await manager
+      .getRepository(AssistantSecretaryMapping)
+      .createQueryBuilder('mapping')
+      .where('mapping.user_id = :userId', { userId })
+      .andWhere('mapping.end_date IS NULL')
+      .getOne();
+
+    if (mapping) {
+      throw new BadRequestException(
+        'End the Assistant Secretary mapping before assigning this user to a Section.',
+      );
+    }
+  }
+
+  private async validateDepartmentPointer(
+    manager: EntityManager,
+    user: User,
+    section: Section,
+  ): Promise<void> {
+    const activeAssignment = await manager
+      .getRepository(UserDepartmentAssignment)
+      .createQueryBuilder('assignment')
+      .where('assignment.user_id = :userId', { userId: user.id })
+      .andWhere('assignment.end_date IS NULL')
+      .getOne();
+
+    if (!activeAssignment) {
+      throw new BadRequestException(
+        'Assign an active Department before assigning this user to a Section.',
+      );
+    }
+
+    if (
+      Number(activeAssignment.department_id) !== Number(section.department_id)
+    ) {
+      throw new BadRequestException(
+        'The active Department assignment does not match the target Section.',
       );
     }
   }

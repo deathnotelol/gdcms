@@ -8,6 +8,7 @@ Counts and observations below were taken during the handover inspection on 2026-
 - `backend/` has a `.git` directory but no commits, no index, and an unborn `master` branch (`HEAD` points to `refs/heads/master`, which does not exist).
 - Git CLI is unavailable in the current environment. Therefore there is no reliable branch, latest commit, staged-file list, or modified-file list for the delivered source tree.
 - Practical consequence: effectively all source files are uncommitted. Do not claim the work is safely transferred until a real repository is initialized/connected and a secrets-reviewed commit is made.
+- `.gitignore` line 40 ignores the whole `documents/` path, so `backend/src/documents/` (including `documents.service.ts`, `document.mapper.ts`, response DTOs, and the new BD-5 regression spec) produces no Git status entries at all. The C1 Git baseline comparison therefore cannot prove preservation of files under that directory; verify them on disk when transferring source. Do not remove the ignore rule without checking whether it is still needed for uploaded document storage.
 - Root `package-lock.json` exists without a root `package.json`; install dependencies inside `backend/` and `frontend/` separately.
 
 ## Sensitive file exposure
@@ -111,3 +112,37 @@ These records remain in the development database. They are useful for read-only 
 6. Keep the stale forward-deployment note as historical; do not use it as current migration status.
 7. Transfer database and document storage explicitly; source code alone is insufficient.
 8. If UI work continues, add or restore a repeatable frontend verification harness or document how to recreate the external browser suite.
+
+## Department-only operational users
+
+- User creation now allows an active Officer/Staff with a Department assignment and no Section. The existing `UsersService.activate()` and profile-promotion invariants still require an active Section, so a Department-only operational user must receive a Section before any later deactivation/reactivation or promotion path that calls those invariants.
+- This was intentionally left unchanged: the approved task was to separate creation from Section assignment, not to relax lifecycle or Section-scoped authorization rules.
+
+## Resolved: F14 legacy Department-pointer inconsistency
+
+- The 17 development/test users with a Department pointer but no active Department assignment ledger were reconciled on 2026-11-29.
+- Cleanup used the existing `administrative_correction` Department assignment model with matching append-only audit records in one transaction. No records were deleted or rewritten, and no schema or migration change was used.
+- Post-cleanup integrity checks are zero for invalid pointers, missing ledgers, pointer/ledger mismatches, duplicate active Department assignments, invalid active Section assignments, Department/Section mismatches, invalid active AS mappings, invalid pending requests, invalid Case/Case File references, and broken audit references.
+- This issue is closed for the current development dataset. Manual setup/UAT remains the next validation step; any newly discovered issues are handled as separate controlled fixes.
+
+## Resolved in code: C1 safe-response contract mismatch (2026-11-29)
+
+- The `sha256_checksum` / `expected_hash` / `actual_hash` / `checksum` fields described in "Safe-response contract mismatch" above were removed from external Document, Archive, and Audit DTOs/mappers and from frontend response types in C1. Generic audit values and nested response objects are recursively sanitized, and the audit persistence path now redacts checksum-like keys.
+- C1 was subsequently runtime-verified; the earlier "no browser or live API response inspection" note was handover drift. Evidence: `/tmp/opencode/c1-runtime-verify.out`, `/tmp/opencode/c1-fixture-runtime/out`, and `/tmp/opencode/c1-fixture-runtime/report.json`. See `IMPLEMENTATION_LOG.md` for exact tests and builds.
+- The global response sanitizer is deliberately broad: any response key matching `checksum`, `hash`, `sha256`, storage coordinates, NAS, or physical-path terms is dropped. Keep internal integrity data out of response projections rather than relying on this last-line defense.
+- BD-5 changed document linking only. `getActiveCase()` and submission workflows still reject Closed/Cancelled Cases; do not relax that shared validator to solve a Documents-only issue.
+
+## Case Module C2 verification limits (2026-11-29)
+
+- No true concurrent database harness was available. C2-C is implemented as parent-first pessimistic locking plus an in-transaction parent-id re-check, and unit tests assert lock order and mismatch rejection. Do not describe this as proof under real multi-session database contention.
+- No Closed Case fixture was available for read-only browser verification. C2-D wording and Closed-parent Case File behavior are covered by backend tests, response hints, and source review, but not by a live Closed-Case UI session.
+- The frontend `workflow` hints and fallback tables are UX-advisory only. Backend authorization and transition validation remain authoritative; do not use hint absence/presence as a security control.
+- Two append-only `LOGIN_FAILED` audit rows were written during the failed credential login attempt in browser setup. No Case, Case File, Document, Document Version, submission, or integrity-check record changed.
+
+## Dedicated Case File backend verification limits (2026-11-29)
+
+- The dedicated Case File backend was completed in the existing `case-management` module rather than as a second module with duplicate endpoints. Case File access and assignment remain derived from the parent Case; no Case File assignment columns, history table, or assign/unassign endpoint were invented.
+- The Case File list now accepts a `classification` query filter, but it remains subject to the same Top Secret and parent-Case scope filters. A matching filter never widens access; it only narrows the scoped result set.
+- Parent-first pessimistic locking and locked parent-id re-checks remain unit-tested. No true multi-session contention harness was available, so this is not proof of behavior under real concurrent database writes.
+- Runtime verification used an isolated copied build on port `3199`; the pre-existing port `3100` service was not replaced or restarted. One append-only audit log row and one audit-integrity-check row appeared during this verification; no Case, Case File, Document, Document Version, or submission record changed.
+- No Case File frontend changes or browser session were part of this backend task. Frontend type/build gates were not rerun because no frontend contract file changed.

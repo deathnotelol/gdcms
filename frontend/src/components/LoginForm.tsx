@@ -4,7 +4,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/api';
+import { readSession } from '../lib/authStorage';
 import { COPY } from '../lib/i18n';
+import { getLandingPathForRole } from '../lib/navigation';
 import { Alert } from './ui';
 
 interface LocationState {
@@ -66,7 +68,7 @@ export function LoginForm() {
       navigate(
         requestedFrom && requestedFrom.startsWith('/') && requestedFrom !== '/login'
           ? requestedFrom
-          : '/dashboard',
+          : getLandingPathForRole(readSession()?.user.roleCode),
         { replace: true },
       );
     } catch (caught) {

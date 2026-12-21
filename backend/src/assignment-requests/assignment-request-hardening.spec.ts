@@ -3,8 +3,11 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { getMetadataArgsStorage } from 'typeorm';
 
+import { ROLES_KEY } from '../auth/decorators/roles.decorator';
+import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import {
   AssignmentRequestAction,
   AssignmentRequestType,
@@ -15,9 +18,77 @@ import {
   toAssignmentRequestResponse,
 } from './assignment-request.mapper';
 import { AssignmentRequestsService } from './assignment-requests.service';
+import { AssignmentRequestsController } from './assignment-requests.controller';
 import { AssignmentAndRoleHardening1795430000400 } from '../migrations/1795430000400-AssignmentAndRoleHardening';
 
 describe('assignment request hardening', () => {
+  describe('origination authorization', () => {
+    it('requires approved originating roles on the POST endpoint', () => {
+      const create = AssignmentRequestsController.prototype.create;
+
+      expect(Reflect.getMetadata(GUARDS_METADATA, create)).toContain(
+        RolesGuard,
+      );
+      expect(Reflect.getMetadata(ROLES_KEY, create)).toEqual([
+        'assistant_secretary',
+        'officer',
+        'staff',
+      ]);
+    });
+  });
+
+  describe('create-time target availability', () => {
+    const buildService = () =>
+      new AssignmentRequestsService(
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+      );
+
+    it('rejects a Section request that would create a second responsible Officer', async () => {
+      const queryBuilder = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue({ id: 7, user_id: 99 }),
+      };
+      const manager = {
+        getRepository: jest.fn().mockReturnValue({
+          createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+        }),
+      };
+
+      await expect(
+        (buildService() as any).assertResponsibleOfficerAvailable(
+          manager,
+          5,
+          42,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('rejects a mapping request for a Department that already has an active mapping', async () => {
+      const queryBuilder = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue({ id: 11, department_id: 6 }),
+      };
+      const manager = {
+        getRepository: jest.fn().mockReturnValue({
+          createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+        }),
+      };
+
+      await expect(
+        (buildService() as any).assertDepartmentMappingAvailable(manager, 6),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
   describe('H5/F34 nullable subject user', () => {
     it('declares user_id as nullable in entity metadata', () => {
       const column = getMetadataArgsStorage().columns.find(
@@ -250,6 +321,188 @@ describe('assignment request hardening', () => {
           targetUser,
           resolved,
           input,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('rejects System Administrator origination of a normal internal request', async () => {
+      const service = buildService();
+      const actor = {
+        userId: 1,
+        roleCode: 'system_administrator',
+        departmentId: null,
+      };
+      const actorUser = {
+        id: 1,
+        departmentId: null,
+        role: { code: 'system_administrator' },
+      } as any;
+      const targetUser = {
+        id: 5,
+        departmentId: 6,
+        role: { code: 'staff' },
+      } as any;
+
+      await expect(
+        (service as any).assertSubmissionScope(
+          {} as any,
+          actor,
+          actorUser,
+          targetUser,
+          {
+            sourceDepartmentId: null,
+            targetDepartmentId: null,
+            sourceSectionId: null,
+            targetSectionId: 1,
+            assignmentId: null,
+            mappingId: null,
+            isResponsibleOfficer: null,
+          },
+          {
+            requestType: AssignmentRequestType.SECTION_ASSIGNMENT,
+            action: AssignmentRequestAction.ASSIGN,
+            userId: 5,
+            targetSectionId: 1,
+            reason: 'Admin-originated request',
+          } as any,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('rejects Executive Officer origination of a normal internal request', async () => {
+      const service = buildService();
+      const actor = {
+        userId: 3,
+        roleCode: 'executive_officer',
+        departmentId: 6,
+      };
+      const actorUser = {
+        id: 3,
+        departmentId: 6,
+        role: { code: 'executive_officer' },
+      } as any;
+      const targetUser = {
+        id: 5,
+        departmentId: 6,
+        role: { code: 'staff' },
+      } as any;
+
+      await expect(
+        (service as any).assertSubmissionScope(
+          {} as any,
+          actor,
+          actorUser,
+          targetUser,
+          {
+            sourceDepartmentId: null,
+            targetDepartmentId: null,
+            sourceSectionId: null,
+            targetSectionId: 1,
+            assignmentId: null,
+            mappingId: null,
+            isResponsibleOfficer: null,
+          },
+          {
+            requestType: AssignmentRequestType.SECTION_ASSIGNMENT,
+            action: AssignmentRequestAction.ASSIGN,
+            userId: 5,
+            targetSectionId: 1,
+            reason: 'Executive Officer originated request',
+          } as any,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('requires an active Assistant Secretary mapping for normal origination', async () => {
+      const service = buildService();
+      const actor = {
+        userId: 7,
+        roleCode: 'assistant_secretary',
+        departmentId: 6,
+      };
+      const actorUser = {
+        id: 7,
+        departmentId: 6,
+        role: { code: 'assistant_secretary' },
+      } as any;
+      const targetUser = {
+        id: 5,
+        departmentId: 6,
+        role: { code: 'staff' },
+      } as any;
+      (service as any).findActiveMapping = jest
+        .fn()
+        .mockResolvedValue(null);
+
+      await expect(
+        (service as any).assertSubmissionScope(
+          {} as any,
+          actor,
+          actorUser,
+          targetUser,
+          {
+            sourceDepartmentId: null,
+            targetDepartmentId: null,
+            sourceSectionId: null,
+            targetSectionId: 1,
+            assignmentId: null,
+            mappingId: null,
+            isResponsibleOfficer: null,
+          },
+          {
+            requestType: AssignmentRequestType.SECTION_ASSIGNMENT,
+            action: AssignmentRequestAction.ASSIGN,
+            userId: 5,
+            targetSectionId: 1,
+            reason: 'Unmapped AS request',
+          } as any,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('uses the active Assistant Secretary mapping as the Department boundary', async () => {
+      const service = buildService();
+      const actor = {
+        userId: 7,
+        roleCode: 'assistant_secretary',
+        departmentId: 6,
+      };
+      const actorUser = {
+        id: 7,
+        departmentId: 6,
+        role: { code: 'assistant_secretary' },
+      } as any;
+      const targetUser = {
+        id: 5,
+        departmentId: 9,
+        role: { code: 'staff' },
+      } as any;
+      (service as any).findActiveMapping = jest
+        .fn()
+        .mockResolvedValue({ id: 3, user_id: 7, department_id: 6 });
+
+      await expect(
+        (service as any).assertSubmissionScope(
+          {} as any,
+          actor,
+          actorUser,
+          targetUser,
+          {
+            sourceDepartmentId: null,
+            targetDepartmentId: null,
+            sourceSectionId: null,
+            targetSectionId: 1,
+            assignmentId: null,
+            mappingId: null,
+            isResponsibleOfficer: null,
+          },
+          {
+            requestType: AssignmentRequestType.SECTION_ASSIGNMENT,
+            action: AssignmentRequestAction.ASSIGN,
+            userId: 5,
+            targetSectionId: 1,
+            reason: 'Out-of-scope AS request',
+          } as any,
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });

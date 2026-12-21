@@ -6,6 +6,10 @@ import { CaseFile } from './case-file.entity/case-file.entity';
 import { CaseFileDueDateHistory } from './case-file.entity/case-file-due-date-history.entity/case-file-due-date-history.entity';
 import { CaseFileStatusHistory } from './case-file.entity/case-file-status-history.entity/case-file-status-history.entity';
 import {
+  CASE_FILE_METADATA_MUTABLE_STATUSES,
+  CASE_FILE_TRANSITIONS,
+} from './case-management.workflow-rules';
+import {
   CaseAssignmentHistoryResponseDto,
   CaseDueDateHistoryResponseDto,
   CaseFileDueDateHistoryResponseDto,
@@ -248,7 +252,6 @@ export function toCaseFileResponse(
     file_number: value.file_number,
     file_name: value.file_name,
     description: value.description ?? null,
-    category: value.category,
     due_date: value.due_date ?? null,
     due_date_notes: value.due_date_notes ?? null,
     classification: value.classification,
@@ -261,6 +264,14 @@ export function toCaseFileResponse(
     archiver: toSafeCaseUser((value as any).archiver),
     archived_at: value.archived_at ?? null,
     status_history: statusHistory.map(toCaseFileStatusHistoryResponse),
+    workflow: {
+      allowed_status_transitions: [
+        ...(CASE_FILE_TRANSITIONS[value.status] ?? []),
+      ],
+      metadata_editable: CASE_FILE_METADATA_MUTABLE_STATUSES.includes(
+        value.status,
+      ),
+    },
     created_at: value.created_at,
     updated_at: value.updated_at,
   };

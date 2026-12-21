@@ -12,7 +12,7 @@ import {
 import { User } from '../../users/user.entity';
 import { SecurityClassification } from '../../security-classification.enum';
 import { Case } from '../case.entity/case.entity';
-import { CaseFileCategory, CaseFileStatus } from '../case-management.enums';
+import { CaseFileStatus } from '../case-management.enums';
 
 @Entity('case_files')
 @Index('uq_case_files_file_reference', ['file_reference'], { unique: true })
@@ -20,7 +20,6 @@ import { CaseFileCategory, CaseFileStatus } from '../case-management.enums';
   unique: true,
 })
 @Index('idx_case_files_case_status', ['case_id', 'status'])
-@Index('idx_case_files_category_status', ['category', 'status'])
 @Index('idx_case_files_classification', ['classification'])
 @Index('idx_case_files_due_date', ['due_date'])
 @Index('idx_case_files_created_by', ['created_by'])
@@ -54,13 +53,6 @@ export class CaseFile {
 
   @Column({ type: 'text', nullable: true })
   description: string | null;
-
-  @Column({
-    type: 'enum',
-    enum: CaseFileCategory,
-    default: CaseFileCategory.DOCUMENT,
-  })
-  category: CaseFileCategory;
 
   @Column({
     type: 'enum',

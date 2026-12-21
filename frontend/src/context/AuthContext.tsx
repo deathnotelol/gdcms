@@ -16,7 +16,7 @@ import {
   readSession,
   writeSession,
 } from '../lib/authStorage';
-import type { Session } from '../types/auth';
+import type { AuthUser, Session } from '../types/auth';
 import { useToast } from './ToastContext';
 
 interface AuthContextValue {
@@ -24,6 +24,8 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   login: (identifier: string, password: string) => Promise<void>;
   logout: () => void;
+  /** Refresh locally stored profile fields without changing the token. */
+  updateUser: (updates: Pick<AuthUser, 'fullName' | 'email'>) => void;
   hasRole: (...roles: string[]) => boolean;
 }
 
@@ -75,6 +77,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     toast.info(COPY.signedOut, COPY.signedOutMessage);
   }, [toast]);
 
+  const updateUser = useCallback(
+    (updates: Pick<AuthUser, 'fullName' | 'email'>) => {
+      const current = sessionRef.current;
+      if (!current) {
+        return;
+      }
+      const nextSession = createSession(current.accessToken, {
+        ...current.user,
+        ...updates,
+      });
+      writeSession(nextSession);
+      sessionRef.current = nextSession;
+      setSession(nextSession);
+    },
+    [],
+  );
+
   const hasRole = useCallback(
     (...roles: string[]) => {
       const roleCode = sessionRef.current?.user.roleCode;
@@ -89,9 +108,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(session),
       login,
       logout,
+      updateUser,
       hasRole,
     }),
-    [session, login, logout, hasRole],
+    [session, login, logout, updateUser, hasRole],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -13,7 +13,6 @@ import {
 
 import { SecurityClassification } from '../../../security-classification.enum';
 import { normalizeClassification } from '../../../security-classification.rules';
-import { CaseFileCategory } from '../../case-management.enums';
 
 export class CreateCaseFileDto {
   @IsInt()
@@ -41,10 +40,6 @@ export class CreateCaseFileDto {
   @IsString()
   @MaxLength(5000)
   description?: string;
-
-  @IsOptional()
-  @IsEnum(CaseFileCategory)
-  category?: CaseFileCategory;
 
   @IsOptional()
   @IsDateString()

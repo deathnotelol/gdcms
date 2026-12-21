@@ -13,24 +13,23 @@ import {
 } from '../../lib/date';
 import { COPY } from '../../lib/i18n';
 import {
-  caseCategoryLabel,
-  caseCategoryVariant,
+  caseClassificationVariant,
   caseFileStatusLabel,
   caseFileStatusVariant,
   casePriorityLabel,
+  classificationLabel,
   casePriorityVariant,
-  caseRoleContext,
   caseStatusLabel,
   caseStatusVariant,
   safeUserSubLabel,
 } from '../../lib/case-management';
 import type {
-  CaseFileCategory,
   CaseFileStatus,
   CasePriority,
   CaseStatus,
   SafeCaseUser,
 } from '../../types/case-management';
+import type { SecurityClassification } from '../../types/documents';
 
 export function CaseStatusBadge({ status }: { status: CaseStatus }) {
   return (
@@ -46,22 +45,22 @@ export function CasePriorityBadge({ priority }: { priority: CasePriority }) {
   );
 }
 
-export function CaseFileStatusBadge({ status }: { status: CaseFileStatus }) {
+export function CaseClassificationBadge({
+  classification,
+}: {
+  classification: SecurityClassification | null | undefined;
+}) {
   return (
-    <Badge variant={caseFileStatusVariant(status)}>
-      {caseFileStatusLabel(status)}
+    <Badge variant={caseClassificationVariant(classification)}>
+      {classificationLabel(classification)}
     </Badge>
   );
 }
 
-export function CaseCategoryBadge({
-  category,
-}: {
-  category: CaseFileCategory;
-}) {
+export function CaseFileStatusBadge({ status }: { status: CaseFileStatus }) {
   return (
-    <Badge variant={caseCategoryVariant(category)}>
-      {caseCategoryLabel(category)}
+    <Badge variant={caseFileStatusVariant(status)}>
+      {caseFileStatusLabel(status)}
     </Badge>
   );
 }
@@ -141,27 +140,6 @@ export function CaseSectionTitle({
   );
 }
 
-export function CaseScopeNotice({
-  roleCode,
-}: {
-  roleCode: string | null | undefined;
-}) {
-  const context = caseRoleContext(roleCode);
-  return (
-    <Alert variant={context.variant} title={context.title}>
-      <span>{context.note}</span>
-      <span className="scope-chip-row">
-        {context.chips.map((chip) => (
-          <span className="scope-chip" key={chip}>
-            {chip}
-          </span>
-        ))}
-      </span>
-      <span className="case-notice-footnote">{COPY.scopeProtected}</span>
-    </Alert>
-  );
-}
-
 export function SafeProjectionNotice() {
   return (
     <Alert variant="info" title={t("လုံခြုံသော အသုံးပြုသူ အချက်အလက်")}>
@@ -175,6 +153,9 @@ export interface ToolbarQuery {
   toDate: string;
   page: number;
   limit: number;
+  /** Optional Case File search fields used by the related-files workspace. */
+  file_number?: string;
+  file_name?: string;
 }
 
 const PAGE_LIMITS = [10, 20, 50, 100] as const;

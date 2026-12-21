@@ -65,6 +65,10 @@ export interface CreateUserBody {
   email?: string;
   departmentId?: number;
   roleId: number;
+  /** Optional initial operational Section assignment. */
+  sectionId?: number;
+  /** Only valid for an Officer; Staff receive ordinary membership. */
+  isResponsibleOfficer?: boolean;
   reason: string;
 }
 
@@ -80,4 +84,19 @@ export interface UpdateUserBody {
 
 export interface UserLifecycleBody {
   reason: string;
+}
+
+/** Safe projection returned by the self-service profile endpoint. */
+export interface ProfileUser {
+  id: number;
+  username: string;
+  fullName: string;
+  email: string | null;
+}
+
+/** Self-service update; the authenticated user id is never sent by the client. */
+export interface UpdateProfileBody {
+  fullName?: string;
+  email?: string;
+  password?: string;
 }

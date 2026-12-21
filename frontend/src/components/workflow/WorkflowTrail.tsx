@@ -2,10 +2,10 @@ import { Link } from 'react-router-dom';
 
 import { t } from '../../lib/i18n';
 
-const STEPS = [
-  { label: t('အဆင့် ၁ — အမှုကို ရှာပါ'), to: '/cases' },
-  { label: t('အဆင့် ၂ — အမှုဖိုင်ကို ဖွင့်ပါ'), to: '/cases' },
-  { label: t('အဆင့် ၃ — စာရွက်စာတမ်းကို ရှာပါ'), to: '/archive' },
+const STEP_DEFINITIONS = [
+  { labelKey: 'အဆင့် ၁ — အမှုကို ရှာပါ', to: '/cases' },
+  { labelKey: 'အဆင့် ၂ — အမှုဖိုင်ကို ဖွင့်ပါ', to: '/case-files' },
+  { labelKey: 'အဆင့် ၃ — စာရွက်စာတမ်းကို ရှာပါ', to: '/archive' },
 ] as const;
 
 export interface RecordContextCrumb {
@@ -46,13 +46,13 @@ export function WorkflowTrail({
   return (
     <section className="workflow-trail" aria-label={t('လုပ်ငန်းစဉ် လမ်းကြောင်း')}>
       <ol className="workflow-trail-steps">
-        {STEPS.map((step, index) => (
+        {STEP_DEFINITIONS.map((step, index) => (
           <li
-            key={step.label}
+            key={step.labelKey}
             className={`workflow-trail-step${index === active ? ' workflow-trail-step-active' : ''}${index < active ? ' workflow-trail-step-done' : ''}`}
             aria-current={index === active ? 'step' : undefined}
           >
-            <Link to={step.to}>{step.label}</Link>
+            <Link to={step.to}>{t(step.labelKey)}</Link>
           </li>
         ))}
       </ol>

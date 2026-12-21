@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -29,6 +30,26 @@ const AUDIT_ENTITY = 'case_type';
 const MAX_DESCRIPTION_LENGTH = 5000;
 const MAX_REASON_LENGTH = 500;
 const MAX_NOTES_LENGTH = 2000;
+
+const SYSTEM_ADMINISTRATOR = 'system_administrator';
+const EXECUTIVE_OFFICER = 'executive_officer';
+const ASSISTANT_SECRETARY = 'assistant_secretary';
+const STAFF = 'staff';
+const CASE_TYPE_MANAGEMENT_ROLES = [SYSTEM_ADMINISTRATOR, 'officer'];
+const CASE_TYPE_READ_ROLES = [
+  SYSTEM_ADMINISTRATOR,
+  EXECUTIVE_OFFICER,
+  ASSISTANT_SECRETARY,
+  'officer',
+  STAFF,
+];
+
+/** Minimal actor context supplied by the authenticated request. */
+export interface CaseTypeActor {
+  userId: number;
+  roleCode: string;
+  departmentId: number | null;
+}
 
 export interface CreateCaseTypeInput {
   departmentId: number;
@@ -62,7 +83,7 @@ export class CaseTypesService {
 
   async create(
     input: CreateCaseTypeInput,
-    actorUserId: number,
+    actor: CaseTypeActor,
   ): Promise<CaseTypeResponseDto> {
     this.assertText(input.code, 'code', 2, 50);
     this.assertText(input.name, 'name', 2, 150);
@@ -70,10 +91,12 @@ export class CaseTypesService {
     this.assertNotes(input.notes);
 
     return this.dataSource.transaction(async (manager) => {
-      const department = await this.getActiveDepartment(
+      const departmentId = await this.resolveManagedDepartment(
         manager,
+        actor,
         input.departmentId,
       );
+      const department = await this.getActiveDepartment(manager, departmentId);
 
       await this.ensureCodeAvailable(
         manager,
@@ -87,15 +110,15 @@ export class CaseTypesService {
         name: input.name.trim(),
         description: this.normalizeDescription(input.description),
         is_active: true,
-        created_by: actorUserId,
-        updated_by: actorUserId,
+        created_by: actor.userId,
+        updated_by: actor.userId,
       });
 
       const saved = await manager.save(CaseType, caseType);
 
       await this.auditService.createCritical(
         {
-          user_id: actorUserId,
+          user_id: actor.userId,
           action: 'CASE_TYPE_CREATED',
           entity_type: AUDIT_ENTITY,
           entity_id: saved.id,
@@ -113,7 +136,7 @@ export class CaseTypesService {
   async update(
     caseTypeId: number,
     input: UpdateCaseTypeInput,
-    actorUserId: number,
+    actor: CaseTypeActor,
   ): Promise<CaseTypeResponseDto> {
     this.assertNotes(input.notes);
     this.assertDescription(input.description);
@@ -127,7 +150,7 @@ export class CaseTypesService {
     }
 
     return this.dataSource.transaction(async (manager) => {
-      const caseType = await this.getForMutation(manager, caseTypeId);
+      const caseType = await this.getForMutation(manager, caseTypeId, actor);
       const oldValues = this.snapshot(caseType);
 
       if (input.name !== undefined) {
@@ -136,13 +159,13 @@ export class CaseTypesService {
       if (input.description !== undefined) {
         caseType.description = this.normalizeDescription(input.description);
       }
-      caseType.updated_by = actorUserId;
+      caseType.updated_by = actor.userId;
 
       const saved = await manager.save(CaseType, caseType);
 
       await this.auditService.createCritical(
         {
-          user_id: actorUserId,
+          user_id: actor.userId,
           action: 'CASE_TYPE_UPDATED',
           entity_type: AUDIT_ENTITY,
           entity_id: saved.id,
@@ -160,7 +183,7 @@ export class CaseTypesService {
   async deactivate(
     caseTypeId: number,
     input: CaseTypeStatusInput,
-    actorUserId: number,
+    actor: CaseTypeActor,
   ): Promise<CaseTypeResponseDto> {
     return this.changeStatus(
       caseTypeId,
@@ -168,14 +191,14 @@ export class CaseTypesService {
       'CASE_TYPE_DEACTIVATED',
       'Case type deactivated.',
       input,
-      actorUserId,
+      actor,
     );
   }
 
   async activate(
     caseTypeId: number,
     input: CaseTypeStatusInput,
-    actorUserId: number,
+    actor: CaseTypeActor,
   ): Promise<CaseTypeResponseDto> {
     return this.changeStatus(
       caseTypeId,
@@ -183,20 +206,26 @@ export class CaseTypesService {
       'CASE_TYPE_ACTIVATED',
       'Case type activated.',
       input,
-      actorUserId,
+      actor,
     );
   }
 
   async remove(
     caseTypeId: number,
     input: CaseTypeStatusInput,
-    actorUserId: number,
+    actor: CaseTypeActor,
   ): Promise<void> {
     this.assertReason(input.reason, 'A removal reason is required.');
     this.assertNotes(input.notes);
 
     await this.dataSource.transaction(async (manager) => {
-      const caseType = await this.getForMutation(manager, caseTypeId);
+      const caseType = await this.getForMutation(manager, caseTypeId, actor);
+
+      if (actor.roleCode !== SYSTEM_ADMINISTRATOR) {
+        throw new ForbiddenException(
+          'Case Types cannot be removed; deactivate them instead.',
+        );
+      }
 
       const caseCount = await manager
         .getRepository(Case)
@@ -212,7 +241,7 @@ export class CaseTypesService {
 
       await this.auditService.createCritical(
         {
-          user_id: actorUserId,
+          user_id: actor.userId,
           action: 'CASE_TYPE_REMOVED',
           entity_type: AUDIT_ENTITY,
           entity_id: caseType.id,
@@ -229,20 +258,31 @@ export class CaseTypesService {
 
   async findAll(
     query: CaseTypeQueryDto,
+    actor: CaseTypeActor,
   ): Promise<PaginatedCaseTypeResponseDto> {
+    const scope = await this.resolveReadScope(
+      this.caseTypeRepository.manager,
+      actor,
+      query,
+    );
     const qb = this.caseTypeRepository.createQueryBuilder('caseType');
+    const departmentId = scope.departmentId ?? query.department_id;
 
-    if (query.department_id !== undefined) {
-      await this.getActiveDepartment(
-        this.caseTypeRepository.manager,
-        query.department_id,
-      );
+    if (departmentId !== undefined) {
+      await this.getActiveDepartment(this.caseTypeRepository.manager, departmentId);
       qb.andWhere('caseType.department_id = :filterDepartmentId', {
-        filterDepartmentId: query.department_id,
+        filterDepartmentId: departmentId,
       });
     }
 
-    if (query.is_active !== undefined) {
+    if (scope.activeOnly) {
+      if (query.is_active === false) {
+        throw new ForbiddenException(
+          'Staff may read only active Case Types.',
+        );
+      }
+      qb.andWhere('caseType.is_active = :activeOnly', { activeOnly: true });
+    } else if (query.is_active !== undefined) {
       qb.andWhere('caseType.is_active = :filterActive', {
         filterActive: query.is_active,
       });
@@ -287,12 +327,31 @@ export class CaseTypesService {
     };
   }
 
-  async findOne(caseTypeId: number): Promise<CaseTypeResponseDto> {
+  async findOne(
+    caseTypeId: number,
+    actor: CaseTypeActor,
+  ): Promise<CaseTypeResponseDto> {
     const caseType = await this.caseTypeRepository.findOne({
       where: { id: caseTypeId },
     });
 
     if (!caseType) {
+      throw new NotFoundException('Case Type not found.');
+    }
+
+    const scope = await this.resolveReadScope(
+      this.caseTypeRepository.manager,
+      actor,
+    );
+
+    if (
+      scope.departmentId !== undefined &&
+      Number(caseType.department_id) !== Number(scope.departmentId)
+    ) {
+      throw new NotFoundException('Case Type not found.');
+    }
+
+    if (scope.activeOnly && !caseType.is_active) {
       throw new NotFoundException('Case Type not found.');
     }
 
@@ -333,23 +392,23 @@ export class CaseTypesService {
     action: string,
     description: string,
     input: CaseTypeStatusInput,
-    actorUserId: number,
+    actor: CaseTypeActor,
   ): Promise<CaseTypeResponseDto> {
     this.assertReason(input.reason, 'A status reason is required.');
     this.assertNotes(input.notes);
 
     return this.dataSource.transaction(async (manager) => {
-      const caseType = await this.getForMutation(manager, caseTypeId);
+      const caseType = await this.getForMutation(manager, caseTypeId, actor);
       const oldValues = this.snapshot(caseType);
 
       caseType.is_active = isActive;
-      caseType.updated_by = actorUserId;
+      caseType.updated_by = actor.userId;
 
       const saved = await manager.save(CaseType, caseType);
 
       await this.auditService.createCritical(
         {
-          user_id: actorUserId,
+          user_id: actor.userId,
           action,
           entity_type: AUDIT_ENTITY,
           entity_id: saved.id,
@@ -367,7 +426,14 @@ export class CaseTypesService {
   private async getForMutation(
     manager: EntityManager,
     caseTypeId: number,
+    actor: CaseTypeActor,
   ): Promise<CaseType> {
+    if (!CASE_TYPE_MANAGEMENT_ROLES.includes(actor.roleCode)) {
+      throw new ForbiddenException(
+        'Your role cannot manage Case Types.',
+      );
+    }
+
     const caseType = await manager
       .getRepository(CaseType)
       .createQueryBuilder('caseType')
@@ -379,7 +445,92 @@ export class CaseTypesService {
       throw new NotFoundException('Case Type not found.');
     }
 
+    if (
+      actor.roleCode !== SYSTEM_ADMINISTRATOR &&
+      (!actor.departmentId ||
+        Number(caseType.department_id) !== Number(actor.departmentId))
+    ) {
+      throw new ForbiddenException(
+        'Case Types can only be managed in your own Department.',
+      );
+    }
+
     return caseType;
+  }
+
+  /** Resolve the Department a caller may manage Case Types in. */
+  private async resolveManagedDepartment(
+    manager: EntityManager,
+    actor: CaseTypeActor,
+    requestedDepartmentId?: number,
+  ): Promise<number> {
+    if (!CASE_TYPE_MANAGEMENT_ROLES.includes(actor.roleCode)) {
+      throw new ForbiddenException('Your role cannot manage Case Types.');
+    }
+
+    if (actor.roleCode === SYSTEM_ADMINISTRATOR) {
+      if (!requestedDepartmentId) {
+        throw new BadRequestException(
+          'A Department is required to create a Case Type.',
+        );
+      }
+      return Number(requestedDepartmentId);
+    }
+
+    if (!actor.departmentId) {
+      throw new ForbiddenException(
+        'Your account has no Department scope for Case Types.',
+      );
+    }
+
+    if (
+      requestedDepartmentId !== undefined &&
+      Number(requestedDepartmentId) !== Number(actor.departmentId)
+    ) {
+      throw new ForbiddenException(
+        'Case Types can only be managed in your own Department.',
+      );
+    }
+
+    return Number(actor.departmentId);
+  }
+
+  /** Resolve the Department filter a caller may read Case Types in. */
+  private async resolveReadScope(
+    manager: EntityManager,
+    actor: CaseTypeActor,
+    query?: Pick<CaseTypeQueryDto, 'department_id'>,
+  ): Promise<{ departmentId?: number; activeOnly: boolean }> {
+    if (!CASE_TYPE_READ_ROLES.includes(actor.roleCode)) {
+      throw new ForbiddenException('Your role cannot read Case Types.');
+    }
+
+    if (
+      actor.roleCode === SYSTEM_ADMINISTRATOR ||
+      actor.roleCode === EXECUTIVE_OFFICER
+    ) {
+      return { departmentId: query?.department_id, activeOnly: false };
+    }
+
+    if (!actor.departmentId) {
+      throw new ForbiddenException(
+        'Your account has no Department scope for Case Types.',
+      );
+    }
+
+    if (
+      query?.department_id !== undefined &&
+      Number(query.department_id) !== Number(actor.departmentId)
+    ) {
+      throw new ForbiddenException(
+        'The requested Case Type scope is outside your Department.',
+      );
+    }
+
+    return {
+      departmentId: Number(actor.departmentId),
+      activeOnly: actor.roleCode === STAFF,
+    };
   }
 
   private async ensureCodeAvailable(

@@ -15,6 +15,11 @@ import {
   AssignmentActor,
   UserSectionAssignmentsService,
 } from './user-section-assignments.service';
+import {
+  AdministrativeCorrectionCandidateQueryDto,
+  AdministrativeCorrectionSectionQueryDto,
+} from './dto/administrative-correction-query.dto/administrative-correction-query.dto';
+import { AdministrativeSectionCorrectionDto } from './dto/administrative-section-correction.dto/administrative-section-correction.dto';
 import { AssignmentHistoryQueryDto } from './dto/assignment-history-query.dto/assignment-history-query.dto';
 import { AssignmentScopeQueryDto } from './dto/assignment-scope-query.dto/assignment-scope-query.dto';
 import { DeactivateSectionAssignmentDto } from './dto/deactivate-section-assignment.dto/deactivate-section-assignment.dto';
@@ -54,6 +59,57 @@ export class UserSectionAssignmentsController {
       reason: dto.reason,
       actorUserId: req.user.userId,
     });
+  }
+
+  // POST /api/user-section-assignments/administrative-correction
+  // Dedicated Admin-only roster correction; never an assignment approval.
+  @Post('administrative-correction')
+  @UseGuards(RolesGuard)
+  @Roles('system_administrator')
+  administrativeCorrection(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: AdministrativeSectionCorrectionDto,
+  ) {
+    return this.assignmentsService.administrativeCorrection({
+      sectionId: dto.section_id,
+      assignments: dto.assignments.map((entry) => ({
+        userId: entry.user_id,
+        isResponsibleOfficer: entry.is_responsible_officer ?? false,
+      })),
+      reason: dto.reason,
+      actorUserId: req.user.userId,
+    });
+  }
+
+  // GET /api/user-section-assignments/administrative-correction/roster
+  // Active roster for the Admin correction modal. Declared before /:id.
+  @Get('administrative-correction/roster')
+  @UseGuards(RolesGuard)
+  @Roles('system_administrator')
+  correctionRoster(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: AdministrativeCorrectionSectionQueryDto,
+  ) {
+    return this.assignmentsService.findAdministrativeRoster(
+      req.user,
+      query.section_id,
+    );
+  }
+
+  // GET /api/user-section-assignments/administrative-correction/candidates
+  // Same-Department eligible users, including current Section members.
+  @Get('administrative-correction/candidates')
+  @UseGuards(RolesGuard)
+  @Roles('system_administrator')
+  correctionCandidates(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: AdministrativeCorrectionCandidateQueryDto,
+  ) {
+    return this.assignmentsService.findAdministrativeCandidates(
+      req.user,
+      query.section_id,
+      query.query,
+    );
   }
 
   // GET /api/user-section-assignments/me

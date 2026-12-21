@@ -13,16 +13,27 @@ import {
   ScopeNote,
   UserPicker,
 } from '../../components/organization/OrganizationBits';
-import { HistoryToolbar } from '../../components/organization/HistoryToolbar';
+import { DateRangeFilter } from '../../components/organization/DateRangeFilter';
+import {
+  HistoryPagingFields,
+  HistoryToolbar,
+} from '../../components/organization/HistoryToolbar';
+import {
+  QuickSearchField,
+  directoryUserLabel,
+  filterChip,
+  matchesQuickSearch,
+} from '../../components/organization/ProgressiveFilters';
 import {
   ConfirmDialog,
   DataTable,
   ErrorNotice,
   Field,
   Modal,
-  PageHeader,
   Pagination,
+  RowActions,
   TableSkeleton,
+  type ActionItem,
 } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useAction } from '../../hooks/useAction';
@@ -58,6 +69,7 @@ export function DepartmentAssignmentsPanel({
   const isAdmin = hasRole('system_administrator');
   const { busy, error: actionError, run, clearError } = useAction();
 
+  const [search, setSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
@@ -103,6 +115,29 @@ export function DepartmentAssignmentsPanel({
     query,
   );
 
+  const visibleData = search.trim()
+    ? data.filter((row) =>
+        matchesQuickSearch(
+          [
+            userLabel(row.user),
+            userSubLabel(row.user),
+            departmentLabel(row.department, row.department_id),
+            row.change_reason,
+            userLabel(row.assigner),
+            row.assignment_source,
+            row.start_date,
+            row.end_date,
+          ],
+          search,
+        ),
+      )
+    : data;
+
+  const selectedUser = users.find((user) => String(user.id) === userId);
+  const selectedDepartment = departments.find(
+    (department) => String(department.id) === departmentId,
+  );
+
   function openAction(kind: Exclude<ActionKind, null>, row?: UserDepartmentAssignment): void {
     clearError();
     setAction(kind);
@@ -110,7 +145,7 @@ export function DepartmentAssignmentsPanel({
     setForm({
       userId: row ? String(row.user_id) : '',
       departmentId: '',
-        reason: '',
+      reason: '',
     });
   }
 
@@ -175,92 +210,171 @@ export function DepartmentAssignmentsPanel({
 
   return (
     <>
-      <PageHeader
-        eyebrow={t("ဖွဲ့စည်းပုံ အဆင့် 2")}
-        title={t("ဌာန တာဝန်ခွဲဝေမှုများ")}
-        description={t("UTC ရက်စွဲ စစ်ထုတ်မှုနှင့် လုံခြုံသော ဆောင်ရွက်သူ အချက်အလက်များ ပါဝင်သည့် စာမျက်နှာခွဲထားသော ဌာန တာဝန်ခွဲဝေမှု မှတ်တမ်းများ။")}
-        actions={
-          isAdmin ? (
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => openAction('assign')}
-            >
-              {t("ဌာန တာဝန်ပေးရန်")}</button>
-          ) : undefined
-        }
-      />
+      {isAdmin ? (
+        <div className="org-panel-actions">
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={() => openAction('assign')}
+          >
+            {t("ဌာန တာဝန်ပေးရန်")}
+          </button>
+        </div>
+      ) : null}
 
-      <ScopeNote>
+      <ScopeNote variant="workspace">
         {t("နယ်နိမိတ်အတွင်း ဖတ်ရှုမှုသည် သင့်ဌာနနှင့် အခန်းကဏ္ဍပေါ် မူတည်ပါသည်။ ဝန်ထမ်းများသည် မိမိတို့၏ မှတ်တမ်းကိုသာ မြင်နိုင်ပါသည်။ အပြောင်းအလဲအားလုံးကို စီမံအုပ်ချုပ်သူများသာ ဆောင်ရွက်နိုင်ပြီး စာရင်းစစ် မှတ်တမ်းတင်ထားပါသည်။")}</ScopeNote>
 
       <HistoryToolbar
-        fromDate={fromDate}
-        toDate={toDate}
-        onDateChange={(range) => {
-          setFromDate(range.fromDate);
-          setToDate(range.toDate);
-        }}
-        onDateReset={() => {
+        search={
+          <QuickSearchField
+            id="dept-assignment-search"
+            value={search}
+            onChange={(value) => setSearch(value)}
+          />
+        }
+        quickFilters={
+          <DepartmentPicker
+            id="dept-assignment-department"
+            label={t("ဌာန")}
+            value={departmentId}
+            onChange={(value) => {
+              setPage(1);
+              setDepartmentId(value);
+            }}
+            departments={departments}
+            placeholder={t("ဌာနအားလုံး")}
+            disabled={mine}
+          />
+        }
+        advancedFilters={
+          <>
+            <DateRangeFilter
+              idPrefix="history-range"
+              fromDate={fromDate}
+              toDate={toDate}
+              onChange={(range) => {
+                setPage(1);
+                setFromDate(range.fromDate);
+                setToDate(range.toDate);
+              }}
+              onReset={() => {
+                setPage(1);
+                setFromDate('');
+                setToDate('');
+              }}
+            />
+            <UserPicker
+              id="dept-assignment-user"
+              label={t("ဆိုင်ရာ အသုံးပြုသူ")}
+              value={userId}
+              onChange={(value) => {
+                setPage(1);
+                setUserId(value);
+              }}
+              users={users}
+              disabled={mine}
+              hint={t("နယ်နိမိတ်အတွင်း စစ်ထုတ်မှု")}
+            />
+            <HistoryPagingFields
+              page={page}
+              limit={limit}
+              onPageChange={setPage}
+              onLimitChange={setLimit}
+            />
+          </>
+        }
+        activeFilters={[
+          filterChip('search', t("ရှာဖွေရန်"), search, () => setSearch('')),
+          filterChip(
+            'mine',
+            t("ကျွန်ုပ်၏ မှတ်တမ်း"),
+            mine ? t("ဟုတ်ပါသည်") : '',
+            () => {
+              setPage(1);
+              setMine(false);
+            },
+          ),
+          filterChip(
+            'dates',
+            t("ရက်စွဲများ"),
+            [fromDate, toDate].filter(Boolean).join(' – '),
+            () => {
+              setPage(1);
+              setFromDate('');
+              setToDate('');
+            },
+          ),
+          mine
+            ? null
+            : filterChip(
+                'user',
+                t("ဆိုင်ရာ အသုံးပြုသူ"),
+                directoryUserLabel(selectedUser, userId),
+                () => {
+                  setPage(1);
+                  setUserId('');
+                },
+              ),
+          mine
+            ? null
+            : filterChip(
+                'department',
+                t("ဌာန"),
+                selectedDepartment
+                  ? departmentLabel(selectedDepartment, null)
+                  : departmentId,
+                () => {
+                  setPage(1);
+                  setDepartmentId('');
+                },
+              ),
+        ]}
+        onClearAll={() => {
+          setPage(1);
+          setLimit(20);
+          setSearch('');
+          setMine(false);
           setFromDate('');
           setToDate('');
+          setUserId('');
+          setDepartmentId('');
         }}
-        page={page}
-        limit={limit}
-        onPageChange={setPage}
-        onLimitChange={setLimit}
+        onResetAdvanced={() => {
+          setPage(1);
+          setLimit(20);
+          setFromDate('');
+          setToDate('');
+          setUserId('');
+        }}
         mine={mine}
-        onMineChange={setMine}
-      >
-        <UserPicker
-          id="dept-assignment-user"
-          label={t("ဆိုင်ရာ အသုံးပြုသူ")}
-          value={userId}
-          onChange={(value) => {
-            setPage(1);
-            setUserId(value);
-          }}
-          users={users}
-          disabled={mine}
-          hint={t("နယ်နိမိတ်အတွင်း စစ်ထုတ်မှု")}
-        />
-        <Field label={t("ဌာန")} htmlFor="dept-assignment-department">
-          <select
-            id="dept-assignment-department"
-            value={departmentId}
-            onChange={(event) => {
-              setPage(1);
-              setDepartmentId(event.target.value);
-            }}
-            disabled={mine || departments.length === 0}
-          >
-            <option value="">{t("ဌာနအားလုံး")}</option>
-            {departments.map((department) => (
-              <option value={String(department.id)} key={department.id}>
-                {department.code} — {department.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </HistoryToolbar>
+        onMineChange={(next) => {
+          setPage(1);
+          setMine(next);
+        }}
+      />
 
-      <ErrorNotice error={error} onRetry={reload} />
+      <ErrorNotice error={error} onRetry={reload} variant="workspace" />
 
       <PageSection
+        variant="workspace"
         title={t("တာဝန်ခွဲဝေမှု မှတ်တမ်း")}
         subtitle={t("စတင်ရက်များကို UTC ဖြင့် စစ်ထုတ်ပြီး Asia/Yangon (MMT) ဖြင့် ပြသပါသည်။")}
       >
         {loading ? (
-          <TableSkeleton rows={6} columns={6} />
+          <TableSkeleton rows={5} columns={5} variant="workspace" />
         ) : (
           <>
             <DataTable
+              variant="workspace"
               rowKey={(row) => row.id}
-              data={data}
+              data={visibleData}
               columns={[
                 {
                   key: 'user',
                   header: t("အသုံးပြုသူ"),
+                  dataLabel: t("အသုံးပြုသူ"),
+                  width: '20%',
                   render: (row) => (
                     <div className="cell-stack">
                       <strong>{userLabel(row.user)}</strong>
@@ -269,25 +383,25 @@ export function DepartmentAssignmentsPanel({
                   ),
                 },
                 {
-                  key: 'department',
-                  header: t("ဌာန"),
-                  render: (row) => departmentLabel(row.department, row.department_id),
-                },
-                {
-                  key: 'status',
-                  header: t("အခြေအနေ"),
-                  render: (row) => <ActiveBadge active={row.is_active} />,
-                },
-                {
-                  key: 'source',
-                  header: t("ရင်းမြစ်"),
+                  key: 'assignment',
+                  header: t("ဌာနနှင့် အခြေအနေ"),
+                  dataLabel: t("ဌာနနှင့် အခြေအနေ"),
+                  width: '27%',
                   render: (row) => (
-                    <AssignmentSourceBadge source={row.assignment_source} />
+                    <div className="cell-stack">
+                      <strong>{departmentLabel(row.department, row.department_id)}</strong>
+                      <div className="cell-badges">
+                        <ActiveBadge active={row.is_active} />
+                        <AssignmentSourceBadge source={row.assignment_source} />
+                      </div>
+                    </div>
                   ),
                 },
                 {
                   key: 'dates',
                   header: t("စတင် / ဆုံး (MMT)"),
+                  dataLabel: t("စတင် / ဆုံး (MMT)"),
+                  width: '19%',
                   render: (row) => (
                     <div className="cell-stack">
                       <span>{formatUtcDate(row.start_date)}</span>
@@ -298,46 +412,52 @@ export function DepartmentAssignmentsPanel({
                   ),
                 },
                 {
-                  key: 'reason',
-                  header: t("ပြောင်းလဲရန် အကြောင်းပြချက်"),
-                  render: (row) => <span className="cell-clamp">{row.change_reason}</span>,
-                },
-                {
-                  key: 'assigner',
-                  header: t("တာဝန်ပေးသူ"),
-                  render: (row) => userLabel(row.assigner),
+                  key: 'details',
+                  header: t("အကြောင်းပြချက် / တာဝန်ပေးသူ"),
+                  dataLabel: t("အကြောင်းပြချက် / တာဝန်ပေးသူ"),
+                  width: '24%',
+                  title: (row) => row.change_reason || undefined,
+                  render: (row) => (
+                    <div className="cell-stack">
+                      <span className="cell-clamp">{row.change_reason}</span>
+                      <span className="cell-muted">
+                        {t("တာဝန်ပေးသူ")}: {userLabel(row.assigner)}
+                      </span>
+                    </div>
+                  ),
                 },
                 {
                   key: 'actions',
                   header: t("လုပ်ဆောင်ချက်များ"),
+                  dataLabel: '',
                   align: 'right',
-                  render: (row) => (
-                    <div className="record-actions record-actions-right">
-                      <button
-                        type="button"
-                        className="button button-ghost button-small"
-                        onClick={() => openDetail(row)}
-                        disabled={detailLoading}
-                      >
-                        {t("ကြည့်ရှုရန်")}</button>
-                      {isAdmin && row.is_active ? (
-                        <>
-                          <button
-                            type="button"
-                            className="button button-ghost button-small"
-                            onClick={() => openAction('transfer', row)}
-                          >
-                            {t("လွှဲပြောင်းရန်")}</button>
-                          <button
-                            type="button"
-                            className="button button-ghost button-small"
-                            onClick={() => openAction('end', row)}
-                          >
-                            {t("ဆုံးသပ်ရန်")}</button>
-                        </>
-                      ) : null}
-                    </div>
-                  ),
+                  width: '10%',
+                  render: (row) => {
+                    const actions: ActionItem[] = [
+                      {
+                        label: t("ကြည့်ရှုရန်"),
+                        icon: 'eye',
+                        tone: 'view',
+                        onClick: () => openDetail(row),
+                        disabled: detailLoading,
+                      },
+                    ];
+                    if (isAdmin && row.is_active) {
+                      actions.push(
+                        {
+                          label: t("လွှဲပြောင်းရန်"),
+                          tone: 'warning',
+                          onClick: () => openAction('transfer', row),
+                        },
+                        {
+                          label: t("ဆုံးသပ်ရန်"),
+                          tone: 'danger',
+                          onClick: () => openAction('end', row),
+                        },
+                      );
+                    }
+                    return <RowActions items={actions} visibleCount={1} />;
+                  },
                 },
               ]}
               emptyTitle={t("ဌာန တာဝန်ခွဲဝေမှု မရှိပါ")}
@@ -347,6 +467,7 @@ export function DepartmentAssignmentsPanel({
               pagination={pagination}
               onPageChange={setPage}
               disabled={loading}
+              variant="workspace"
             />
           </>
         )}

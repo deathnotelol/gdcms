@@ -24,6 +24,7 @@ import { SubmissionsModule } from './submissions/submissions.module';
 import { ArchivesModule } from './archives/archives.module';
 import { SecurityEventsModule } from './security-events/security-events.module';
 import { SecurityBlockInterceptor } from './security-events/security-block.interceptor';
+import { InternalResponseSanitizerInterceptor } from './internal-response-sanitizer.interceptor';
 import { UtcSessionInitializer } from './database/utc-session.initializer';
 
 @Module({
@@ -89,6 +90,10 @@ import { UtcSessionInitializer } from './database/utc-session.initializer';
     {
       provide: APP_INTERCEPTOR,
       useClass: SecurityBlockInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: InternalResponseSanitizerInterceptor,
     },
   ],
 })

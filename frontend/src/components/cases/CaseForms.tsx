@@ -1,25 +1,41 @@
 import { t } from '../../lib/i18n';
 import {
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { Link } from 'react-router-dom';
 
 import {
   Alert,
   Field,
   Modal,
+  SearchableSelect,
+  type SearchableSelectOption,
 } from '../ui';
+import {
+  CaseFileDocumentUploadFields,
+  useCaseFileDocumentUpload,
+  type CaseFileUploadResult,
+} from './CaseFileDocumentUploadDialog';
 import { useAction } from '../../hooks/useAction';
+import {
+  useCaseCreationAuthority,
+  useEligibleCaseAssignees,
+} from '../../hooks/useCaseAssignmentEligibility';
 import { usePhase4Lookups } from '../../hooks/usePhase4Lookups';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { COPY } from '../../lib/i18n';
 import { formatRoleLabel } from '../../lib/navigation';
 import {
-  CASE_FILE_CATEGORY_LABELS,
   CASE_FILE_STATUS_LABELS,
   CASE_PRIORITY_LABELS,
   CASE_STATUS_LABELS,
+  canManageCaseTypes,
+  canMutateCaseFileUnderCase,
   caseFileWorkflowTargets,
   caseStatusLabel,
   classificationLabel,
@@ -33,12 +49,12 @@ import {
   caseTypesApi,
   casesApi,
 } from '../../services/caseManagementApi';
+import { caseLabel, stricterClassification } from '../../lib/step6';
 import {
   SECURITY_CLASSIFICATIONS,
   type SecurityClassification,
 } from '../../types/documents';
 import type {
-  CaseFileCategory,
   CaseFileRecord,
   CaseFileStatus,
   CasePriority,
@@ -70,12 +86,18 @@ function directoryUserLabel(user: DirectoryUser): string {
   return `${user.fullName || user.username} (@${user.username} · ${formatRoleLabel(user.roleCode)})`;
 }
 
+function sectionDisplayName(section: { name: string; code: string }): string {
+  return `${section.name} (${section.code})`;
+}
+
 function FormFooter({
   busy,
+  submitDisabled = false,
   onCancel,
   submitLabel,
 }: {
   busy: boolean;
+  submitDisabled?: boolean;
   onCancel: () => void;
   submitLabel: string;
 }) {
@@ -89,7 +111,11 @@ function FormFooter({
       >
         {COPY.cancel}
       </button>
-      <button type="submit" className="button button-primary" disabled={busy}>
+      <button
+        type="submit"
+        className="button button-primary"
+        disabled={busy || submitDisabled}
+      >
         {busy ? <span className="spinner" aria-hidden="true" /> : null}
         {submitLabel}
       </button>
@@ -184,9 +210,26 @@ export function CreateCaseDialog({
 }) {
   const [form, setForm] = useState(EMPTY_CASE_FORM);
   const [caseTypes, setCaseTypes] = useState<CaseTypeResponseDto[]>([]);
+  const [caseTypesLoading, setCaseTypesLoading] = useState(false);
+  const [caseTypesError, setCaseTypesError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const { busy, error: actionError, run } = useAction();
   const lookups = usePhase4Lookups(open);
+  const { session } = useAuth();
+  const roleCode = session?.user.roleCode ?? null;
+  const isOfficer = roleCode === 'officer';
+  const isAssistantSecretary = roleCode === 'assistant_secretary';
+  const scopedRole = isOfficer || isAssistantSecretary;
+  const authority = useCaseCreationAuthority(open, roleCode);
+  const canOpenCaseTypes = canManageCaseTypes(roleCode);
+
+  const selectedDepartmentId = numeric(form.departmentId) ?? null;
+  const selectedSectionId = numeric(form.sectionId) ?? null;
+  const assigneeOptions = useEligibleCaseAssignees(
+    open,
+    selectedSectionId,
+    selectedDepartmentId,
+  );
 
   useEffect(() => {
     if (open) {
@@ -196,14 +239,75 @@ export function CreateCaseDialog({
   }, [open]);
 
   useEffect(() => {
+    if (!open || authority.loading) {
+      return;
+    }
+
+    if (isOfficer) {
+      if (!authority.sectionId || !authority.departmentId) {
+        return;
+      }
+      setForm((current) => {
+        if (
+          current.departmentId === String(authority.departmentId) &&
+          current.sectionId === String(authority.sectionId)
+        ) {
+          return current;
+        }
+        return {
+          ...current,
+          departmentId: String(authority.departmentId),
+          sectionId: String(authority.sectionId),
+          assigneeId: '',
+        };
+      });
+    } else if (isAssistantSecretary && authority.departmentId) {
+      setForm((current) => {
+        if (current.departmentId === String(authority.departmentId)) {
+          return current;
+        }
+        return {
+          ...current,
+          departmentId: String(authority.departmentId),
+          sectionId: '',
+          assigneeId: '',
+        };
+      });
+    }
+  }, [
+    open,
+    authority.departmentId,
+    authority.loading,
+    authority.sectionId,
+    isAssistantSecretary,
+    isOfficer,
+  ]);
+
+  useEffect(() => {
     if (!open) {
       return;
     }
     const controller = new AbortController();
+    setCaseTypesLoading(true);
+    setCaseTypesError(null);
     caseTypesApi
       .list({ is_active: true, page: 1, limit: 100 }, controller.signal)
-      .then((result) => setCaseTypes(result.data))
-      .catch(() => setCaseTypes([]));
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setCaseTypes(result.data);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setCaseTypes([]);
+          setCaseTypesError(t('အမှုအမျိုးအစားများ မတင်နိုင်ပါ'));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setCaseTypesLoading(false);
+        }
+      });
     return () => controller.abort();
   }, [open]);
 
@@ -211,15 +315,112 @@ export function CreateCaseDialog({
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  const caseTypeScopeDepartmentId =
+    isOfficer || isAssistantSecretary
+      ? authority.departmentId
+      : selectedDepartmentId;
+  const availableCaseTypes = caseTypes.filter(
+    (caseType) =>
+      !caseTypeScopeDepartmentId ||
+      caseType.department_id === caseTypeScopeDepartmentId,
+  );
+  const caseTypeOptions: SearchableSelectOption[] = availableCaseTypes.map(
+    (caseType) => ({
+      value: String(caseType.id),
+      label: `${caseType.code} — ${caseType.name}`,
+      searchText: [caseType.code, caseType.name, String(caseType.id)].join(' '),
+    }),
+  );
+  const authorityBlocked = authority.loading || Boolean(authority.error);
+  const authorityDepartmentLabel =
+    authority.section?.departmentLabel ??
+    (() => {
+      const department = lookups.departments.find(
+        (candidate) => candidate.id === authority.departmentId,
+      );
+      if (department) {
+        return `${department.name} (${department.code})`;
+      }
+      return authority.departmentId ? String(authority.departmentId) : '';
+    })();
+  const activeSections = lookups.sections.filter(
+    (section) =>
+      section.is_active &&
+      (!authority.departmentId ||
+        section.department_id === authority.departmentId),
+  );
+  const activeSectionIds = activeSections.map((section) => String(section.id));
+  const assigneeReady = Boolean(selectedSectionId && selectedDepartmentId);
+  const assigneeLookupBlocked =
+    assigneeReady &&
+    (assigneeOptions.loading || Boolean(assigneeOptions.error));
+  const assigneeDisabled =
+    authorityBlocked ||
+    !assigneeReady ||
+    assigneeLookupBlocked ||
+    assigneeOptions.users.length === 0;
+
+  const noActiveCaseTypes =
+    !caseTypesLoading &&
+    !caseTypesError &&
+    !authorityBlocked &&
+    caseTypeOptions.length === 0;
+
+  useEffect(() => {
+    if (
+      !open ||
+      !isAssistantSecretary ||
+      authorityBlocked ||
+      lookups.loading ||
+      !form.sectionId
+    ) {
+      return;
+    }
+
+    if (!activeSectionIds.includes(form.sectionId)) {
+      setForm((current) => ({ ...current, sectionId: '', assigneeId: '' }));
+    }
+  }, [
+    activeSectionIds.join('|'),
+    authorityBlocked,
+    form.sectionId,
+    isAssistantSecretary,
+    lookups.loading,
+    open,
+  ]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationError(null);
 
     const caseTypeId = numeric(form.caseTypeId);
-    if (!caseTypeId || !form.title.trim()) {
-      setValidationError(t("အမှုအမျိုးအစားနှင့် ခေါင်းစဉ် ဖြည့်ရန် လိုအပ်ပါသည်။"));
+    if (!caseTypeId) {
+      setValidationError(t("အမှုအမျိုးအစား ရွေးရန် လိုအပ်ပါသည်။"));
       return;
     }
+    if (!form.title.trim()) {
+      setValidationError(t("ခေါင်းစဉ် ဖြည့်ရန် လိုအပ်ပါသည်။"));
+      return;
+    }
+    if (authorityBlocked) {
+      setValidationError(
+        authority.error ??
+          t("အမှု မှတ်ပုံတင်ရန် အချက်အလက် မရနိုင်ပါ"),
+      );
+      return;
+    }
+    if (scopedRole && !authority.departmentId) {
+      setValidationError(t("ခွင့်ပြုထားသော ဌာန အချက်အလက် မရနိုင်ပါ"));
+      return;
+    }
+    if (isOfficer && !authority.sectionId) {
+      setValidationError(t("ခွင့်ပြုထားသော ဌာနခွဲ အချက်အလက် မရနိုင်ပါ"));
+      return;
+    }
+
+    const departmentId = scopedRole ? authority.departmentId : numeric(form.departmentId);
+    const sectionId = isOfficer ? authority.sectionId : numeric(form.sectionId);
+    const assigneeId = assigneeReady ? numeric(form.assigneeId) : undefined;
 
     const result = await run(
       () =>
@@ -229,15 +430,9 @@ export function CreateCaseDialog({
           title: form.title.trim(),
           ...(optional(form.description) ? { description: optional(form.description) } : {}),
           priority: form.priority,
-          ...(numeric(form.departmentId)
-            ? { department_id: numeric(form.departmentId) }
-            : {}),
-          ...(numeric(form.sectionId)
-            ? { section_id: numeric(form.sectionId) }
-            : {}),
-          ...(numeric(form.assigneeId)
-            ? { assignee_id: numeric(form.assigneeId) }
-            : {}),
+          ...(departmentId ? { department_id: departmentId } : {}),
+          ...(sectionId ? { section_id: sectionId } : {}),
+          ...(assigneeId ? { assignee_id: assigneeId } : {}),
           ...(form.dueDate ? { due_date: form.dueDate } : {}),
           ...(optional(form.notes) ? { notes: optional(form.notes) } : {}),
         }),
@@ -259,6 +454,7 @@ export function CreateCaseDialog({
       footer={
         <FormFooter
           busy={busy}
+          submitDisabled={authorityBlocked || assigneeLookupBlocked}
           onCancel={onClose}
           submitLabel={t("မှတ်ပုံတင်ရန်")}
         />
@@ -266,23 +462,67 @@ export function CreateCaseDialog({
     >
       <form className="form-grid" onSubmit={handleSubmit}>
         <FormAlert>{validationError ?? actionError}</FormAlert>
+        {authority.error ? (
+          <Alert
+            variant="warning"
+            density="compact"
+            title={t("အမှု မှတ်ပုံတင်ရန် အချက်အလက် မရနိုင်ပါ")}
+          >
+            {authority.error}
+          </Alert>
+        ) : null}
         <Alert variant="info" title={COPY.caseNumber}>
           {t("အမှုနံပါတ်ကို ဆာဗာမှ အမှုအမျိုးအစား၊ နှစ်နှင့် အစဉ်နံပါတ်တို့မှ အလိုအလျောက် ဖန်တီးပါသည်။")}
         </Alert>
         <Field label={COPY.caseType} htmlFor="case-create-type" required>
-          <select
+          <SearchableSelect
             id="case-create-type"
             value={form.caseTypeId}
-            onChange={(event) => patch('caseTypeId', event.target.value)}
-          >
-            <option value="">{t("အမှုအမျိုးအစား ရွေးပါ")}</option>
-            {caseTypes.map((caseType) => (
-              <option key={caseType.id} value={caseType.id}>
-                {caseType.code} — {caseType.name}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => {
+              patch('caseTypeId', value);
+              const selected = caseTypes.find(
+                (caseType) => String(caseType.id) === value,
+              );
+              if (scopedRole) {
+                // The actor's authoritative Department never follows the Case
+                // Type. Clear Section-dependent state for Assistant
+                // Secretaries; Officers keep their locked Section.
+                patch('assigneeId', '');
+                if (!isOfficer) {
+                  patch('sectionId', '');
+                }
+              } else if (selected) {
+                patch('departmentId', String(selected.department_id));
+                patch('sectionId', '');
+                patch('assigneeId', '');
+              }
+            }}
+            options={caseTypeOptions}
+            placeholder={t("အမှုအမျိုးအစား ရွေးပါ")}
+            noOptionsLabel={t("အမှုအမျိုးအစား ရရှိနိုင်ခြင်း မရှိပါ")}
+            disabled={caseTypesLoading || caseTypeOptions.length === 0}
+            required
+          />
         </Field>
+        {caseTypesError ? (
+          <Alert variant="warning" density="compact" title={t('အမှုအမျိုးအစားများ မတင်နိုင်ပါ')}>
+            {caseTypesError}
+          </Alert>
+        ) : null}
+        {noActiveCaseTypes ? (
+          <Alert
+            variant="warning"
+            density="compact"
+            title={t('အသက်ဝင်သော အမှုအမျိုးအစား မရှိပါ')}
+          >
+            {t('ဤဌာနအတွက် အသက်ဝင်သော အမှုအမျိုးအစား မရှိသေးပါ။')}
+            {canOpenCaseTypes ? (
+              <Link className="case-inline-link" to="/case-types">
+                {t('အမှုအမျိုးအစား စီမံခန့်ခွဲမှုသို့ သွားရန်')}
+              </Link>
+            ) : null}
+          </Alert>
+        ) : null}
         <Field label={COPY.classification} htmlFor="case-create-classification" required>
           <select
             id="case-create-classification"
@@ -328,67 +568,116 @@ export function CreateCaseDialog({
         <Field
           label={t('ဌာန')}
           htmlFor="case-create-department"
-          hint={t('ခွင့်ပြုထားသော ဌာနအတွင်းသာ ဖြစ်ရပါမည်။')}
+          hint={
+            scopedRole
+              ? t('ခွင့်ပြုထားသော ဌာနသို့ သတ်မှတ်ထားပါသည်။')
+              : t('ခွင့်ပြုထားသော ဌာနအတွင်းသာ ဖြစ်ရပါမည်။')
+          }
         >
-          <select
-            id="case-create-department"
-            value={form.departmentId}
-            disabled={lookups.loading}
-            onChange={(event) => {
-              patch('departmentId', event.target.value);
-              patch('sectionId', '');
-            }}
-          >
-            <option value="">{t('ဌာန ရွေးပါ (ရွေးချယ်စရာ)')}</option>
-            {lookups.departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name} ({department.code})
-              </option>
-            ))}
-          </select>
+          {scopedRole ? (
+            <input
+              id="case-create-department"
+              value={authorityDepartmentLabel}
+              readOnly
+              aria-readonly="true"
+            />
+          ) : (
+            <select
+              id="case-create-department"
+              value={form.departmentId}
+              disabled={lookups.loading}
+              onChange={(event) => {
+                patch('departmentId', event.target.value);
+                patch('sectionId', '');
+                patch('caseTypeId', '');
+                patch('assigneeId', '');
+              }}
+            >
+              <option value="">{t('ဌာန ရွေးပါ (ရွေးချယ်စရာ)')}</option>
+              {lookups.departments.map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name} ({department.code})
+                </option>
+              ))}
+            </select>
+          )}
         </Field>
-        <Field label={t('ဌာနခွဲ')} htmlFor="case-create-section">
-          <select
-            id="case-create-section"
-            value={form.sectionId}
-            disabled={lookups.loading}
-            onChange={(event) => patch('sectionId', event.target.value)}
-          >
-            <option value="">{t('ဌာနခွဲ ရွေးပါ (ရွေးချယ်စရာ)')}</option>
-            {lookups.sections
-              .filter(
-                (section) =>
-                  form.departmentId === '' ||
-                  section.department_id === Number(form.departmentId),
-              )
-              .map((section) => (
+        <Field
+          label={t('ဌာနခွဲ')}
+          htmlFor="case-create-section"
+          hint={
+            isOfficer
+              ? t('ခွင့်ပြုထားသော ဌာနခွဲသို့ သတ်မှတ်ထားပါသည်။')
+              : undefined
+          }
+        >
+          {isOfficer ? (
+            <input
+              id="case-create-section"
+              value={authority.section ? sectionDisplayName(authority.section) : ''}
+              readOnly
+              aria-readonly="true"
+            />
+          ) : (
+            <select
+              id="case-create-section"
+              value={form.sectionId}
+              disabled={
+                authorityBlocked ||
+                lookups.loading ||
+                !authority.departmentId ||
+                activeSections.length === 0
+              }
+              onChange={(event) => {
+                patch('sectionId', event.target.value);
+                patch('assigneeId', '');
+              }}
+            >
+              <option value="">{t('ဌာနခွဲ ရွေးပါ (ရွေးချယ်စရာ)')}</option>
+              {activeSections.map((section) => (
                 <option key={section.id} value={section.id}>
                   {section.name} ({section.code})
                 </option>
               ))}
-          </select>
+            </select>
+          )}
         </Field>
-        <Field label={t('တာဝန်ခံ')} htmlFor="case-create-assignee">
+        <Field
+          label={t('တာဝန်ခံ')}
+          htmlFor="case-create-assignee"
+          hint={
+            !assigneeReady
+              ? t('ဌာနခွဲကို ရွေးပြီးနောက် တာဝန်ခံကို ရွေးနိုင်ပါသည်။')
+              : assigneeOptions.loading
+                ? t('တာဝန်ခံ ရရှိနိုင်သူများ တင်နေသည်…')
+                : assigneeOptions.users.length === 0
+                  ? t('ဤဌာနခွဲအတွက် အသက်ဝင်သော Staff မရှိပါ')
+                  : undefined
+          }
+        >
           <select
             id="case-create-assignee"
             value={form.assigneeId}
-            disabled={lookups.loading}
+            disabled={assigneeDisabled}
             onChange={(event) => patch('assigneeId', event.target.value)}
           >
             <option value="">{t('တာဝန်ခံ ရွေးပါ (ရွေးချယ်စရာ)')}</option>
-            {lookups.users
-              .filter(
-                (user) =>
-                  form.departmentId === '' ||
-                  user.departmentId === Number(form.departmentId),
-              )
-              .map((user) => (
-                <option key={user.id} value={user.id}>
-                  {directoryUserLabel(user)}
-                </option>
-              ))}
+            {assigneeOptions.users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {directoryUserLabel(user)}
+              </option>
+            ))}
           </select>
         </Field>
+        {assigneeOptions.error ? (
+          <Alert
+            variant="warning"
+            density="compact"
+            title={t('တာဝန်ခံ စာရင်း မတင်နိုင်ပါ')}
+          >
+            {assigneeOptions.error}
+          </Alert>
+        ) : null}
         <Field label={t("သတ်မှတ်ရက် (UTC)")} htmlFor="case-create-due">
           <input
             id="case-create-due"
@@ -540,6 +829,20 @@ export function AssignCaseDialog({
   const [validationError, setValidationError] = useState<string | null>(null);
   const { busy, error: actionError, run } = useAction();
   const lookups = usePhase4Lookups(open);
+  const { session } = useAuth();
+  const roleCode = session?.user.roleCode ?? null;
+  const isOfficer = roleCode === 'officer';
+  const isAssistantSecretary = roleCode === 'assistant_secretary';
+  const scopedRole = isOfficer || isAssistantSecretary;
+  const authority = useCaseCreationAuthority(open, roleCode);
+
+  const selectedDepartmentId = numeric(departmentId) ?? null;
+  const selectedSectionId = numeric(sectionId) ?? null;
+  const assigneeOptions = useEligibleCaseAssignees(
+    open,
+    selectedSectionId,
+    selectedDepartmentId,
+  );
 
   useEffect(() => {
     if (open && record) {
@@ -552,6 +855,88 @@ export function AssignCaseDialog({
     }
   }, [open, record]);
 
+  useEffect(() => {
+    if (!open || authority.loading) {
+      return;
+    }
+
+    if (isOfficer) {
+      if (!authority.departmentId || !authority.sectionId) {
+        return;
+      }
+      setDepartmentId(String(authority.departmentId));
+      setSectionId(String(authority.sectionId));
+      setAssigneeId('');
+    } else if (isAssistantSecretary && authority.departmentId) {
+      setDepartmentId(String(authority.departmentId));
+      setSectionId(record?.section_id ? String(record.section_id) : '');
+      setAssigneeId('');
+    }
+  }, [
+    authority.departmentId,
+    authority.loading,
+    authority.sectionId,
+    isAssistantSecretary,
+    isOfficer,
+    open,
+    record?.id,
+    record?.section_id,
+  ]);
+
+  const authorityBlocked = authority.loading || Boolean(authority.error);
+  const authorityDepartmentLabel =
+    authority.section?.departmentLabel ??
+    (() => {
+      const department = lookups.departments.find(
+        (candidate) => candidate.id === authority.departmentId,
+      );
+      if (department) {
+        return `${department.name} (${department.code})`;
+      }
+      return authority.departmentId ? String(authority.departmentId) : '';
+    })();
+  const activeSections = lookups.sections.filter(
+    (section) =>
+      section.is_active &&
+      (!authority.departmentId ||
+        section.department_id === authority.departmentId),
+  );
+  const activeSectionIds = activeSections.map((section) => String(section.id));
+  const assigneeReady = Boolean(selectedSectionId && selectedDepartmentId);
+  const assigneeLookupBlocked =
+    assigneeReady &&
+    (assigneeOptions.loading || Boolean(assigneeOptions.error));
+  const assigneeDisabled =
+    authorityBlocked ||
+    !assigneeReady ||
+    assigneeLookupBlocked ||
+    assigneeOptions.users.length === 0;
+
+  useEffect(() => {
+    if (
+      !open ||
+      !scopedRole ||
+      authorityBlocked ||
+      lookups.loading ||
+      !sectionId ||
+      isOfficer ||
+      activeSectionIds.includes(sectionId)
+    ) {
+      return;
+    }
+
+    setSectionId('');
+    setAssigneeId('');
+  }, [
+    activeSectionIds.join('|'),
+    authorityBlocked,
+    isOfficer,
+    lookups.loading,
+    open,
+    scopedRole,
+    sectionId,
+  ]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationError(null);
@@ -560,12 +945,40 @@ export function AssignCaseDialog({
       setValidationError(t("တာဝန်ခံနှင့် အကြောင်းပြချက် လိုအပ်ပါသည်။"));
       return;
     }
+    if (authorityBlocked) {
+      setValidationError(
+        authority.error ??
+          t("အမှု တာဝန်ခွဲဝေရန် အချက်အလက် မရနိုင်ပါ"),
+      );
+      return;
+    }
+    if (scopedRole && !authority.departmentId) {
+      setValidationError(t("ခွင့်ပြုထားသော ဌာန အချက်အလက် မရနိုင်ပါ"));
+      return;
+    }
+
+    const effectiveDepartmentId = scopedRole
+      ? authority.departmentId
+      : selectedDepartmentId;
+    const effectiveSectionId = isOfficer
+      ? authority.sectionId
+      : selectedSectionId;
+
+    if (!effectiveSectionId) {
+      setValidationError(
+        t('ဌာနခွဲကို ရွေးပြီးနောက် တာဝန်ခံကို ရွေးနိုင်ပါသည်။'),
+      );
+      return;
+    }
+
     const result = await run(
       () =>
         casesApi.assign(record!.id, {
           assignee_id: assignee,
-          ...(numeric(departmentId) ? { department_id: numeric(departmentId) } : {}),
-          ...(numeric(sectionId) ? { section_id: numeric(sectionId) } : {}),
+          ...(effectiveDepartmentId
+            ? { department_id: effectiveDepartmentId }
+            : {}),
+          ...(effectiveSectionId ? { section_id: effectiveSectionId } : {}),
           reason: reason.trim(),
           ...(optional(notes) ? { notes: optional(notes) } : {}),
         }),
@@ -582,68 +995,144 @@ export function AssignCaseDialog({
       open={open && Boolean(record)}
       onClose={onClose}
       title={record ? t("အမှု {p0} တာဝန်ခွဲဝေရန်", { p0: record.case_number }) : t("တာဝန်ခွဲဝေရန်")}
-      footer={<FormFooter busy={busy} onCancel={onClose} submitLabel={t("တာဝန်ခွဲဝေရန်")} />}
+      footer={
+        <FormFooter
+          busy={busy}
+          submitDisabled={authorityBlocked || assigneeLookupBlocked}
+          onCancel={onClose}
+          submitLabel={t("တာဝန်ခွဲဝေရန်")}
+        />
+      }
     >
       <form className="form-grid" onSubmit={handleSubmit}>
         <FormAlert>{validationError ?? actionError}</FormAlert>
-        <Field label={t('တာဝန်ခံ')} htmlFor="case-assign-user" required>
+        {authority.error ? (
+          <Alert
+            variant="warning"
+            density="compact"
+            title={t("အမှု တာဝန်ခွဲဝေရန် အချက်အလက် မရနိုင်ပါ")}
+          >
+            {authority.error}
+          </Alert>
+        ) : null}
+        <Field
+          label={t('တာဝန်ခံ')}
+          htmlFor="case-assign-user"
+          required
+          hint={
+            !assigneeReady
+              ? t('ဌာနခွဲကို ရွေးပြီးနောက် တာဝန်ခံကို ရွေးနိုင်ပါသည်။')
+              : assigneeOptions.loading
+                ? t('တာဝန်ခံ ရရှိနိုင်သူများ တင်နေသည်…')
+                : assigneeOptions.users.length === 0
+                  ? t('ဤဌာနခွဲအတွက် အသက်ဝင်သော Staff မရှိပါ')
+                  : undefined
+          }
+        >
           <select
             id="case-assign-user"
             value={assigneeId}
-            disabled={lookups.loading}
+            disabled={assigneeDisabled}
             onChange={(event) => setAssigneeId(event.target.value)}
           >
             <option value="">{t('တာဝန်ခံ ရွေးပါ')}</option>
-            {lookups.users
-              .filter(
-                (user) =>
-                  departmentId === '' || user.departmentId === Number(departmentId),
-              )
-              .map((user) => (
-                <option key={user.id} value={user.id}>
-                  {directoryUserLabel(user)}
-                </option>
-              ))}
-          </select>
-        </Field>
-        <Field label={t('ဌာန')} htmlFor="case-assign-department">
-          <select
-            id="case-assign-department"
-            value={departmentId}
-            disabled={lookups.loading}
-            onChange={(event) => {
-              setDepartmentId(event.target.value);
-              setSectionId('');
-            }}
-          >
-            <option value="">{t('ဌာန ရွေးပါ (ရွေးချယ်စရာ)')}</option>
-            {lookups.departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name} ({department.code})
+            {assigneeOptions.users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {directoryUserLabel(user)}
               </option>
             ))}
           </select>
         </Field>
-        <Field label={t('ဌာနခွဲ')} htmlFor="case-assign-section">
-          <select
-            id="case-assign-section"
-            value={sectionId}
-            disabled={lookups.loading}
-            onChange={(event) => setSectionId(event.target.value)}
+        {assigneeOptions.error ? (
+          <Alert
+            variant="warning"
+            density="compact"
+            title={t('တာဝန်ခံ စာရင်း မတင်နိုင်ပါ')}
           >
-            <option value="">{t('ဌာနခွဲ ရွေးပါ (ရွေးချယ်စရာ)')}</option>
-            {lookups.sections
-              .filter(
-                (section) =>
-                  departmentId === '' ||
-                  section.department_id === Number(departmentId),
-              )
-              .map((section) => (
+            {assigneeOptions.error}
+          </Alert>
+        ) : null}
+        <Field
+          label={t('ဌာန')}
+          htmlFor="case-assign-department"
+          hint={
+            scopedRole
+              ? t('ခွင့်ပြုထားသော ဌာနသို့ သတ်မှတ်ထားပါသည်။')
+              : t('ခွင့်ပြုထားသော ဌာနအတွင်းသာ ဖြစ်ရပါမည်။')
+          }
+        >
+          {scopedRole ? (
+            <input
+              id="case-assign-department"
+              value={authorityDepartmentLabel}
+              readOnly
+              aria-readonly="true"
+            />
+          ) : (
+            <select
+              id="case-assign-department"
+              value={departmentId}
+              disabled={lookups.loading}
+              onChange={(event) => {
+                setDepartmentId(event.target.value);
+                setSectionId('');
+                setAssigneeId('');
+              }}
+            >
+              <option value="">{t('ဌာန ရွေးပါ (ရွေးချယ်စရာ)')}</option>
+              {lookups.departments.map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name} ({department.code})
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field
+          label={t('ဌာနခွဲ')}
+          htmlFor="case-assign-section"
+          hint={
+            isOfficer
+              ? t('ခွင့်ပြုထားသော ဌာနခွဲသို့ သတ်မှတ်ထားပါသည်။')
+              : undefined
+          }
+        >
+          {isOfficer ? (
+            <input
+              id="case-assign-section"
+              value={authority.section ? sectionDisplayName(authority.section) : ''}
+              readOnly
+              aria-readonly="true"
+            />
+          ) : (
+            <select
+              id="case-assign-section"
+              value={sectionId}
+              disabled={
+                authorityBlocked ||
+                lookups.loading ||
+                (scopedRole && (!authority.departmentId || activeSections.length === 0))
+              }
+              onChange={(event) => {
+                setSectionId(event.target.value);
+                setAssigneeId('');
+              }}
+            >
+              <option value="">{t('ဌာနခွဲ ရွေးပါ (ရွေးချယ်စရာ)')}</option>
+              {(scopedRole
+                ? activeSections
+                : lookups.sections.filter(
+                    (section) =>
+                      departmentId === '' ||
+                      section.department_id === Number(departmentId),
+                  )
+              ).map((section) => (
                 <option key={section.id} value={section.id}>
                   {section.name} ({section.code})
                 </option>
               ))}
-          </select>
+            </select>
+          )}
         </Field>
         <ReasonNotesFields
           reason={reason}
@@ -831,7 +1320,6 @@ const EMPTY_FILE_FORM = {
   caseId: '',
   fileName: '',
   description: '',
-  category: 'document' as CaseFileCategory,
   dueDate: '',
   classification: 'internal' as SecurityClassification,
   notes: '',
@@ -840,154 +1328,418 @@ const EMPTY_FILE_FORM = {
 export function CreateCaseFileDialog({
   open,
   defaultCaseId,
+  defaultCase,
   onClose,
   onCreated,
 }: {
   open: boolean;
   defaultCaseId?: number | null;
+  defaultCase?: CaseRecord | null;
   onClose: () => void;
   onCreated: () => void;
 }) {
+  const toast = useToast();
   const [form, setForm] = useState(EMPTY_FILE_FORM);
+  const [step, setStep] = useState<1 | 2>(1);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [finalError, setFinalError] = useState<string | null>(null);
+  const [createdFile, setCreatedFile] = useState<CaseFileRecord | null>(null);
+  const [workflowStatus, setWorkflowStatus] = useState<
+    'idle' | 'incomplete' | 'complete'
+  >('idle');
   const { busy, error: actionError, run } = useAction();
   const lookups = usePhase4Lookups(open);
+  const upload = useCaseFileDocumentUpload(
+    createdFile?.classification ?? form.classification,
+  );
+  const finalSubmitInFlight = useRef(false);
 
   useEffect(() => {
     if (open) {
+      finalSubmitInFlight.current = false;
       setForm({
         ...EMPTY_FILE_FORM,
         caseId: defaultCaseId ? String(defaultCaseId) : '',
       });
+      setStep(1);
       setValidationError(null);
+      setFinalError(null);
+      setCreatedFile(null);
+      setWorkflowStatus('idle');
+      upload.reset();
     }
-  }, [open, defaultCaseId]);
+  }, [open, defaultCaseId, upload.reset]);
 
   function patch(key: keyof typeof EMPTY_FILE_FORM, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setValidationError(null);
+  function patchClassification(value: string) {
+    patch('classification', value);
+    upload.applyClassification(value as SecurityClassification);
+  }
+
+  const resolvedDefaultCase =
+    defaultCase && defaultCaseId === defaultCase.id
+      ? {
+          id: defaultCase.id,
+          label: caseLabel(defaultCase, defaultCase.id),
+          status: defaultCase.status,
+          classification: defaultCase.classification,
+        }
+      : null;
+
+  const selectedCase = defaultCaseId
+    ? resolvedDefaultCase
+    : lookups.cases.find((item) => item.id === numeric(form.caseId));
+
+  const classificationOptions = SECURITY_CLASSIFICATIONS.filter(
+    (value) =>
+      !selectedCase ||
+      stricterClassification(selectedCase.classification, value) === value,
+  );
+
+  function validateDetails(): string | null {
     const caseId = numeric(form.caseId);
     if (!caseId || !form.fileName.trim()) {
-      setValidationError(t('အမှုနှင့် ဖိုင်အမည် လိုအပ်ပါသည်။'));
-      return;
+      return t('အမှုနှင့် ဖိုင်အမည် လိုအပ်ပါသည်။');
     }
-    const result = await run(
-      () =>
-        caseFilesApi.create({
-          case_id: caseId,
-          file_name: form.fileName.trim(),
-          ...(optional(form.description)
-            ? { description: optional(form.description) }
-            : {}),
-          category: form.category,
-          classification: form.classification,
-          ...(form.dueDate ? { due_date: form.dueDate } : {}),
-          ...(optional(form.notes) ? { notes: optional(form.notes) } : {}),
-        }),
-      { title: t("အမှုဖိုင် မှတ်ပုံတင်ပြီး"), message: t("ဖိုင် မှတ်တမ်းကို စနစ်တွင် ထည့်သွင်းပြီး ဖြစ်ပါသည်။") },
-    );
-    if (result) {
+    if (defaultCaseId && caseId !== defaultCaseId) {
+      return t('မိဘအမှုကို ပြောင်းလဲ၍ မရပါ။');
+    }
+    if (!selectedCase) {
+      return t('ရွေးထားသော အမှုကို ခွင့်ပြုထားသော အမှုစာရင်းတွင် မတွေ့ပါ။');
+    }
+    if (!canMutateCaseFileUnderCase(selectedCase.status)) {
+      return t('ပယ်ဖျက်ထားသော အမှုတွင် အမှုဖိုင် အသစ် မထည့်နိုင်ပါ။');
+    }
+    if (!classificationOptions.includes(form.classification)) {
+      return t('အမှုဖိုင် အမျိုးအစားခွဲခြားမှုသည် မိဘအမှုထက် နိမ့်၍ မရပါ။');
+    }
+    return null;
+  }
+
+  function reportUploadOutcome(
+    outcome: CaseFileUploadResult,
+    persistedFile: CaseFileRecord,
+  ) {
+    if (outcome.succeeded > 0) {
+      setWorkflowStatus('complete');
       onCreated();
-      onClose();
+    } else {
+      setWorkflowStatus('incomplete');
+    }
+
+    const message = t(
+      'အမှုဖိုင် {p0} မှတ်ပုံတင်ပြီး။ Document {p1} မှတ်ပုံတင်ပြီး၊ {p2} မအောင်မြင်ပါ။',
+      {
+        p0: generatedFileNumberLabel(
+          persistedFile.file_number,
+          persistedFile.file_reference,
+        ),
+        p1: outcome.succeeded,
+        p2: outcome.failed,
+      },
+    );
+
+    if (outcome.failed > 0) {
+      upload.setError(message);
+      toast.error(COPY.actionFailedTitle, message);
+    } else {
+      toast.success(t('အမှုဖိုင်နှင့် Document များ ပြီးဆုံးပြီ'), message);
     }
   }
 
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={t("အမှုဖိုင်အသစ် ထည့်သွင်းရန်")}
-      wide
-      footer={
-        <FormFooter
-          busy={busy}
-          onCancel={onClose}
-          submitLabel={t("ထည့်သွင်းရန်")}
-        />
+  async function handleFinalSubmit() {
+    if (finalSubmitInFlight.current || busy || upload.busy) {
+      return;
+    }
+    finalSubmitInFlight.current = true;
+    try {
+      setValidationError(null);
+      setFinalError(null);
+
+      if (!upload.hasFiles) {
+        setFinalError(t('ဖိုင်တစ်ခုမျှ ရွေးမထားပါ။'));
+        return;
       }
-    >
-      <form className="form-grid" onSubmit={handleSubmit}>
-        <FormAlert>{validationError ?? actionError}</FormAlert>
-        <Field label={t('အမှု')} htmlFor="file-create-case" required>
-          <select
-            id="file-create-case"
-            value={form.caseId}
-            disabled={lookups.loading}
-            onChange={(event) => patch('caseId', event.target.value)}
-          >
-            <option value="">{t('အမှု ရွေးပါ')}</option>
-            {lookups.cases.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Alert variant="info" title={COPY.fileNumber}>
-          {t("ဖိုင်နံပါတ်နှင့် အကိုးအကားကို ဆာဗာမှ အလိုအလျောက် ဖန်တီးပါသည်။ ဖိုင်အသစ်သည် draft အခြေအနေမှ စပါသည်။")}
-        </Alert>
-        <Field label={COPY.fileDueDate} htmlFor="file-create-due">
-          <input
-            id="file-create-due"
-            type="date"
-            value={form.dueDate}
-            onChange={(event) => patch('dueDate', event.target.value)}
-          />
-        </Field>
-        <Field label={COPY.classification} htmlFor="file-create-classification" required>
-          <select
-            id="file-create-classification"
-            value={form.classification}
-            onChange={(event) => patch('classification', event.target.value)}
-          >
-            {SECURITY_CLASSIFICATIONS.map((value) => (
-              <option key={value} value={value}>{classificationLabel(value)}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("ဖိုင်အမည်")} htmlFor="file-create-name" required>
-          <input
-            id="file-create-name"
-            value={form.fileName}
-            maxLength={255}
-            onChange={(event) => patch('fileName', event.target.value)}
-          />
-        </Field>
-        <Field label={t("အမျိုးအစား")} htmlFor="file-create-category">
-          <select
-            id="file-create-category"
-            value={form.category}
-            onChange={(event) => patch('category', event.target.value)}
-          >
-            {Object.entries(CASE_FILE_CATEGORY_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("ဖော်ပြချက်")} htmlFor="file-create-description">
-          <textarea
-            id="file-create-description"
-            value={form.description}
-            maxLength={5000}
-            onChange={(event) => patch('description', event.target.value)}
-          />
-        </Field>
-        <Field label={COPY.notes} htmlFor="file-create-notes">
-          <textarea
-            id="file-create-notes"
-            value={form.notes}
-            maxLength={2000}
-            onChange={(event) => patch('notes', event.target.value)}
-          />
-        </Field>
-      </form>
-    </Modal>
+      if (!upload.reason.trim()) {
+        upload.setError(t('အကြောင်းပြချက် လိုအပ်ပါသည်။'));
+        return;
+      }
+
+      let persistedFile = createdFile;
+      if (!persistedFile) {
+        const detailError = validateDetails();
+        if (detailError) {
+          setValidationError(detailError);
+          setStep(1);
+          return;
+        }
+        const caseId = numeric(form.caseId);
+        if (!caseId) {
+          return;
+        }
+        const result = await run(() =>
+          caseFilesApi.create({
+            case_id: caseId,
+            file_name: form.fileName.trim(),
+            ...(optional(form.description)
+              ? { description: optional(form.description) }
+              : {}),
+            classification: form.classification,
+            ...(form.dueDate ? { due_date: form.dueDate } : {}),
+            ...(optional(form.notes) ? { notes: optional(form.notes) } : {}),
+          }),
+        );
+        if (!result) {
+          return;
+        }
+        persistedFile = result;
+        setCreatedFile(result);
+        setStep(2);
+        onCreated();
+      }
+
+      const outcome = await upload.uploadDocuments(persistedFile.id);
+      reportUploadOutcome(outcome, persistedFile);
+    } finally {
+      finalSubmitInFlight.current = false;
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step === 1) {
+      const detailError = validateDetails();
+      if (detailError) {
+        setValidationError(detailError);
+        return;
+      }
+      setValidationError(null);
+      setStep(2);
+      return;
+    }
+    await handleFinalSubmit();
+  }
+
+  const showCompletion =
+    createdFile !== null && workflowStatus !== 'idle';
+  const completionTitle =
+    workflowStatus === 'incomplete'
+      ? t('အမှုဖိုင် ဖန်တီးပြီး Document အပ်လုဒ် မပြီးဆုံးပါ')
+      : t('အမှုဖိုင်နှင့် Document များ ပြီးဆုံးပြီ');
+
+  return (
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        title={t("အမှုဖိုင်အသစ် ထည့်သွင်းရန်")}
+        wide
+        footer={
+          <>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={onClose}
+              disabled={busy || upload.busy}
+            >
+              {COPY.cancel}
+            </button>
+            {createdFile ? (
+              <>
+                {upload.failedCount > 0 ? (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => void handleFinalSubmit()}
+                    disabled={
+                      busy || upload.busy || upload.pendingCount === 0
+                    }
+                  >
+                    {t('မအောင်မြင်သော ဖိုင်များ ပြန်လုပ်ရန်')}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={onClose}
+                  disabled={upload.busy}
+                >
+                  {workflowStatus === 'incomplete' ? COPY.close : t('ပြီးဆုံးပြီ')}
+                </button>
+              </>
+            ) : step === 1 ? (
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={busy}
+              >
+                {t('အဆင့် ၂ သို့')}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setStep(1)}
+                  disabled={busy || upload.busy}
+                >
+                  {COPY.back}
+                </button>
+                <button
+                  type="submit"
+                  className="button button-primary"
+                  disabled={
+                    busy ||
+                    upload.busy ||
+                    !upload.hasFiles ||
+                    !upload.reason.trim()
+                  }
+                >
+                  {busy || upload.busy ? (
+                    <span className="spinner" aria-hidden="true" />
+                  ) : null}
+                  {t('အမှုဖိုင် ဖန်တီးပြီး Document များ ထည့်သွင်းရန်')}
+                </button>
+              </>
+            )}
+          </>
+        }
+      >
+        <form className="form-grid" onSubmit={handleSubmit}>
+          <div className="case-wizard-steps" aria-label={t('မှတ်ပုံတင်အဆင့်များ')}>
+            <span className={`case-wizard-step${step === 1 ? ' is-active' : ''}`}>
+              1 · {t('အမှုဖိုင် အချက်အလက်')}
+            </span>
+            <span className={`case-wizard-step${step === 2 ? ' is-active' : ''}`}>
+              2 · {t('Document များ (လိုအပ်သည်)')}
+            </span>
+          </div>
+          <FormAlert>{validationError ?? finalError ?? actionError}</FormAlert>
+
+          {showCompletion ? (
+            <Alert
+              variant={
+                workflowStatus === 'complete' && upload.failedCount === 0
+                  ? 'success'
+                  : 'warning'
+              }
+              title={completionTitle}
+            >
+              {t('အမှုဖိုင် {p0} မှတ်ပုံတင်ပြီး။ Document {p1} မှတ်ပုံတင်ပြီး၊ {p2} မအောင်မြင်ပါ။', {
+                p0: generatedFileNumberLabel(
+                  createdFile?.file_number,
+                  createdFile?.file_reference,
+                ),
+                p1: upload.successCount,
+                p2: upload.failedCount,
+              })}
+            </Alert>
+          ) : null}
+
+          {step === 1 ? (
+            <>
+              {defaultCaseId ? (
+                <Field
+                  label={t('အမှု')}
+                  htmlFor="file-create-case"
+                  required
+                  hint={t('ဤအမှုဖိုင်သည် ဖွင့်ထားသော အမှုနှင့် ချိတ်ဆက်ပါသည်။ မိဘအမှုကို ပြောင်းလဲ၍ မရပါ။')}
+                >
+                  <p className="readonly-field" id="file-create-case">
+                    {selectedCase?.label ?? t('ရွေးထားသော အမှု')}
+                  </p>
+                </Field>
+              ) : (
+                <Field label={t('အမှု')} htmlFor="file-create-case" required>
+                  <SearchableSelect
+                    id="file-create-case"
+                    value={form.caseId}
+                    onChange={(value) => patch('caseId', value)}
+                    options={lookups.cases
+                      .filter((item) => canMutateCaseFileUnderCase(item.status))
+                      .map((item) => ({
+                        value: String(item.id),
+                        label: item.label,
+                      }))}
+                    placeholder={t('အမှု ရွေးပါ')}
+                    noOptionsLabel={t('ခွင့်ပြုထားသော အမှု မရှိပါ')}
+                    disabled={lookups.loading}
+                    required
+                  />
+                </Field>
+              )}
+              <Alert variant="info" title={COPY.fileNumber}>
+                {t("ဖိုင်နံပါတ်နှင့် အကိုးအကားကို ဆာဗာမှ အလိုအလျောက် ဖန်တီးပါသည်။ ဖိုင်အသစ်သည် draft အခြေအနေမှ စပါသည်။")}
+              </Alert>
+              <Field label={COPY.fileDueDate} htmlFor="file-create-due">
+                <input
+                  id="file-create-due"
+                  type="date"
+                  value={form.dueDate}
+                  onChange={(event) => patch('dueDate', event.target.value)}
+                />
+              </Field>
+              <Field label={COPY.classification} htmlFor="file-create-classification" required>
+                <select
+                  id="file-create-classification"
+                  value={form.classification}
+                  onChange={(event) => patchClassification(event.target.value)}
+                >
+                  {classificationOptions.map((value) => (
+                    <option key={value} value={value}>{classificationLabel(value)}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t("ဖိုင်အမည်")} htmlFor="file-create-name" required>
+                <input
+                  id="file-create-name"
+                  value={form.fileName}
+                  maxLength={255}
+                  onChange={(event) => patch('fileName', event.target.value)}
+                />
+              </Field>
+              <Field label={t("ဖော်ပြချက်")} htmlFor="file-create-description">
+                <textarea
+                  id="file-create-description"
+                  value={form.description}
+                  maxLength={5000}
+                  onChange={(event) => patch('description', event.target.value)}
+                />
+              </Field>
+              <Field label={COPY.notes} htmlFor="file-create-notes">
+                <textarea
+                  id="file-create-notes"
+                  value={form.notes}
+                  maxLength={2000}
+                  onChange={(event) => patch('notes', event.target.value)}
+                />
+              </Field>
+            </>
+          ) : (
+            <>
+              <Alert variant="info" title={t('အဆင့် ၂ — Document များ ထည့်သွင်းရန်')}>
+                {t('အနည်းဆုံး တစ်ဖိုင် ရွေးချယ်ပါ။ ဖိုင်များကို အမှုဖိုင်နှင့်အတူ တစ်ကြိမ်တည်း မှတ်ပုံတင်ပါသည်။')}
+              </Alert>
+              <CaseFileDocumentUploadFields
+                controller={upload}
+                contextLabel={
+                  <>
+                    <strong>{form.fileName.trim() || t('ဖိုင်အမည်')}</strong>
+                    {' · '}
+                    {selectedCase?.label ?? t('ရွေးထားသော အမှု')}
+                    {' · '}
+                    {classificationLabel(form.classification)}
+                  </>
+                }
+              />
+            </>
+          )}
+        </form>
+      </Modal>
+    </>
   );
 }
 
@@ -1004,7 +1756,6 @@ export function UpdateCaseFileDialog({
 }) {
   const [fileName, setFileName] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<CaseFileCategory>('document');
   const [dueDate, setDueDate] = useState('');
   const [classification, setClassification] = useState<SecurityClassification>('internal');
   const [notes, setNotes] = useState('');
@@ -1014,7 +1765,6 @@ export function UpdateCaseFileDialog({
     if (open && record) {
       setFileName(record.file_name);
       setDescription(record.description ?? '');
-      setCategory(record.category);
       setDueDate(record.due_date ?? '');
       setClassification(record.classification);
       setNotes('');
@@ -1031,7 +1781,6 @@ export function UpdateCaseFileDialog({
         caseFilesApi.update(record.id, {
           file_name: fileName.trim(),
           ...(optional(description) ? { description: optional(description) } : {}),
-          category,
           classification,
           ...(dueDate ? { due_date: dueDate } : {}),
           ...(optional(notes) ? { notes: optional(notes) } : {}),
@@ -1053,8 +1802,8 @@ export function UpdateCaseFileDialog({
     >
       <form className="form-grid" onSubmit={handleSubmit}>
         <FormAlert>{actionError}</FormAlert>
-        <Alert variant="warning" title={t("အသက်ဝင်သော ဖိုင်သာ ပြင်ဆင်နိုင်ပါသည်")}>
-          {t("မော်ကွန်းတင်ပြီး ဖိုင်ကို ပြန်လည်အသက်ဝင်စေမှသာ ပြင်ဆင်နိုင်ပါသည်။")}</Alert>
+        <Alert variant="warning" title={t("မက်တာဒေတာ ပြင်ဆင်နိုင်သည့် အခြေအနေများ")}>
+          {t("မူကြမ်း၊ လုပ်ဆောင်နေသည်၊ ဆိုင်းငံ့၊ ပြင်ပဆိုင်းငံ့၊ ပြန်လည်ဖွင့်ပြီး နှင့် အသက်ဝင် ဖိုင်များကို ပြင်ဆင်နိုင်ပါသည်။")}</Alert>
         <Field label={t("ဖိုင်အမည်")} htmlFor="file-edit-name" required>
           <input
             id="file-edit-name"
@@ -1062,19 +1811,6 @@ export function UpdateCaseFileDialog({
             maxLength={255}
             onChange={(event) => setFileName(event.target.value)}
           />
-        </Field>
-        <Field label={t("အမျိုးအစား")} htmlFor="file-edit-category">
-          <select
-            id="file-edit-category"
-            value={category}
-            onChange={(event) => setCategory(event.target.value as CaseFileCategory)}
-          >
-            {Object.entries(CASE_FILE_CATEGORY_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
         </Field>
         <Field label={COPY.fileDueDate} htmlFor="file-edit-due">
           <input
@@ -1137,7 +1873,7 @@ export function ChangeCaseFileStatusDialog({
 
   useEffect(() => {
     if (open && record) {
-      const targets = caseFileWorkflowTargets(record.status, roleCode);
+      const targets = caseFileWorkflowTargets(record, roleCode);
       setTarget(targets[0] ?? 'draft');
       setReason('');
       setNotes('');
@@ -1146,7 +1882,7 @@ export function ChangeCaseFileStatusDialog({
   }, [open, record, roleCode]);
 
   const targets = record
-    ? caseFileWorkflowTargets(record.status, roleCode)
+    ? caseFileWorkflowTargets(record, roleCode)
     : [];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

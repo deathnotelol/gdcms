@@ -1,7 +1,7 @@
 const REDACTED = '[REDACTED]';
 
 const SENSITIVE_KEY_PATTERN =
-  /(password|passwd|pwd|passphrase|hash|token|secret|credential|api[_-]?key|access[_-]?key|private[_-]?key|storage[_-]?key|storage[_-]?path|storage[_-]?bucket|file[_-]?path|file[_-]?uri|bucket[_-]?path|storage[_-]?location|authorization|auth[_-]?header|cookie|session|salt|otp|pin|security[_-]?answer|recovery[_-]?code|client[_-]?secret|refresh[_-]?token)/i;
+  /(password|passwd|pwd|passphrase|hash|sha256|checksum|token|secret|credential|api[_-]?key|access[_-]?key|private[_-]?key|storage[_-]?key|storage[_-]?path|storage[_-]?bucket|file[_-]?path|file[_-]?uri|bucket[_-]?path|storage[_-]?location|authorization|auth[_-]?header|cookie|session|salt|otp|pin|security[_-]?answer|recovery[_-]?code|client[_-]?secret|refresh[_-]?token)/i;
 
 const SENSITIVE_INLINE_PATTERNS: RegExp[] = [
   /\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]+/gi,

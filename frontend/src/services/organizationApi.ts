@@ -1,14 +1,19 @@
 import { apiRequest } from '../lib/api';
 import type { PaginatedResponse, QueryParams } from '../types/api';
 import type {
+  AdministrativeCorrectionCandidatesResponse,
+  AdministrativeCorrectionRosterResponse,
+  AdministrativeSectionCorrectionBody,
   AssignmentScopeQuery,
   AssignDepartmentBody,
   AssistantSecretaryMapping,
   CreateAssignmentRequestBody,
+  CreateDepartmentBody,
   CreateMappingBody,
   CreateSectionBody,
   DecisionBody,
   Department,
+  DepartmentStatusBody,
   EndMappingBody,
   HistoryQuery,
   InitialSectionAssignmentBody,
@@ -20,6 +25,7 @@ import type {
   Section,
   SectionStatusBody,
   TransferDepartmentBody,
+  UpdateDepartmentBody,
   UpdateSectionBody,
   UserDepartmentAssignment,
   UserSectionAssignment,
@@ -48,8 +54,44 @@ function historyParams(query: HistoryQuery): QueryParams {
 
 export const departmentsApi = {
   /** GET /api/departments — administrator only. */
-  list(signal?: AbortSignal): Promise<Department[]> {
-    return apiRequest<Department[]>('/departments', { signal });
+  list(
+    signal?: AbortSignal,
+    includeInactive = false,
+  ): Promise<Department[]> {
+    return apiRequest<Department[]>('/departments', {
+      query: includeInactive ? compact({ include_inactive: true }) : undefined,
+      signal,
+    });
+  },
+
+  /** GET /api/departments/:id — administrator only. */
+  get(id: number, signal?: AbortSignal): Promise<Department> {
+    return apiRequest<Department>(`/departments/${id}`, { signal });
+  },
+
+  create(body: CreateDepartmentBody): Promise<Department> {
+    return apiRequest<Department>('/departments', { method: 'POST', body });
+  },
+
+  update(id: number, body: UpdateDepartmentBody): Promise<Department> {
+    return apiRequest<Department>(`/departments/${id}`, {
+      method: 'PATCH',
+      body,
+    });
+  },
+
+  activate(id: number, body: DepartmentStatusBody): Promise<Department> {
+    return apiRequest<Department>(`/departments/${id}/activate`, {
+      method: 'PATCH',
+      body,
+    });
+  },
+
+  deactivate(id: number, body: DepartmentStatusBody): Promise<Department> {
+    return apiRequest<Department>(`/departments/${id}/deactivate`, {
+      method: 'PATCH',
+      body,
+    });
   },
 };
 
@@ -229,6 +271,48 @@ export const userSectionAssignmentsApi = {
     return apiRequest<UserSectionAssignment>(
       `/user-section-assignments/${id}/deactivate`,
       { method: 'PATCH', body },
+    );
+  },
+
+  /**
+   * GET /api/user-section-assignments/administrative-correction/roster
+   * Admin-only active roster for a selected Section.
+   */
+  administrativeRoster(
+    sectionId: number,
+    signal?: AbortSignal,
+  ): Promise<AdministrativeCorrectionRosterResponse> {
+    return apiRequest<AdministrativeCorrectionRosterResponse>(
+      '/user-section-assignments/administrative-correction/roster',
+      { query: compact({ section_id: sectionId }), signal },
+    );
+  },
+
+  /**
+   * GET /api/user-section-assignments/administrative-correction/candidates
+   * Admin-only eligible same-Department users, including existing members.
+   */
+  administrativeCandidates(
+    sectionId: number,
+    search: string,
+    signal?: AbortSignal,
+  ): Promise<AdministrativeCorrectionCandidatesResponse> {
+    return apiRequest<AdministrativeCorrectionCandidatesResponse>(
+      '/user-section-assignments/administrative-correction/candidates',
+      {
+        query: compact({ section_id: sectionId, query: search.trim() }),
+        signal,
+      },
+    );
+  },
+
+  /** POST /api/user-section-assignments/administrative-correction (Admin only). */
+  administrativeCorrection(
+    body: AdministrativeSectionCorrectionBody,
+  ): Promise<UserSectionAssignment[]> {
+    return apiRequest<UserSectionAssignment[]>(
+      '/user-section-assignments/administrative-correction',
+      { method: 'POST', body },
     );
   },
 };

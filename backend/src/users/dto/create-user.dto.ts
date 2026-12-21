@@ -1,12 +1,15 @@
 
 import {
+  IsBoolean,
   IsString,
   IsNotEmpty,
   IsOptional,
   IsEmail,
   IsInt,
+  Min,
   MinLength,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateUserDto {
@@ -37,6 +40,23 @@ export class CreateUserDto {
 
   @IsInt()
   roleId: number;
+
+  /**
+   * Optional initial Section assignment. It becomes mandatory when the user
+   * is designated as a Responsible Officer; the service enforces the same
+   * invariant for callers that bypass class-validator.
+   */
+  @ValidateIf(
+    (user: CreateUserDto) =>
+      user.isResponsibleOfficer === true || user.sectionId !== undefined,
+  )
+  @IsInt()
+  @Min(1)
+  sectionId?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isResponsibleOfficer?: boolean;
 
   @IsString()
   @IsNotEmpty()

@@ -23,6 +23,7 @@ export function toSafeAssignmentUser(user: any): SafeAssignmentUserDto | null {
     email: user.email ?? null,
     departmentId: user.departmentId ?? null,
     roleCode: user.role?.code ?? null,
+    is_active: user.isActive ?? user.is_active ?? false,
   };
 }
 

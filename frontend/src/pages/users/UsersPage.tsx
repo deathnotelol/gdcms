@@ -29,10 +29,10 @@ import { getErrorMessage } from '../../lib/api';
 import { formatUtcDateTime } from '../../lib/date';
 import { COPY, t } from '../../lib/i18n';
 import { formatRoleLabel } from '../../lib/navigation';
-import { departmentsApi } from '../../services/organizationApi';
+import { departmentsApi, sectionsApi } from '../../services/organizationApi';
 import { rolesApi, usersApi } from '../../services/usersApi';
 import type { PaginationMeta } from '../../types/api';
-import type { Department } from '../../types/organization';
+import type { Department, Section } from '../../types/organization';
 import type {
   CreateUserBody,
   ManagedUser,
@@ -43,6 +43,7 @@ import type {
 import { AccessDeniedPage } from '../AccessDeniedPage';
 
 const PAGE_SIZE = 10;
+const OPERATIONAL_ROLE_CODES = ['officer', 'staff'];
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
@@ -53,6 +54,8 @@ type UserFormState = {
   email: string;
   departmentId: string;
   roleId: string;
+  sectionId: string;
+  isResponsibleOfficer: boolean;
   reason: string;
 };
 
@@ -63,6 +66,8 @@ const EMPTY_FORM: UserFormState = {
   email: '',
   departmentId: '',
   roleId: '',
+  sectionId: '',
+  isResponsibleOfficer: false,
   reason: '',
 };
 
@@ -133,6 +138,7 @@ export function UsersPage() {
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<RoleOption[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
   const [directoryLoading, setDirectoryLoading] = useState(true);
   const [directoryError, setDirectoryError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -168,14 +174,16 @@ export function UsersPage() {
       usersApi.list(controller.signal),
       rolesApi.list(controller.signal),
       departmentsApi.list(controller.signal),
+      sectionsApi.list(undefined, controller.signal),
     ])
-      .then(([userRows, roleRows, departmentRows]) => {
+      .then(([userRows, roleRows, departmentRows, sectionRows]) => {
         if (!active) {
           return;
         }
         setUsers(userRows);
         setRoles(roleRows);
         setDepartments(departmentRows);
+        setSections(sectionRows);
       })
       .catch((caught: unknown) => {
         if (!active || controller.signal.aborted) {
@@ -185,6 +193,7 @@ export function UsersPage() {
         setUsers([]);
         setRoles([]);
         setDepartments([]);
+        setSections([]);
       })
       .finally(() => {
         if (active) {
@@ -252,6 +261,19 @@ export function UsersPage() {
     hasNextPage: page < totalPages,
   };
 
+  const selectedRoleCode =
+    roles.find((role) => String(role.id) === form.roleId)?.code ?? null;
+  const isOperationalRole =
+    selectedRoleCode !== null &&
+    OPERATIONAL_ROLE_CODES.includes(selectedRoleCode);
+  const showSectionControls = editor?.mode === 'create' && isOperationalRole;
+  const availableSections = sections.filter(
+    (section) =>
+      section.is_active &&
+      (!form.departmentId ||
+        String(section.department_id) === form.departmentId),
+  );
+
   function updateForm<K extends keyof UserFormState>(
     key: K,
     value: UserFormState[K],
@@ -276,6 +298,8 @@ export function UsersPage() {
       email: user.email ?? '',
       departmentId: user.departmentId ? String(user.departmentId) : '',
       roleId: user.roleId ? String(user.roleId) : '',
+      sectionId: '',
+      isResponsibleOfficer: false,
       reason: '',
     });
     setEditor({ mode: 'edit', user });
@@ -302,7 +326,16 @@ export function UsersPage() {
     const fullName = form.fullName.trim();
     const roleId = positiveId(form.roleId);
     const departmentId = positiveId(form.departmentId);
+    const sectionId = positiveId(form.sectionId);
     const password = form.password;
+    const selectedCreateRole =
+      editor.mode === 'create'
+        ? roles.find((role) => role.id === roleId)?.code ?? null
+        : null;
+    const isOperationalCreate =
+      editor.mode === 'create' &&
+      selectedCreateRole !== null &&
+      OPERATIONAL_ROLE_CODES.includes(selectedCreateRole);
 
     if (!username || !fullName || !roleId) {
       setFormError(t('လိုအပ်သော အချက်အလက်များ ဖြည့်သွင်းပါ။'));
@@ -320,6 +353,22 @@ export function UsersPage() {
       setFormError(t('စကားဝှက် ထည့်ပါ။'));
       return;
     }
+    if (isOperationalCreate && !departmentId) {
+      setFormError(t('အရာရှိနှင့် ဝန်ထမ်းများအတွက် ဌာန ရွေးချယ်ပါ။'));
+      return;
+    }
+    if (isOperationalCreate && form.isResponsibleOfficer && !sectionId) {
+      setFormError(t('တာဝန်ခံ အရာရှိအတွက် ဌာနခွဲ ရွေးချယ်ပါ။'));
+      return;
+    }
+    if (
+      isOperationalCreate &&
+      form.isResponsibleOfficer &&
+      selectedCreateRole !== 'officer'
+    ) {
+      setFormError(t('တာဝန်ခံ အရာရှိသည် အရာရှိ အခန်းကဏ္ဍသာ ဖြစ်ရပါမည်။'));
+      return;
+    }
 
     setFormError(null);
     let result: ManagedUser | null;
@@ -333,6 +382,10 @@ export function UsersPage() {
         reason,
         ...(optionalEmail(form.email) ? { email: optionalEmail(form.email) } : {}),
         ...(departmentId ? { departmentId } : {}),
+        ...(isOperationalCreate && sectionId ? { sectionId } : {}),
+        ...(isOperationalCreate && selectedCreateRole === 'officer'
+          ? { isResponsibleOfficer: form.isResponsibleOfficer }
+          : {}),
       };
       result = await run(
         () => usersApi.create(body),
@@ -703,6 +756,7 @@ export function UsersPage() {
               id="user-form-password"
               type="password"
               value={form.password}
+              required={editor?.mode === 'create'}
               minLength={8}
               maxLength={72}
               autoComplete="new-password"
@@ -718,13 +772,23 @@ export function UsersPage() {
               onChange={(event) => updateForm('email', event.target.value)}
             />
           </Field>
-          <Field label={t('ဌာန')} htmlFor="user-form-department">
+          <Field
+            label={t('ဌာန')}
+            htmlFor="user-form-department"
+            required={showSectionControls}
+          >
             <select
               id="user-form-department"
               value={form.departmentId}
-              onChange={(event) =>
-                updateForm('departmentId', event.target.value)
-              }
+              onChange={(event) => {
+                const departmentId = event.target.value;
+                setForm((current) => ({
+                  ...current,
+                  departmentId,
+                  sectionId: '',
+                  isResponsibleOfficer: false,
+                }));
+              }}
             >
               <option value="">{COPY.none}</option>
               {departments.map((department) => (
@@ -743,7 +807,15 @@ export function UsersPage() {
               id="user-form-role"
               value={form.roleId}
               required
-              onChange={(event) => updateForm('roleId', event.target.value)}
+              onChange={(event) => {
+                const roleId = event.target.value;
+                setForm((current) => ({
+                  ...current,
+                  roleId,
+                  sectionId: '',
+                  isResponsibleOfficer: false,
+                }));
+              }}
             >
               <option value="">{t('အခန်းကဏ္ဍ ရွေးပါ')}</option>
               {roles.map((role) => (
@@ -753,6 +825,59 @@ export function UsersPage() {
               ))}
             </select>
           </Field>
+          {showSectionControls ? (
+            <>
+              <Field
+                label={t('ဌာနခွဲ (ရွေးချယ်စရာ)')}
+                htmlFor="user-form-section"
+                hint={
+                  !form.departmentId
+                    ? t('ဦးစွာ ဌာန ရွေးချယ်ပါ။')
+                    : t('ဌာနခွဲကို Organization > Section Assignments မှ နောက်ပိုင်းတွင် တာဝန်ခွဲဝေနိုင်ပါသည်။')
+                }
+              >
+                <select
+                  id="user-form-section"
+                  value={form.sectionId}
+                  disabled={!form.departmentId || availableSections.length === 0}
+                  onChange={(event) =>
+                    updateForm('sectionId', event.target.value)
+                  }
+                >
+                  <option value="">{t('ဌာနခွဲ ရွေးပါ (ရွေးချယ်စရာ)')}</option>
+                  {availableSections.map((section) => (
+                    <option value={String(section.id)} key={section.id}>
+                      {`${section.code} — ${section.name}`}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {selectedRoleCode === 'officer' ? (
+                <div className="checkbox-row">
+                  <input
+                    id="user-form-responsible"
+                    type="checkbox"
+                    checked={form.isResponsibleOfficer}
+                    onChange={(event) =>
+                      updateForm('isResponsibleOfficer', event.target.checked)
+                    }
+                  />
+                  <label htmlFor="user-form-responsible">
+                    {t('တာဝန်ခံ အရာရှိအဖြစ် သတ်မှတ်ရန်')}
+                  </label>
+                </div>
+              ) : (
+                <Alert variant="info">
+                  {t('ဝန်ထမ်းများကို ပုံမှန် ဌာနခွဲဝင်အဖြစ် တာဝန်ပေးပါသည်။')}
+                </Alert>
+              )}
+            </>
+          ) : null}
+          {editor?.mode === 'edit' ? (
+            <Alert variant="info">
+              {t('တာဝန်ခွဲဝေမှု ပြင်ဆင်ရန် Organization > Section Assignments ကို အသုံးပြုပါ။')}
+            </Alert>
+          ) : null}
           <Field
             label={COPY.reason}
             htmlFor="user-form-reason"

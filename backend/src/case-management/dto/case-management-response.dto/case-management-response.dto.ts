@@ -1,6 +1,5 @@
 import { SecurityClassification } from '../../../security-classification.enum';
 import {
-  CaseFileCategory,
   CaseFileStatus,
   CasePriority,
   CaseStatus,
@@ -158,6 +157,12 @@ export interface CaseFileDueDateHistoryResponseDto {
   notes: string | null;
 }
 
+/** Status-level UX hints. Authorization is always rechecked by the service. */
+export interface CaseFileWorkflowHintsDto {
+  allowed_status_transitions: CaseFileStatus[];
+  metadata_editable: boolean;
+}
+
 export interface CaseFileResponseDto {
   id: number;
   case_id: number;
@@ -167,7 +172,6 @@ export interface CaseFileResponseDto {
   file_number: string;
   file_name: string;
   description: string | null;
-  category: CaseFileCategory;
   due_date: Date | null;
   due_date_notes: string | null;
   classification: SecurityClassification;
@@ -180,6 +184,7 @@ export interface CaseFileResponseDto {
   archiver: SafeCaseUserDto | null;
   archived_at: Date | null;
   status_history: CaseFileStatusHistoryResponseDto[];
+  workflow: CaseFileWorkflowHintsDto;
   created_at: Date;
   updated_at: Date;
 }

@@ -6,6 +6,7 @@ import { NumberingCounter } from './numbering-counter.entity/numbering-counter.e
 
 const CASE_SCOPE = 'case';
 const CASE_FILE_SCOPE = 'case_file';
+const DOCUMENT_SCOPE = 'document';
 const GLOBAL_OWNER_ID = 0;
 
 export interface CaseNumberAllocation {
@@ -17,6 +18,12 @@ export interface CaseNumberAllocation {
 export interface CaseFileNumberAllocation {
   sequence_no: number;
   file_number: string;
+}
+
+export interface DocumentNumberAllocation {
+  numbering_year: number;
+  sequence_no: number;
+  document_number: string;
 }
 
 /**
@@ -73,6 +80,19 @@ export class NumberingService {
         caseSequenceNo,
         6,
       )}/${this.pad(sequenceNo, 2)}`,
+    };
+  }
+
+  async nextDocumentNumber(
+    at: Date = new Date(),
+  ): Promise<DocumentNumberAllocation> {
+    const year = at.getUTCFullYear();
+    const sequenceNo = await this.reserve(DOCUMENT_SCOPE, year, GLOBAL_OWNER_ID);
+
+    return {
+      numbering_year: year,
+      sequence_no: sequenceNo,
+      document_number: `GDCMS-DOC/${year}/${this.pad(sequenceNo, 6)}`,
     };
   }
 

@@ -60,14 +60,13 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
   "(\"အခြေအနေ\") htmlFor=\"request-status\">": "(\"Status\") htmlFor=\"request-status\">",
   "(\"အမည်\") htmlFor=\"create-section-name\" required>": "(\"Name\") htmlFor=\"create-section-name\" required>",
   "(\"အမှု ID\") htmlFor=\"file-create-case\" required>": "(\"Case ID\") htmlFor=\"file-create-case\" required>",
-  "(\"အမှု စီမံခန့်ခွဲမှု · UI အဆင့် ၃\") title=t(\"အမှုများနှင့် အမှုဖိုင်များ\") description=t(\"အမှုများကို မှတ်ပုံတင်၊ တာဝန်ခွဲဝေ၊ အခြေအနေ ပြောင်းလဲပြီး အမှုဖိုင်များကို ခြေရာခံပါ။ ဝင်ရောက်ခွင့်နှင့် လုပ်ငန်းစဉ် စည်းမျဉ်းအားလုံးကို ဆာဗာမှ အတည်ပြုပါသည်။\") actions=": "(\"Case Management · UI Tier 3\") title=t(\"Cases and Case Files\") description=t(\"Register, assign, change Status, and track Case Files. Access and workflow rules are enforced by the server.\") actions=",
   "(\"အမှု စီမံခန့်ခွဲမှု ကဏ္ဍများ\") />": "(\"Case management sections\") />",
   "(\"အမှု အသေးစိတ် ကဏ္ဍများ\") />": "(\"Case detail sections\") />",
   "(\"အမှုနံပါတ် သို့မဟုတ် ခေါင်းစဉ်\") onChange=": "(\"Case number or title\") onChange=",
   "(\"အမှုနံပါတ်\") htmlFor=\"case-create-number\" required hint=t(\"ထပ်နေသော အမှုနံပါတ် မရနိုင်ပါ။\")>": "(\"Case number\") htmlFor=\"case-create-number\" required hint=t(\"Duplicate case numbers are not allowed.\")>",
   "(\"အမှုဖိုင် အသေးစိတ် ကဏ္ဍများ\") />": "(\"Case File detail sections\") />",
   "(\"အရင် စာမျက်နှာ\") > ‹": "(\"Previous page\") > ‹",
-  "(\"အသက်ဝင်သော ဖိုင်သာ ပြင်ဆင်နိုင်ပါသည်\")>": "(\"Only active files can be edited\")>",
+  "(\"အသက်ဝင်သော ဖိုင်သာ ပြင်ဆင်နိုင်ပါသည်\")>": "(\"Metadata can be edited in working, reopened, and active files\")>",
   "(\"အသုံးပြုသူ ID\") htmlFor=\"dept-assignment-user\" hint=t(\"နယ်နိမိတ်အတွင်း စစ်ထုတ်မှု\")>": "(\"User ID\") htmlFor=\"dept-assignment-user\" hint=t(\"Filtered by scope\")>",
   "(\"အသုံးပြုသူ ID\") htmlFor=\"mapping-user\">": "(\"User ID\") htmlFor=\"mapping-user\">",
   "(\"အသုံးပြုသူ ID\") htmlFor=\"section-assignment-user\">": "(\"User ID\") htmlFor=\"section-assignment-user\">",
@@ -251,6 +250,7 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
   "ဌာနအတွင်း ထူးခြားရမည်။": "Must be unique within the Department.",
   "ဌာနအလိုက် ကြီးကြပ်ရေး": "Department-based oversight",
   "ဌာနအားလုံး": "All Departments",
+  "ဌာနအားလုံးတွင် ထူးခြားရမည်။": "Must be globally unique.",
   "တင်းကြပ်သော YYYY-MM-DD တန်ဖိုးများနှင့် fromDate ≤ toDate။": "Strict YYYY-MM-DD values and fromDate ≤ toDate.",
   "တင်ခြင်း၊ ဗလာနှင့် စာမျက်နှာခွဲ ပုံစံများ အသုံးပြုနိုင်ပါပြီ။": "Submit, empty, and paginated states are available.",
   "တင်သွင်းမှု လမ်းကြောင်းခွဲခြားမှု": "Submission routing",
@@ -359,8 +359,8 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
   "ပိတ်သိမ်းချိန်": "Closed at",
   "ပိတ်သိမ်းထားသော အမှုကို ပြန်လည်ဖွင့်ရန် အကြောင်းပြချက် ထည့်ပါ။": "Enter a reason to reopen a closed Case.",
   "ပိတ်သိမ်းပြီး": "Closed",
-  "ပိတ်သိမ်းပြီး သို့မဟုတ် ပယ်ဖျက်ပြီး အမှုတွင် ဖိုင် ထည့်သွင်း၍ မရပါ။": "Files cannot be added to a closed or cancelled Case.",
-  "ပိတ်သိမ်းပြီး အမှုကို ပြန်လည်ဖွင့်ခြင်းမှသာ နောက်ထပ် လုပ်ဆောင်နိုင်ပါသည်။": "Further action is possible only after reopening the closed Case.",
+  "ပိတ်သိမ်းပြီး သို့မဟုတ် ပယ်ဖျက်ပြီး အမှုတွင် ဖိုင် ထည့်သွင်း၍ မရပါ။": "Files cannot be added to a Cancelled Case.",
+  "ပိတ်သိမ်းပြီး အမှုကို ပြန်လည်ဖွင့်ခြင်းမှသာ နောက်ထပ် လုပ်ဆောင်နိုင်ပါသည်။": "Case-level actions require reopening the closed Case; Case Files remain available.",
   "ပုံမှန်လုပ်ငန်းစဉ်အပြင်": "Outside normal workflow",
   "ပေါင်းစပ်ထားသော မော်ဂျူးများတွင် ဆာဗာ စာမျက်နှာခွဲဖြင့် ဇယားများ ဤနေရာတွင် ပြသပါမည်။": "Tables for integrated modules will appear here with server-side pagination.",
   "ပေါင်းစပ်သည့်အခါ ဤမျက်နှာပြင် ပေးမည့် လုပ်ဆောင်ချက်များ။": "Actions this screen will provide when integrated.",
@@ -421,7 +421,7 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
   "မော်ကွန်း ပြောင်းလဲမှုများကို အခန်းကဏ္ဍ အခြေပြု စည်းမျဉ်းများက ကန့်သတ်ထားပါသည်။": "Archive changes are restricted by Role-based rules.",
   "မော်ကွန်းတင်ခြင်းနှင့် ပြန်လည်ရယူခြင်း နှစ်ခုလုံးကို မှတ်တမ်းတင်ပါသည်။": "Both archiving and retrieval are recorded.",
   "မော်ကွန်းတင်ပြီး": "Archived",
-  "မော်ကွန်းတင်ပြီး ဖိုင်ကို ပြန်လည်အသက်ဝင်စေမှသာ ပြင်ဆင်နိုင်ပါသည်။": "An archived file must be reactivated before editing.",
+  "မော်ကွန်းတင်ပြီး ဖိုင်ကို ပြန်လည်အသက်ဝင်စေမှသာ ပြင်ဆင်နိုင်ပါသည်။": "Archived files must be restored before editing; other working and reopened files can be edited.",
   "မော်ကွန်းတင်သည့်အချိန်": "Archived at",
   "မော်ကွန်းတင်သူ": "Archived by",
   "ယူနစ် အမျိုးအစား": "Unit type",
@@ -564,7 +564,6 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
   "အစိုးရ စာရွက်စာတမ်းနှင့် အမှုကိစ္စ စီမံခန့်ခွဲမှုစနစ်": "Government Document & Case Management System",
   "အဆင့်": "Level",
   "အဆင့် {step}": "Step {step}",
-  "အဆင့် ၃": "Tier 3",
   "အတည်ပြုချက် အထောက်အထား": "Approval evidence",
   "အတည်ပြုထားသော တောင်းဆိုမှု": "Approved request",
   "အတည်ပြုထားသော တောင်းဆိုမှု ID": "Approved request ID",
@@ -592,7 +591,6 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
   "အမှု {p0} အခြေအနေ ပြောင်းလဲရန်": "Change Status of case {p0}",
   "အမှု ID": "Case ID",
   "အမှု ID၊ ဖိုင်အကိုးအကားနှင့် ဖိုင်အမည် လိုအပ်ပါသည်။": "Case ID, file reference, and file name are required.",
-  "အမှု စီမံခန့်ခွဲမှု · UI အဆင့် ၃": "Case Management · UI Tier 3",
   "အမှု စီမံခန့်ခွဲမှု ကဏ္ဍများ": "Case management sections",
   "အမှု တာဝန်ခွဲဝေပြီး": "Case assigned",
   "အမှု တာဝန်ဖယ်ရှားပြီး": "Case assignment removed",
@@ -660,7 +658,7 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
   "အသက်ဝင်စေရန်": "Activate",
   "အသက်ဝင်စေသည့်အခါ ဝန်ထမ်း အင်အား စစ်ဆေးပါသည်": "Staffing is checked on activation",
   "အသက်ဝင်သော ဌာနခွဲအတွက် ဆာဗာမှ နောက်ဆုံး အသက်ဝင်ဝန်ထမ်းကို ထားရှိပေးပြီး ဖယ်ရှားမီ အစားထိုး တာဝန်ခံအရာရှိ လိုအပ်ပါသည်။": "For an active Section, the server keeps the last active staff member and requires a replacement Responsible Officer before removal.",
-  "အသက်ဝင်သော ဖိုင်သာ ပြင်ဆင်နိုင်ပါသည်": "Only active files can be edited",
+  "အသက်ဝင်သော ဖိုင်သာ ပြင်ဆင်နိုင်ပါသည်": "Metadata can be edited in working, reopened, and active files",
   "အသုံးပြုခွင့် သက်တမ်းကုန်ပါသည်။ ထပ်မံဝင်ရောက်ပါ။": "Access token expired. Sign in again.",
   "အသုံးပြုသူ": "User",
   "အသုံးပြုသူ #": "User #",
@@ -833,7 +831,7 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
   "ဖိုင်နံပါတ်": "File number",
   "ဖိုင် အစဉ်နံပါတ်": "File sequence",
   "လုပ်ငန်းစဉ် အခြေအနေ": "Workflow status",
-  "ဖိုင် သတ်မှတ်ရက် (UTC)": "File due date (UTC)",
+  "နောက်ဆုံးရက်": "Due date",
   "သတ်မှတ်ရက် မှတ်တမ်း": "Due-date history",
   "အမျိုးအစားခွဲခြားမှု": "Classification",
   "OCR အခြေအနေ": "OCR status",
@@ -1013,18 +1011,13 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
   "ဖိုင် Download ပြီး": "File downloaded",
   "ဖိုင် Download ရယူရန်": "Download file",
   "ဖိုင် Preview": "File preview",
-  "ဖိုင် Preview ဖွင့်ပြီး": "File preview opened",
   "ဖိုင် Preview — {p0}": "File preview — {p0}",
   "ဖိုင် bytes ကို ခွင့်ပြုချက်ရှိသူသို့သာ backend မှတစ်ဆင့် ပေးပို့ပါသည်။ Preview နှင့် Download ကို သီးခြား စာရင်းစစ် မှတ်တမ်းတင်ပါသည်။":
     "File bytes are served only to authorized users through the backend. Preview and download are audited separately.",
-  "ဖိုင်ကို ခွင့်ပြုချက်စစ်ဆေးပြီး ဖတ်ရှုနိုင်ပါသည်။":
-    "The file is available for viewing after authorization.",
   "ဖိုင်နှင့် အကြောင်းပြချက် လိုအပ်ပါသည်။": "A file and reason are required.",
   "ဖိုင်ရွေးချယ်ရန်": "Choose file",
   "ဖိုင်၊ ခေါင်းစဉ်၊ အမှုဖိုင်နှင့် အကြောင်းပြချက် လိုအပ်ပါသည်။":
     "A file, title, Case File, and reason are required.",
-  "မထည့်ပါက ဆာဗာမှ အလိုအလျောက် သတ်မှတ်ပါသည်။":
-    "The server assigns one automatically if left blank.",
   "မပြောင်းလဲနိုင်သော Version များပါဝင်သော Document မှတ်တမ်းများ။ ဖိုင် bytes ကို backend မှတစ်ဆင့်သာ ရယူပါသည်။":
     "Document records with immutable versions. File bytes are available only through the backend.",
   "မူရင်း Version ကို မထိခိုက်စေဘဲ Version အသစ် သိမ်းဆည်းပြီး ဖြစ်ပါသည်။":
@@ -1059,4 +1052,27 @@ export const GENERATED_EN_TRANSLATIONS: Record<string, string> = {
     "This file type cannot be previewed inline. Download it securely instead.",
   "ဤလုပ်ဆောင်ချက်သည် Document ခေါင်းစဉ်ကိုသာ ပြောင်းလဲပါသည်။ Version များ၏ မူရင်းဖိုင်အမည်၊ storage key နှင့် checksum တို့ ဆက်လက် တည်ရှိပါသည်။":
     "This action changes only the Document title. Version original filenames, storage keys, and checksums remain intact.",
+  "အရာရှိနှင့် ဝန်ထမ်းများအတွက် ဌာန ရွေးချယ်ပါ။":
+    "Select a Department for Officers and Staff.",
+  "အရာရှိနှင့် ဝန်ထမ်းများအတွက် အသက်ဝင်ဌာနခွဲ ရွေးချယ်ပါ။":
+    "Select an active Section for Officers and Staff.",
+  "တာဝန်ခံ အရာရှိသည် အရာရှိ အခန်းကဏ္ဍသာ ဖြစ်ရပါမည်။":
+    "The Responsible Officer must have the Officer role.",
+  "ဦးစွာ ဌာန ရွေးချယ်ပါ။": "Select a Department first.",
+  "အသက်ဝင်ဌာနခွဲများသာ ပြသပါသည်။": "Only active Sections are shown.",
+  "တာဝန်ခံ အရာရှိအဖြစ် သတ်မှတ်ရန်": "Designate as Responsible Officer",
+  "ဝန်ထမ်းများကို ပုံမှန် ဌာနခွဲဝင်အဖြစ် တာဝန်ပေးပါသည်။":
+    "Staff receive ordinary Section membership.",
+  "တာဝန်ခွဲဝေမှု ပြင်ဆင်ရန် Organization > Section Assignments ကို အသုံးပြုပါ။":
+    "Use Organization > Section Assignments to change assignments.",
+  "ဌာနခွဲ ဝန်ထမ်း ပြင်ဆင်ရန်": "Correct Section membership",
+  "ဌာနခွဲ ဝန်ထမ်း တာဝန်ခွဲဝေမှု ပြင်ဆင်ရန်": "Correct Section membership assignments",
+  "ဌာနခွဲ တာဝန်ခွဲဝေမှု ပြင်ဆင်ပြီး": "Section assignments corrected",
+  "တာဝန်ခွဲဝေမှု ပြင်ဆင်ရန်": "Correct assignments",
+  "ဤလုပ်ဆောင်ချက်သည် ရွေးချယ်ထားသော ဌာနခွဲ၏ လက်ရှိ တာဝန်ခွဲဝေမှုများကို အသက်မဝင်စေပြီး အသစ်များကို တစ်ခုတည်းသော ငွေလွှဲမှုအဖြစ် မှတ်တမ်းတင်ပါသည်။ အဟောင်း မှတ်တမ်းများ မဖျက်ပါ။":
+    "This closes the selected Section's current assignments and records the new roster in one transaction. Historical records are not deleted.",
+  "အမည် သို့မဟုတ် အခန်းကဏ္ဍ ရှာဖွေရန်": "Search by name or role",
+  "ရွေးချယ်မည့် အရာရှိနှင့် ဝန်ထမ်းများ": "Officers and Staff to assign",
+  "တူညီသော ဌာနမှ အသက်ဝင်အရာရှိနှင့် ဝန်ထမ်းများသာ ပါဝင်နိုင်ပါသည်။":
+    "Only active Officers and Staff from the same Department can be included.",
 };

@@ -3,16 +3,28 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  Not,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 
 import { AuditService } from '../audit/audit.service';
+import { AssistantSecretaryMapping } from '../assistant-secretary-mappings/assistant-secretary-mapping.entity/assistant-secretary-mapping.entity';
 import { Department } from '../departments/department.entity/department.entity';
 import { Role } from '../roles/role.entity/role.entity';
+import { UserDepartmentAssignment } from '../user-department-assignments/user-department-assignment.entity/user-department-assignment.entity';
+import { UserDepartmentAssignmentsService } from '../user-department-assignments/user-department-assignments.service';
+import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
+import { UserSectionAssignmentsService } from '../user-section-assignments/user-section-assignments.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -20,8 +32,27 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './user.entity';
 
 const USER_AUDIT_ENTITY = 'user';
+const OFFICER = 'officer';
+const STAFF = 'staff';
+const ASSISTANT_SECRETARY = 'assistant_secretary';
 
 type SafeUser = Omit<User, 'password'>;
+
+/** Minimal projection returned by the self-service profile endpoint. */
+type ProfileUser = {
+  id: number;
+  username: string;
+  fullName: string;
+  email: string | null;
+};
+
+function isDuplicateEntryError(error: unknown): boolean {
+  return (
+    error instanceof QueryFailedError &&
+    (error as { driverError?: { code?: string } }).driverError?.code ===
+      'ER_DUP_ENTRY'
+  );
+}
 
 @Injectable()
 export class UsersService {
@@ -30,6 +61,10 @@ export class UsersService {
     private readonly userRepository: Repository<User>,
     private readonly dataSource: DataSource,
     private readonly auditService: AuditService,
+    @Optional()
+    private readonly departmentAssignmentsService?: UserDepartmentAssignmentsService,
+    @Optional()
+    private readonly sectionAssignmentsService?: UserSectionAssignmentsService,
   ) {}
 
   async create(data: CreateUserDto, actorUserId: number): Promise<SafeUser> {
@@ -56,6 +91,29 @@ export class UsersService {
         throw new BadRequestException('Invalid or inactive role');
       }
 
+      const requiresOperationalSection = [OFFICER, STAFF].includes(role.code);
+
+      if (data.isResponsibleOfficer === true && data.sectionId === undefined) {
+        throw new BadRequestException(
+          'A Section is required for a Responsible Officer designation.',
+        );
+      }
+
+      if (
+        data.isResponsibleOfficer === true &&
+        !requiresOperationalSection
+      ) {
+        throw new BadRequestException(
+          'Only an Officer can be assigned as the responsible Officer.',
+        );
+      }
+
+      if (requiresOperationalSection && data.departmentId === undefined) {
+        throw new BadRequestException(
+          'A Department is required for Officers and Staff.',
+        );
+      }
+
       if (data.departmentId !== undefined) {
         const department = await departmentRepository.findOne({
           where: { id: data.departmentId, isActive: true },
@@ -63,6 +121,43 @@ export class UsersService {
 
         if (!department) {
           throw new BadRequestException('Invalid or inactive department');
+        }
+
+        if (!this.departmentAssignmentsService) {
+          throw new BadRequestException(
+            'Department assignment provisioning is unavailable.',
+          );
+        }
+      }
+
+      const hasSectionAssignment = data.sectionId !== undefined;
+
+      // Department and Section memberships are separate assignments. An
+      // Officer or Staff member may be provisioned with a Department only and
+      // receive Section membership later through the correction workflow.
+      if (hasSectionAssignment) {
+        if (data.departmentId === undefined) {
+          throw new BadRequestException(
+            'A Department is required when assigning an initial Section.',
+          );
+        }
+
+        if (!requiresOperationalSection) {
+          throw new BadRequestException(
+            'Only Officers and Staff can be assigned to an operational Section.',
+          );
+        }
+
+        if (data.isResponsibleOfficer && role.code !== OFFICER) {
+          throw new BadRequestException(
+            'Only an Officer can be assigned as the responsible Officer.',
+          );
+        }
+
+        if (!this.sectionAssignmentsService) {
+          throw new BadRequestException(
+            'Section assignment provisioning is unavailable.',
+          );
         }
       }
 
@@ -76,6 +171,36 @@ export class UsersService {
       });
 
       const savedUser = await userRepository.save(user);
+
+      if (data.departmentId !== undefined) {
+        // Provision the Department ledger and the users.departmentId pointer
+        // together. A later Section failure rolls this row back as well.
+        await this.departmentAssignmentsService!.assign(
+          {
+            userId: savedUser.id,
+            departmentId: data.departmentId,
+            reason: data.reason,
+            actorUserId,
+          },
+          manager,
+        );
+      }
+
+      if (hasSectionAssignment) {
+        // The assignment service validates the same Department, active role,
+        // one-active-assignment, and Responsible Officer uniqueness rules in
+        // this same transaction. Any failure rolls back the user creation.
+        await this.sectionAssignmentsService!.assignInitial(
+          {
+            userId: savedUser.id,
+            sectionId: data.sectionId!,
+            isResponsibleOfficer: data.isResponsibleOfficer ?? false,
+            reason: data.reason,
+            actorUserId,
+          },
+          manager,
+        );
+      }
 
       await this.auditService.createCritical(
         {
@@ -242,6 +367,7 @@ export class UsersService {
 
       const { reason, password, ...profileData } = data;
       const updates: Partial<User> = { ...profileData };
+      let newRoleCode: string | null = null;
 
       if (updates.username && updates.username !== user.username) {
         const existingUser = await userRepository.findOne({
@@ -280,6 +406,8 @@ export class UsersService {
         if (!newRole) {
           throw new BadRequestException('Invalid or inactive role');
         }
+
+        newRoleCode = newRole.code;
       }
 
       if (updates.departmentId !== undefined) {
@@ -290,6 +418,35 @@ export class UsersService {
         if (!department) {
           throw new BadRequestException('Invalid or inactive department');
         }
+      }
+
+      const roleChanged =
+        updates.roleId !== undefined &&
+        Number(updates.roleId) !== Number(user.roleId);
+      const departmentChanged =
+        updates.departmentId !== undefined &&
+        Number(updates.departmentId) !== Number(user.departmentId ?? 0);
+
+      await this.validateProfileAssignmentConflicts(manager, user, {
+        roleId: updates.roleId,
+        roleCode: newRoleCode,
+        departmentId: updates.departmentId,
+      });
+
+      if (roleChanged || departmentChanged) {
+        const resultingRoleCode =
+          newRoleCode ?? (await this.getRoleCode(manager, user.roleId));
+        const resultingDepartmentId =
+          updates.departmentId !== undefined
+            ? updates.departmentId
+            : user.departmentId;
+
+        await this.assertOperationalAssignmentInvariants(
+          manager,
+          user.id,
+          resultingRoleCode,
+          resultingDepartmentId,
+        );
       }
 
       if (password) {
@@ -352,6 +509,34 @@ export class UsersService {
         }
       }
 
+      if (role && [OFFICER, STAFF].includes(role.code)) {
+        const activeSectionAssignment = await this.findActiveSectionAssignment(
+          manager,
+          user.id,
+        );
+        const activeDepartmentAssignment =
+          await this.findActiveDepartmentAssignment(manager, user.id);
+
+        if (activeSectionAssignment || activeDepartmentAssignment) {
+          throw new BadRequestException(
+            'End the active Department and Section assignments before deactivating this user.',
+          );
+        }
+      }
+
+      if (role?.code === ASSISTANT_SECRETARY) {
+        const activeMapping = await this.findActiveAssistantSecretaryMapping(
+          manager,
+          user.id,
+        );
+
+        if (activeMapping) {
+          throw new BadRequestException(
+            'End the active Assistant Secretary mapping before deactivating this user.',
+          );
+        }
+      }
+
       user.isActive = false;
       const savedUser = await userRepository.save(user);
 
@@ -383,6 +568,14 @@ export class UsersService {
       const userRepository = manager.getRepository(User);
       const user = await this.getUserOrFail(userRepository, id);
       const oldValues = this.userSnapshot(user);
+      const roleCode = await this.getRoleCode(manager, user.roleId);
+
+      await this.assertOperationalAssignmentInvariants(
+        manager,
+        user.id,
+        roleCode,
+        user.departmentId,
+      );
 
       user.isActive = true;
       const savedUser = await userRepository.save(user);
@@ -404,15 +597,28 @@ export class UsersService {
     });
   }
 
-  async updateProfile(id: number, data: UpdateProfileDto): Promise<SafeUser> {
+  async updateProfile(
+    id: number,
+    data: UpdateProfileDto,
+  ): Promise<ProfileUser> {
+    const hasFullName = data.fullName !== undefined;
+    const hasEmail = data.email !== undefined;
+    const hasPassword = data.password !== undefined;
+
+    if (!hasFullName && !hasEmail && !hasPassword) {
+      throw new BadRequestException(
+        'Provide at least one profile field to update.',
+      );
+    }
+
     return this.dataSource.transaction(async (manager) => {
       const userRepository = manager.getRepository(User);
       const user = await this.getUserOrFail(userRepository, id);
       const oldValues = this.userSnapshot(user);
 
-      if (data.email && data.email !== user.email) {
+      if (hasEmail && data.email !== user.email) {
         const existingEmail = await userRepository.findOne({
-          where: { email: data.email },
+          where: { email: data.email, id: Not(id) },
         });
 
         if (existingEmail) {
@@ -420,8 +626,25 @@ export class UsersService {
         }
       }
 
-      Object.assign(user, data);
-      const savedUser = await userRepository.save(user);
+      if (hasFullName) {
+        user.fullName = data.fullName!;
+      }
+      if (hasEmail) {
+        user.email = data.email!;
+      }
+      if (hasPassword) {
+        user.password = await bcrypt.hash(data.password!, 12);
+      }
+
+      let savedUser: User;
+      try {
+        savedUser = await userRepository.save(user);
+      } catch (error) {
+        if (isDuplicateEntryError(error)) {
+          throw new ConflictException('Email already exists');
+        }
+        throw error;
+      }
 
       await this.auditService.createCritical(
         {
@@ -429,14 +652,21 @@ export class UsersService {
           action: 'USER_PROFILE_UPDATED',
           entity_type: USER_AUDIT_ENTITY,
           entity_id: savedUser.id,
-          description: 'Account holder updated profile details.',
+          description: hasPassword
+            ? 'Account holder updated profile details and password.'
+            : 'Account holder updated profile details.',
           old_values: oldValues,
           new_values: this.userSnapshot(savedUser),
         },
         manager,
       );
 
-      return this.toSafeUser(savedUser);
+      return {
+        id: savedUser.id,
+        username: savedUser.username,
+        fullName: savedUser.fullName,
+        email: savedUser.email ?? null,
+      };
     });
   }
 
@@ -486,6 +716,218 @@ export class UsersService {
         message: 'Password changed successfully',
       };
     });
+  }
+
+  private async getRoleCode(
+    manager: EntityManager,
+    roleId: number,
+  ): Promise<string> {
+    const role = await manager.getRepository(Role).findOne({
+      where: { id: roleId },
+    });
+
+    if (!role) {
+      throw new BadRequestException('Invalid or inactive role');
+    }
+
+    return role.code;
+  }
+
+  /**
+   * Officers and Staff are only valid when both ledgers agree with the user's
+   * Department pointer. This is enforced on create, on Role/Department profile
+   * edits, and on reactivation; external provisioning deliberately creates an
+   * inactive Officer so activation remains the final authority.
+   */
+  private async assertOperationalAssignmentInvariants(
+    manager: EntityManager,
+    userId: number,
+    roleCode: string,
+    departmentId: number | null | undefined,
+  ): Promise<void> {
+    if (![OFFICER, STAFF].includes(roleCode)) {
+      return;
+    }
+
+    const departmentAssignment = await this.findActiveDepartmentAssignment(
+      manager,
+      userId,
+    );
+
+    if (!departmentAssignment) {
+      throw new BadRequestException(
+        'An active Department assignment is required for Officers and Staff.',
+      );
+    }
+
+    if (
+      departmentId === undefined ||
+      departmentId === null ||
+      Number(departmentAssignment.department_id) !== Number(departmentId)
+    ) {
+      throw new BadRequestException(
+        'The active Department assignment must match the user Department.',
+      );
+    }
+
+    const sectionAssignment = await this.findActiveSectionAssignment(
+      manager,
+      userId,
+    );
+
+    if (!sectionAssignment || sectionAssignment.section?.is_active === false) {
+      throw new BadRequestException(
+        'An active Section is required for Officers and Staff.',
+      );
+    }
+
+    if (
+      Number(sectionAssignment.section?.department_id ?? 0) !==
+      Number(departmentId)
+    ) {
+      throw new BadRequestException(
+        'The active Section must belong to the assigned Department.',
+      );
+    }
+  }
+
+  /**
+   * Profile edits are not assignment corrections. Reject Role/Department
+   * changes that would contradict active ledger state instead of silently
+   * rewriting assignment history.
+   */
+  private async validateProfileAssignmentConflicts(
+    manager: EntityManager,
+    user: User,
+    changes: {
+      roleId?: number;
+      roleCode?: string | null;
+      departmentId?: number | null;
+    },
+  ): Promise<void> {
+    const roleChanged =
+      changes.roleId !== undefined && Number(changes.roleId) !== Number(user.roleId);
+    const departmentChanged =
+      changes.departmentId !== undefined &&
+      Number(changes.departmentId ?? 0) !== Number(user.departmentId ?? 0);
+
+    if (!roleChanged && !departmentChanged) {
+      return;
+    }
+
+    const sectionAssignment = await this.findActiveSectionAssignment(
+      manager,
+      user.id,
+    );
+    const departmentAssignment = await this.findActiveDepartmentAssignment(
+      manager,
+      user.id,
+    );
+    const mapping = await this.findActiveAssistantSecretaryMapping(
+      manager,
+      user.id,
+    );
+
+    if (roleChanged) {
+      const roleCode = changes.roleCode ?? null;
+
+      if (
+        sectionAssignment &&
+        roleCode !== OFFICER &&
+        roleCode !== STAFF
+      ) {
+        throw new BadRequestException(
+          'End or correct the active Section assignment before changing to a non-operational Role.',
+        );
+      }
+
+      if (sectionAssignment?.is_responsible_officer && roleCode !== OFFICER) {
+        throw new BadRequestException(
+          'A Responsible Officer assignment requires the Officer Role. Correct it before changing Role.',
+        );
+      }
+
+      if (mapping && roleCode !== ASSISTANT_SECRETARY) {
+        throw new BadRequestException(
+          'End the active Assistant Secretary mapping before changing Role.',
+        );
+      }
+
+      if (roleCode === ASSISTANT_SECRETARY && sectionAssignment) {
+        throw new BadRequestException(
+          'End the active Section assignment before changing to the Assistant Secretary Role.',
+        );
+      }
+    }
+
+    if (departmentChanged) {
+      const targetDepartmentId = Number(changes.departmentId ?? 0);
+
+      if (
+        departmentAssignment &&
+        Number(departmentAssignment.department_id) !== targetDepartmentId
+      ) {
+        throw new BadRequestException(
+          'Use the Department assignment transfer workflow to change the active Department.',
+        );
+      }
+
+      if (
+        sectionAssignment &&
+        Number(sectionAssignment.section?.department_id ?? 0) !==
+          targetDepartmentId
+      ) {
+        throw new BadRequestException(
+          'Correct the active Section assignment before changing Department.',
+        );
+      }
+
+      if (
+        mapping &&
+        Number(mapping.department_id) !== targetDepartmentId
+      ) {
+        throw new BadRequestException(
+          'Reassign the Assistant Secretary mapping before changing Department.',
+        );
+      }
+    }
+  }
+
+  private async findActiveSectionAssignment(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<UserSectionAssignment | null> {
+    return manager
+      .getRepository(UserSectionAssignment)
+      .createQueryBuilder('assignment')
+      .leftJoinAndSelect('assignment.section', 'section')
+      .where('assignment.user_id = :userId', { userId })
+      .andWhere('assignment.end_date IS NULL')
+      .getOne();
+  }
+
+  private async findActiveDepartmentAssignment(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<UserDepartmentAssignment | null> {
+    return manager
+      .getRepository(UserDepartmentAssignment)
+      .createQueryBuilder('assignment')
+      .where('assignment.user_id = :userId', { userId })
+      .andWhere('assignment.end_date IS NULL')
+      .getOne();
+  }
+
+  private async findActiveAssistantSecretaryMapping(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<AssistantSecretaryMapping | null> {
+    return manager
+      .getRepository(AssistantSecretaryMapping)
+      .createQueryBuilder('mapping')
+      .where('mapping.user_id = :userId', { userId })
+      .andWhere('mapping.end_date IS NULL')
+      .getOne();
   }
 
   private async getUserOrFail(

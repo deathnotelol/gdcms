@@ -685,6 +685,36 @@ export class DocumentAccessService {
     return caseRecord;
   }
 
+  /**
+   * BD-5: documents may link under operational and closed Cases, but never
+   * under a cancelled Case. This is deliberately separate from getActiveCase()
+   * so submission and other operational workflows keep their stricter rule.
+   * Organizational scope and classification checks remain the caller's
+   * responsibility, exactly as for getActiveCase().
+   */
+  async getCaseForDocumentLinking(
+    manager: EntityManager,
+    caseId: number,
+  ): Promise<Case> {
+    const caseRecord = await manager.getRepository(Case).findOne({
+      where: { id: caseId },
+    });
+
+    const linkableStatuses: CaseStatus[] = [
+      CaseStatus.OPEN,
+      CaseStatus.IN_PROGRESS,
+      CaseStatus.ON_HOLD,
+      CaseStatus.REOPENED,
+      CaseStatus.CLOSED,
+    ];
+
+    if (!caseRecord || !linkableStatuses.includes(caseRecord.status)) {
+      throw new NotFoundException('Linkable Case not found.');
+    }
+
+    return caseRecord;
+  }
+
   async getActiveCaseFile(
     manager: EntityManager,
     caseFileId: number,
@@ -734,6 +764,10 @@ export class DocumentAccessService {
    * Validates that a target User/Department/Section/Case combination is active
    * and mutually consistent. It does not apply the caller's read scope; callers
    * must still assert write scope on the affected resource.
+   *
+   * The default Case policy is unchanged (Active only). Document linking opts
+   * into the BD-5 policy so a closed parent Case remains linkable while
+   * submissions and other workflows continue to reject closed/cancelled Cases.
    */
   async validateRoutingTarget(
     manager: EntityManager,
@@ -743,6 +777,7 @@ export class DocumentAccessService {
       caseId?: number | null;
       assigneeId?: number | null;
     },
+    options: { casePolicy?: 'active' | 'document-linking' } = {},
   ): Promise<{
     departmentId: number | null;
     sectionId: number | null;
@@ -755,7 +790,10 @@ export class DocumentAccessService {
     const assigneeId = target.assigneeId ?? null;
 
     if (caseId !== null) {
-      const caseRecord = await this.getActiveCase(manager, caseId);
+      const caseRecord =
+        options.casePolicy === 'document-linking'
+          ? await this.getCaseForDocumentLinking(manager, caseId)
+          : await this.getActiveCase(manager, caseId);
 
       if (departmentId === null) {
         departmentId = caseRecord.department_id;

@@ -14,16 +14,27 @@ import {
   ScopeNote,
   UserPicker,
 } from '../../components/organization/OrganizationBits';
-import { HistoryToolbar } from '../../components/organization/HistoryToolbar';
+import { DateRangeFilter } from '../../components/organization/DateRangeFilter';
+import {
+  HistoryPagingFields,
+  HistoryToolbar,
+} from '../../components/organization/HistoryToolbar';
+import {
+  QuickSearchField,
+  directoryUserLabel,
+  filterChip,
+  matchesQuickSearch,
+} from '../../components/organization/ProgressiveFilters';
 import {
   ConfirmDialog,
   DataTable,
   ErrorNotice,
   Field,
   Modal,
-  PageHeader,
   Pagination,
+  RowActions,
   TableSkeleton,
+  type ActionItem,
 } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useAction } from '../../hooks/useAction';
@@ -55,6 +66,7 @@ export function MappingsPanel({ directory }: { directory: OrganizationDirectory 
   const isAdmin = hasRole('system_administrator');
   const { busy, error: actionError, run, clearError } = useAction();
 
+  const [search, setSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
@@ -72,6 +84,10 @@ export function MappingsPanel({ directory }: { directory: OrganizationDirectory 
     reason: '',
     notes: '',
   });
+
+  const eligibleMappingUsers = users.filter(
+    (user) => user.isActive && user.roleCode === 'assistant_secretary',
+  );
 
   const dateRange = validateDateRange({ fromDate, toDate });
   const query = {
@@ -100,6 +116,29 @@ export function MappingsPanel({ directory }: { directory: OrganizationDirectory 
     query,
   );
 
+  const visibleData = search.trim()
+    ? data.filter((row) =>
+        matchesQuickSearch(
+          [
+            userLabel(row.user),
+            userSubLabel(row.user),
+            departmentLabel(row.department, row.department_id),
+            row.change_reason,
+            row.notes,
+            row.mapping_source,
+            row.start_date,
+            row.end_date,
+          ],
+          search,
+        ),
+      )
+    : data;
+
+  const selectedUser = users.find((user) => String(user.id) === userId);
+  const selectedDepartment = departments.find(
+    (department) => String(department.id) === departmentId,
+  );
+
   function openAction(kind: Exclude<ActionKind, null>, row?: AssistantSecretaryMapping): void {
     clearError();
     setAction(kind);
@@ -107,7 +146,7 @@ export function MappingsPanel({ directory }: { directory: OrganizationDirectory 
     setForm({
       userId: row ? String(row.user_id) : '',
       departmentId: '',
-        reason: '',
+      reason: '',
       notes: '',
     });
   }
@@ -179,91 +218,170 @@ export function MappingsPanel({ directory }: { directory: OrganizationDirectory 
 
   return (
     <>
-      <PageHeader
-        eyebrow={t("ဖွဲ့စည်းပုံ အဆင့် 2")}
-        title={t("လက်ထောက်အတွင်းရေးမှူး သတ်မှတ်မှုများ")}
-        description={t("စီမံအုပ်ချုပ်ရေး သတ်မှတ်ခြင်း၊ ပြန်လည်သတ်မှတ်ခြင်းနှင့် ဆုံးသပ်ခြင်းတို့ ပါဝင်သော ဌာန သတ်မှတ်မှု မှတ်တမ်း။")}
-        actions={
-          isAdmin ? (
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => openAction('create')}
-            >
-              {t("လက်ထောက်အတွင်းရေးမှူး သတ်မှတ်ရန်")}</button>
-          ) : undefined
-        }
-      />
+      {isAdmin ? (
+        <div className="org-panel-actions">
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={() => openAction('create')}
+          >
+            {t("လက်ထောက်အတွင်းရေးမှူး သတ်မှတ်ရန်")}
+          </button>
+        </div>
+      ) : null}
 
-      <ScopeNote>
+      <ScopeNote variant="workspace">
         {t("လက်ထောက်အတွင်းရေးမှူး 1 ဦးနှင့် ဌာန 1 ဌာနအတွက် အသက်ဝင်သော သတ်မှတ်မှု 1 ခုသာ ခွင့်ပြုပါသည်။ ပစ်မှတ်အသုံးပြုသူသည် လက်ထောက်အတွင်းရေးမှူး အခန်းကဏ္ဍ ရှိရမည်ဖြစ်ပြီး ကွဲလွဲသော တာဝန်ခွဲဝေမှု မှတ်တမ်းများကို ဆာဗာမှ ငြင်းပယ်ပါသည်။")}</ScopeNote>
 
       <HistoryToolbar
-        fromDate={fromDate}
-        toDate={toDate}
-        onDateChange={(range) => {
-          setFromDate(range.fromDate);
-          setToDate(range.toDate);
-        }}
-        onDateReset={() => {
+        search={
+          <QuickSearchField
+            id="mapping-search"
+            value={search}
+            onChange={(value) => setSearch(value)}
+          />
+        }
+        quickFilters={
+          <DepartmentPicker
+            id="mapping-department"
+            label={t("ဌာန")}
+            value={departmentId}
+            onChange={(value) => {
+              setPage(1);
+              setDepartmentId(value);
+            }}
+            departments={departments}
+            placeholder={t("ဌာနအားလုံး")}
+            disabled={mine}
+          />
+        }
+        advancedFilters={
+          <>
+            <DateRangeFilter
+              idPrefix="history-range"
+              fromDate={fromDate}
+              toDate={toDate}
+              onChange={(range) => {
+                setPage(1);
+                setFromDate(range.fromDate);
+                setToDate(range.toDate);
+              }}
+              onReset={() => {
+                setPage(1);
+                setFromDate('');
+                setToDate('');
+              }}
+            />
+            <UserPicker
+              id="mapping-user"
+              label={t("ဆိုင်ရာ အသုံးပြုသူ")}
+              value={userId}
+              onChange={(value) => {
+                setPage(1);
+                setUserId(value);
+              }}
+              users={users}
+              disabled={mine}
+            />
+            <HistoryPagingFields
+              page={page}
+              limit={limit}
+              onPageChange={setPage}
+              onLimitChange={setLimit}
+            />
+          </>
+        }
+        activeFilters={[
+          filterChip('search', t("ရှာဖွေရန်"), search, () => setSearch('')),
+          filterChip(
+            'mine',
+            t("ကျွန်ုပ်၏ မှတ်တမ်း"),
+            mine ? t("ဟုတ်ပါသည်") : '',
+            () => {
+              setPage(1);
+              setMine(false);
+            },
+          ),
+          filterChip(
+            'dates',
+            t("ရက်စွဲများ"),
+            [fromDate, toDate].filter(Boolean).join(' – '),
+            () => {
+              setPage(1);
+              setFromDate('');
+              setToDate('');
+            },
+          ),
+          mine
+            ? null
+            : filterChip(
+                'user',
+                t("ဆိုင်ရာ အသုံးပြုသူ"),
+                directoryUserLabel(selectedUser, userId),
+                () => {
+                  setPage(1);
+                  setUserId('');
+                },
+              ),
+          mine
+            ? null
+            : filterChip(
+                'department',
+                t("ဌာန"),
+                selectedDepartment
+                  ? departmentLabel(selectedDepartment, null)
+                  : departmentId,
+                () => {
+                  setPage(1);
+                  setDepartmentId('');
+                },
+              ),
+        ]}
+        onClearAll={() => {
+          setPage(1);
+          setLimit(20);
+          setSearch('');
+          setMine(false);
           setFromDate('');
           setToDate('');
+          setUserId('');
+          setDepartmentId('');
         }}
-        page={page}
-        limit={limit}
-        onPageChange={setPage}
-        onLimitChange={setLimit}
+        onResetAdvanced={() => {
+          setPage(1);
+          setLimit(20);
+          setFromDate('');
+          setToDate('');
+          setUserId('');
+        }}
         mine={mine}
-        onMineChange={setMine}
-      >
-        <UserPicker
-          id="mapping-user"
-          label={t("ဆိုင်ရာ အသုံးပြုသူ")}
-          value={userId}
-          onChange={(value) => {
-            setPage(1);
-            setUserId(value);
-          }}
-          users={users}
-          disabled={mine}
-        />
-        <Field label={t("ဌာန")} htmlFor="mapping-department">
-          <select
-            id="mapping-department"
-            value={departmentId}
-            onChange={(event) => {
-              setPage(1);
-              setDepartmentId(event.target.value);
-            }}
-            disabled={mine || departments.length === 0}
-          >
-            <option value="">{t("ဌာနအားလုံး")}</option>
-            {departments.map((department) => (
-              <option value={String(department.id)} key={department.id}>
-                {department.code} — {department.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </HistoryToolbar>
+        onMineChange={(next) => {
+          setPage(1);
+          setMine(next);
+        }}
+      />
 
-      <ErrorNotice error={error} onRetry={reload} />
+      <ErrorNotice error={error} onRetry={reload} variant="workspace" />
 
       <PageSection
+        variant="workspace"
         title={t("သတ်မှတ်မှု မှတ်တမ်း")}
         subtitle={t("ရင်းမြစ်တန်ဖိုးများဖြင့် ကနဦး သတ်မှတ်မှု၊ အတည်ပြုထားသော တောင်းဆိုမှုနှင့် စီမံအုပ်ချုပ်ရေး ပြင်ဆင်ချက်တို့ကို ခွဲခြားပြသပါသည်။")}
       >
         {loading ? (
-          <TableSkeleton rows={6} columns={6} />
+          <TableSkeleton rows={5} columns={5} variant="workspace" />
         ) : (
           <>
             <DataTable
+              variant="workspace"
               rowKey={(row) => row.id}
-              data={data}
+              data={visibleData}
               columns={[
                 {
                   key: 'user',
                   header: t("လက်ထောက်အတွင်းရေးမှူး"),
+                  dataLabel: t("လက်ထောက်အတွင်းရေးမှူး"),
+                  width: '21%',
                   render: (row) => (
                     <div className="cell-stack">
                       <strong>{userLabel(row.user)}</strong>
@@ -274,37 +392,34 @@ export function MappingsPanel({ directory }: { directory: OrganizationDirectory 
                 {
                   key: 'department',
                   header: t("ဌာန"),
+                  dataLabel: t("ဌာန"),
+                  width: '18%',
                   render: (row) => departmentLabel(row.department, row.department_id),
                 },
                 {
                   key: 'status',
                   header: t("အခြေအနေ"),
-                  render: (row) => <ActiveBadge active={row.is_active} />,
-                },
-                {
-                  key: 'source',
-                  header: t("ရင်းမြစ်"),
+                  dataLabel: t("အခြေအနေ"),
+                  width: '23%',
                   render: (row) => (
-                    <AssignmentSourceBadge source={row.mapping_source} />
+                    <div className="cell-badges">
+                      <ActiveBadge active={row.is_active} />
+                      <AssignmentSourceBadge source={row.mapping_source} />
+                    </div>
                   ),
                 },
                 {
-                  key: 'dates',
-                  header: t("စတင် / ဆုံး (MMT)"),
+                  key: 'details',
+                  header: t("ရက်စွဲနှင့် မှတ်ချက်"),
+                  dataLabel: t("ရက်စွဲနှင့် မှတ်ချက်"),
+                  width: '28%',
+                  title: (row) => [row.change_reason, row.notes].filter(Boolean).join(' · ') || undefined,
                   render: (row) => (
                     <div className="cell-stack">
                       <span>{formatUtcDate(row.start_date)}</span>
                       <span className="cell-muted">
                         {row.end_date ? formatUtcDate(row.end_date) : t("ဆုံးရက် မရှိပါ")}
                       </span>
-                    </div>
-                  ),
-                },
-                {
-                  key: 'reason',
-                  header: t("အကြောင်းပြချက် / မှတ်ချက်"),
-                  render: (row) => (
-                    <div className="cell-stack">
                       <span className="cell-clamp">{row.change_reason}</span>
                       {row.notes ? (
                         <span className="cell-muted cell-clamp">{row.notes}</span>
@@ -315,34 +430,35 @@ export function MappingsPanel({ directory }: { directory: OrganizationDirectory 
                 {
                   key: 'actions',
                   header: t("လုပ်ဆောင်ချက်များ"),
+                  dataLabel: '',
                   align: 'right',
-                  render: (row) => (
-                    <div className="record-actions record-actions-right">
-                      <button
-                        type="button"
-                        className="button button-ghost button-small"
-                        onClick={() => openDetail(row)}
-                        disabled={detailLoading}
-                      >
-                        {t("ကြည့်ရှုရန်")}</button>
-                      {isAdmin && row.is_active ? (
-                        <>
-                          <button
-                            type="button"
-                            className="button button-ghost button-small"
-                            onClick={() => openAction('reassign', row)}
-                          >
-                            {t("ပြန်လည်သတ်မှတ်ရန်")}</button>
-                          <button
-                            type="button"
-                            className="button button-ghost button-small"
-                            onClick={() => openAction('end', row)}
-                          >
-                            {t("ဆုံးသပ်ရန်")}</button>
-                        </>
-                      ) : null}
-                    </div>
-                  ),
+                  width: '10%',
+                  render: (row) => {
+                    const actions: ActionItem[] = [
+                      {
+                        label: t("ကြည့်ရှုရန်"),
+                        icon: 'eye',
+                        tone: 'view',
+                        onClick: () => openDetail(row),
+                        disabled: detailLoading,
+                      },
+                    ];
+                    if (isAdmin && row.is_active) {
+                      actions.push(
+                        {
+                          label: t("ပြန်လည်သတ်မှတ်ရန်"),
+                          tone: 'primary',
+                          onClick: () => openAction('reassign', row),
+                        },
+                        {
+                          label: t("ဆုံးသပ်ရန်"),
+                          tone: 'danger',
+                          onClick: () => openAction('end', row),
+                        },
+                      );
+                    }
+                    return <RowActions items={actions} visibleCount={1} />;
+                  },
                 },
               ]}
               emptyTitle={t("သတ်မှတ်မှု မတွေ့ပါ")}
@@ -352,6 +468,7 @@ export function MappingsPanel({ directory }: { directory: OrganizationDirectory 
               pagination={pagination}
               onPageChange={setPage}
               disabled={loading}
+              variant="workspace"
             />
           </>
         )}
@@ -392,7 +509,7 @@ export function MappingsPanel({ directory }: { directory: OrganizationDirectory 
             id="mapping-action-user"
             value={form.userId}
             onChange={(value) => setForm((current) => ({ ...current, userId: value }))}
-            users={users}
+            users={eligibleMappingUsers}
             required
             hint={t("လက်ထောက်အတွင်းရေးမှူး အခန်းကဏ္ဍ ရှိရမည်။")}
           />

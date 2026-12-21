@@ -13,6 +13,8 @@ export interface SafeAssignmentUserDto {
   email: string | null;
   departmentId: number | null;
   roleCode: string | null;
+  /** Safe active-status flag used by Case assignee eligibility UIs. */
+  is_active: boolean;
 }
 
 export interface SafeAssignmentSectionDto {

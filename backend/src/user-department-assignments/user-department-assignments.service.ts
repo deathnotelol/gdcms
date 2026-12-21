@@ -565,16 +565,24 @@ export class UserDepartmentAssignmentsService {
         assignment.user_id,
       );
 
-      if (
-        activeSectionAssignment &&
-        Number(activeSectionAssignment.section?.department_id) ===
-          Number(department.id)
-      ) {
+      if (activeSectionAssignment) {
         throw new BadRequestException(
-          'End the user\'s Section assignment in this Department before ending the Department assignment.',
+          'End or correct the user\'s active Section assignment before ending the Department assignment.',
         );
       }
 
+      const assignedUser = await manager
+        .getRepository(User)
+        .createQueryBuilder('user')
+        .setLock('pessimistic_write')
+        .where('user.id = :userId', { userId: assignment.user_id })
+        .getOne();
+
+      if (!assignedUser) {
+        throw new NotFoundException('User not found.');
+      }
+
+      const previousDepartmentId = assignedUser.departmentId ?? null;
       const endedAt = new Date();
       // Capture the pre-change state before mutating the in-memory entity.
       const oldValues = this.assignmentSnapshot(assignment, department);
@@ -595,6 +603,31 @@ export class UserDepartmentAssignmentsService {
 
       assignment.end_date = endedAt;
 
+      // `users.departmentId` is a convenience pointer, not the source of
+      // truth. Reconcile it to the remaining active Department assignment (or
+      // clear it when none remains) in the same transaction so an unassigned
+      // user cannot retain a stale Department scope.
+      const remainingActiveAssignment = await manager
+        .getRepository(UserDepartmentAssignment)
+        .createQueryBuilder('assignment')
+        .where('assignment.user_id = :userId', { userId: assignment.user_id })
+        .andWhere('assignment.end_date IS NULL')
+        .orderBy('assignment.start_date', 'DESC')
+        .getOne();
+      const reconciledDepartmentId = remainingActiveAssignment
+        ? remainingActiveAssignment.department_id ?? null
+        : null;
+
+      if (previousDepartmentId !== reconciledDepartmentId) {
+        await manager
+          .getRepository(User)
+          .update(
+            { id: assignment.user_id },
+            { departmentId: reconciledDepartmentId },
+          );
+        assignedUser.departmentId = reconciledDepartmentId;
+      }
+
       await this.auditService.createCritical(
         {
           user_id: actor.id,
@@ -612,6 +645,8 @@ export class UserDepartmentAssignmentsService {
             reason: input.reason.trim(),
             assigned_by: actor.id,
             assignment_request_id: input.assignmentRequestId ?? null,
+            user_department_id_before: previousDepartmentId,
+            user_department_id_after: assignedUser.departmentId ?? null,
           },
         },
         manager,

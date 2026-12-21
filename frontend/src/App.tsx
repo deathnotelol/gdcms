@@ -3,22 +3,49 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { RequireAuth } from './components/RequireAuth';
 import { useAuth } from './context/AuthContext';
-import { rolesForPath } from './lib/navigation';
+import {
+  getLandingPathForRole,
+  ORGANIZATION_SECTION_ROLE_CODES,
+  rolesForPath,
+} from './lib/navigation';
 import { AccessDeniedPage } from './pages/AccessDeniedPage';
 import { ArchivePage } from './pages/archive/ArchivePage';
+import { AssignmentRequestsPage } from './pages/organization/AssignmentRequestsPage';
+import { AssistantSecretaryMappingsPage } from './pages/organization/AssistantSecretaryMappingsPage';
+import { CaseDetailPage } from './pages/cases/CaseDetailPage';
+import { CaseFilesPage } from './pages/cases/CaseFilesPage';
 import { CasesPage } from './pages/cases/CasesPage';
+import { CaseTypesPage } from './pages/cases/CaseTypesPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { DepartmentAssignmentsPage } from './pages/organization/DepartmentAssignmentsPage';
+import { DepartmentsSectionsPage } from './pages/organization/DepartmentsSectionsPage';
 import { DocumentsPage } from './pages/documents/DocumentsPage';
 import { LoginPage } from './pages/LoginPage';
 import { OrganizationPage } from './pages/organization/OrganizationPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { SectionAssignmentsPage } from './pages/organization/SectionAssignmentsPage';
 import { RolesPage } from './pages/roles/RolesPage';
 import { SubmissionsPage } from './pages/submissions/SubmissionsPage';
 import { UsersPage } from './pages/users/UsersPage';
 
 function GuestOnly({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
-  return session ? <Navigate to="/dashboard" replace /> : children;
+  return session ? (
+    <Navigate to={getLandingPathForRole(session.user.roleCode)} replace />
+  ) : (
+    children
+  );
+}
+
+function RoleLandingRedirect() {
+  const { session } = useAuth();
+  return (
+    <Navigate
+      to={getLandingPathForRole(session?.user.roleCode)}
+      replace
+    />
+  );
 }
 
 export default function App() {
@@ -35,7 +62,14 @@ export default function App() {
 
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route
+            element={
+              <RequireAuth allowRoles={rolesForPath('/dashboard')} />
+            }
+          >
+            <Route path="/dashboard" element={<DashboardPage />} />
+          </Route>
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/access-denied" element={<AccessDeniedPage />} />
 
           <Route
@@ -44,6 +78,32 @@ export default function App() {
             }
           >
             <Route path="/organization" element={<OrganizationPage />} />
+            <Route
+              path="/organization/department-assignments"
+              element={<DepartmentAssignmentsPage />}
+            />
+            <Route
+              path="/organization/section-assignments"
+              element={<SectionAssignmentsPage />}
+            />
+            <Route
+              path="/organization/assistant-secretary-mappings"
+              element={<AssistantSecretaryMappingsPage />}
+            />
+            <Route
+              path="/organization/assignment-requests"
+              element={<AssignmentRequestsPage />}
+            />
+            <Route
+              element={
+                <RequireAuth allowRoles={ORGANIZATION_SECTION_ROLE_CODES} />
+              }
+            >
+              <Route
+                path="/organization/departments-sections"
+                element={<DepartmentsSectionsPage />}
+              />
+            </Route>
           </Route>
 
           <Route
@@ -64,6 +124,19 @@ export default function App() {
 
           <Route element={<RequireAuth allowRoles={rolesForPath('/cases')} />}>
             <Route path="/cases" element={<CasesPage />} />
+            <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+          </Route>
+
+          <Route
+            element={<RequireAuth allowRoles={rolesForPath('/case-files')} />}
+          >
+            <Route path="/case-files" element={<CaseFilesPage />} />
+          </Route>
+
+          <Route
+            element={<RequireAuth allowRoles={rolesForPath('/case-types')} />}
+          >
+            <Route path="/case-types" element={<CaseTypesPage />} />
           </Route>
 
           <Route
@@ -101,7 +174,7 @@ export default function App() {
             />
           </Route>
 
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<RoleLandingRedirect />} />
         </Route>
       </Route>
     </Routes>

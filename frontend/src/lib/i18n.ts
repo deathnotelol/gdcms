@@ -101,7 +101,7 @@ const MM_COPY = {
   fileNumber: 'ဖိုင်နံပါတ်',
   fileSequence: 'ဖိုင်အစဉ်နံပါတ်',
   workflowStatus: 'လုပ်ငန်းစဉ် အခြေအနေ',
-  fileDueDate: 'ဖိုင် သတ်မှတ်ရက် (UTC)',
+  fileDueDate: 'နောက်ဆုံးရက်',
   dueDateHistory: 'သတ်မှတ်ရက် မှတ်တမ်း',
   classification: 'အမျိုးအစားခွဲခြားမှု',
   ocrStatus: 'OCR အခြေအနေ',

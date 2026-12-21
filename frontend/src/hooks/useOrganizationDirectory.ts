@@ -8,6 +8,7 @@ import {
   userDepartmentAssignmentsApi,
   userSectionAssignmentsApi,
 } from '../services/organizationApi';
+import { usersApi } from '../services/usersApi';
 import type {
   Department,
   DirectoryUser,
@@ -16,6 +17,7 @@ import type {
   Section,
   SectionDepartment,
 } from '../types/organization';
+import type { ManagedUser } from '../types/users';
 
 export interface OrganizationDirectory {
   departments: Department[];
@@ -110,6 +112,12 @@ export function useOrganizationDirectory({
       ? departmentsApi.list(controller.signal)
       : Promise.resolve<Department[]>([]);
 
+    // GET /api/users is the only admin projection that includes role and
+    // Department identifiers. Department rows intentionally omit both.
+    const usersRequest = isAdmin
+      ? usersApi.list(controller.signal)
+      : Promise.resolve<ManagedUser[]>([]);
+
     const mappingRequest =
       isAssistantSecretary && scopeDepartmentId
         ? assistantSecretaryMappingsApi.mine(
@@ -122,8 +130,9 @@ export function useOrganizationDirectory({
       departmentsRequest,
       sectionsApi.list(undefined, controller.signal),
       mappingRequest,
+      usersRequest,
     ])
-      .then(async ([departmentRows, sectionRows, mappingRows]) => {
+      .then(async ([departmentRows, sectionRows, mappingRows, managedUsers]) => {
         if (!active) {
           return;
         }
@@ -202,10 +211,17 @@ export function useOrganizationDirectory({
 
         const userById = new Map<number, DirectoryUser>();
         if (isAdmin) {
-          for (const user of departmentRows.flatMap(
-            (department) => department.users ?? [],
-          )) {
-            userById.set(user.id, user);
+          for (const user of managedUsers) {
+            userById.set(user.id, {
+              id: user.id,
+              username: user.username,
+              fullName: user.fullName,
+              roleId: user.roleId ?? 0,
+              isActive: user.isActive,
+              roleCode: user.role?.code ?? null,
+              sectionId: null,
+              departmentId: user.departmentId,
+            });
           }
         } else {
           for (const result of userResults) {

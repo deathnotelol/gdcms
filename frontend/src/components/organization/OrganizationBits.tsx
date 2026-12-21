@@ -1,7 +1,13 @@
 import { t } from '../../lib/i18n';
 import type { ReactNode } from 'react';
 
-import { Alert, Field, Icon } from '../ui';
+import {
+  Alert,
+  Field,
+  Icon,
+  SearchableSelect,
+  type SearchableSelectOption,
+} from '../ui';
 import { COPY } from '../../lib/i18n';
 import { userLabel } from '../../lib/organization';
 import { formatRoleLabel } from '../../lib/navigation';
@@ -16,14 +22,18 @@ export function PageSection({
   subtitle,
   actions,
   children,
+  variant = 'default',
 }: {
   title: string;
   subtitle?: string;
   actions?: ReactNode;
   children: ReactNode;
+  variant?: 'default' | 'workspace';
 }) {
   return (
-    <section className="card org-section">
+    <section
+      className={`card org-section${variant === 'workspace' ? ' org-section-workspace' : ''}`}
+    >
       <div className="card-header">
         <div>
           <h2 className="card-title">{title}</h2>
@@ -36,9 +46,17 @@ export function PageSection({
   );
 }
 
-export function ScopeNote({ children }: { children: ReactNode }) {
+export function ScopeNote({
+  children,
+  variant = 'default',
+}: {
+  children: ReactNode;
+  variant?: 'default' | 'workspace';
+}) {
   return (
-    <div className="scope-note">
+    <div
+      className={`scope-note${variant === 'workspace' ? ' scope-note-workspace' : ''}`}
+    >
       <Icon name="shield" size={16} />
       <span>{children}</span>
     </div>
@@ -55,6 +73,7 @@ export function UserPicker({
   disabled = false,
   hint,
   label = t("ဆိုင်ရာ အသုံးပြုသူ"),
+  placeholder,
 }: {
   id: string;
   value: string;
@@ -65,8 +84,48 @@ export function UserPicker({
   disabled?: boolean;
   hint?: string;
   label?: string;
+  placeholder?: string;
 }) {
   const known = users.some((user) => String(user.id) === value);
+  const options: SearchableSelectOption[] = users.map((user) => {
+    const section = user.sectionId
+      ? sections.find((item) => item.id === user.sectionId)
+      : null;
+    const details = [
+      user.roleCode ? formatRoleLabel(user.roleCode) : null,
+      section ? `${section.code} — ${section.name}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const name = userLabel({
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      email: null,
+      departmentId: user.departmentId ?? null,
+      roleCode: user.roleCode ?? null,
+    });
+    const labelText = `${name}${details ? ` — ${details}` : ''}${
+      user.isActive ? '' : t(" (အသက်မဝင်)")
+    }`;
+
+    return {
+      value: String(user.id),
+      label: labelText,
+      searchText: [name, user.username, details, String(user.id)]
+        .filter(Boolean)
+        .join(' '),
+    };
+  });
+
+  if (!known && value) {
+    options.unshift({
+      value,
+      label: t("ရွေးထားသော အချက်အလက် မရနိုင်ပါ"),
+      searchText: value,
+      disabled: true,
+    });
+  }
 
   return (
     <Field
@@ -75,49 +134,20 @@ export function UserPicker({
       required={required}
       hint={hint ?? (users.length === 0 ? t("ရရှိနိုင်သော အသုံးပြုသူ မရှိပါ") : undefined)}
     >
-      <select
+      <SearchableSelect
         id={id}
-        value={known ? value : ''}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled || users.length === 0}
-      >
-        <option value="">
-          {users.length === 0
+        value={value}
+        onChange={onChange}
+        options={options}
+        placeholder={
+          placeholder ??
+          (users.length === 0
             ? t("ရွေးချယ်စရာ မရှိပါ")
-            : t("အသုံးပြုသူ ရွေးပါ")}
-        </option>
-        {!known && value ? (
-          <option value="" disabled>
-            {t("ရွေးထားသော အချက်အလက် မရနိုင်ပါ")}
-          </option>
-        ) : null}
-        {users.map((user) => {
-          const section = user.sectionId
-            ? sections.find((item) => item.id === user.sectionId)
-            : null;
-          const details = [
-            user.roleCode ? formatRoleLabel(user.roleCode) : null,
-            section ? `${section.code} — ${section.name}` : null,
-          ]
-            .filter(Boolean)
-            .join(' · ');
-
-          return (
-            <option value={String(user.id)} key={user.id}>
-              {userLabel({
-                id: user.id,
-                username: user.username,
-                fullName: user.fullName,
-                email: null,
-                departmentId: user.departmentId ?? null,
-                roleCode: user.roleCode ?? null,
-              })}
-              {details ? ` — ${details}` : ''}
-              {user.isActive ? '' : t(" (အသက်မဝင်)")}
-            </option>
-          );
-        })}
-      </select>
+            : t("အသုံးပြုသူ ရွေးပါ"))
+        }
+        disabled={disabled || users.length === 0}
+        required={required}
+      />
     </Field>
   );
 }
@@ -131,6 +161,7 @@ export function DepartmentPicker({
   disabled = false,
   label = t("ဌာန"),
   hint,
+  placeholder,
 }: {
   id: string;
   value: string;
@@ -140,33 +171,42 @@ export function DepartmentPicker({
   disabled?: boolean;
   label?: string;
   hint?: string;
+  placeholder?: string;
 }) {
   const known = departments.some((department) => String(department.id) === value);
+  const options: SearchableSelectOption[] = departments.map((department) => ({
+    value: String(department.id),
+    label: `${department.code} — ${department.name}`,
+    searchText: [department.code, department.name, String(department.id)]
+      .filter(Boolean)
+      .join(' '),
+  }));
+
+  if (!known && value) {
+    options.unshift({
+      value,
+      label: t("ရွေးထားသော အချက်အလက် မရနိုင်ပါ"),
+      searchText: value,
+      disabled: true,
+    });
+  }
 
   return (
     <Field label={label} htmlFor={id} required={required} hint={hint}>
-      <select
+      <SearchableSelect
         id={id}
-        value={known ? value : ''}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled || departments.length === 0}
-      >
-        <option value="">
-          {departments.length === 0
+        value={value}
+        onChange={onChange}
+        options={options}
+        placeholder={
+          placeholder ??
+          (departments.length === 0
             ? t("ရွေးချယ်စရာ မရှိပါ")
-            : t("ဌာန ရွေးပါ")}
-        </option>
-        {!known && value ? (
-          <option value="" disabled>
-            {t("ရွေးထားသော အချက်အလက် မရနိုင်ပါ")}
-          </option>
-        ) : null}
-        {departments.map((department) => (
-          <option value={String(department.id)} key={department.id}>
-            {department.code} — {department.name}
-          </option>
-        ))}
-      </select>
+            : t("ဌာန ရွေးပါ"))
+        }
+        disabled={disabled || departments.length === 0}
+        required={required}
+      />
     </Field>
   );
 }
@@ -180,6 +220,7 @@ export function SectionPicker({
   disabled = false,
   label = t("ဌာနခွဲ"),
   hint,
+  placeholder,
 }: {
   id: string;
   value: string;
@@ -189,34 +230,47 @@ export function SectionPicker({
   disabled?: boolean;
   label?: string;
   hint?: string;
+  placeholder?: string;
 }) {
   const known = sections.some((section) => String(section.id) === value);
+  const options: SearchableSelectOption[] = sections.map((section) => {
+    const labelText = `${section.code} — ${section.name}${
+      section.is_active ? '' : t(" (အသက်မဝင်)")
+    }`;
+    return {
+      value: String(section.id),
+      label: labelText,
+      searchText: [section.code, section.name, String(section.id)]
+        .filter(Boolean)
+        .join(' '),
+    };
+  });
+
+  if (!known && value) {
+    options.unshift({
+      value,
+      label: t("ရွေးထားသော အချက်အလက် မရနိုင်ပါ"),
+      searchText: value,
+      disabled: true,
+    });
+  }
 
   return (
     <Field label={label} htmlFor={id} required={required} hint={hint}>
-      <select
+      <SearchableSelect
         id={id}
-        value={known ? value : ''}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled || sections.length === 0}
-      >
-        <option value="">
-          {sections.length === 0
+        value={value}
+        onChange={onChange}
+        options={options}
+        placeholder={
+          placeholder ??
+          (sections.length === 0
             ? t("ရွေးချယ်စရာ မရှိပါ")
-            : t("ဌာနခွဲ ရွေးပါ")}
-        </option>
-        {!known && value ? (
-          <option value="" disabled>
-            {t("ရွေးထားသော အချက်အလက် မရနိုင်ပါ")}
-          </option>
-        ) : null}
-        {sections.map((section) => (
-          <option value={String(section.id)} key={section.id}>
-            {section.code} — {section.name}
-            {section.is_active ? '' : t(" (အသက်မဝင်)")}
-          </option>
-        ))}
-      </select>
+            : t("ဌာနခွဲ ရွေးပါ"))
+        }
+        disabled={disabled || sections.length === 0}
+        required={required}
+      />
     </Field>
   );
 }
