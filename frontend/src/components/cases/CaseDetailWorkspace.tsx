@@ -67,7 +67,7 @@ import type {
   CaseStatus,
 } from '../../types/case-management';
 
-type CaseTab = 'overview' | 'status' | 'assignments' | 'dueDates' | 'files';
+type CaseTab = 'overview' | 'history' | 'files';
 
 function BackToCasesLink() {
   return (
@@ -360,9 +360,7 @@ export function CaseDetailWorkspace({
       <Tabs
         items={[
           { id: 'overview', label: t('အမျဉ်းအချက်အလက်') },
-          { id: 'status', label: t('အခြေအနေ မှတ်တမ်း') },
-          { id: 'assignments', label: t('တာဝန်ခွဲဝေ မှတ်တမ်း') },
-          { id: 'dueDates', label: COPY.dueDateHistory },
+          { id: 'history', label: t('လုပ်ငန်းမှတ်တမ်း') },
           {
             id: 'files',
             label: t('ဆက်စပ် အမှုဖိုင်များ ({p0})', {
@@ -494,7 +492,7 @@ export function CaseDetailWorkspace({
         </DetailSection>
       ) : null}
 
-      {tab === 'status' ? (
+      {tab === 'history' ? (
         <DetailSection
           variant={variant}
           title={t('အခြေအနေ မှတ်တမ်း')}
@@ -569,7 +567,7 @@ export function CaseDetailWorkspace({
         </DetailSection>
       ) : null}
 
-      {tab === 'assignments' ? (
+      {tab === 'history' ? (
         <DetailSection
           variant={variant}
           title={t('တာဝန်ခွဲဝေ မှတ်တမ်း')}
@@ -658,7 +656,7 @@ export function CaseDetailWorkspace({
         </DetailSection>
       ) : null}
 
-      {tab === 'dueDates' ? (
+      {tab === 'history' ? (
         <DetailSection
           variant={variant}
           title={COPY.dueDateHistory}
