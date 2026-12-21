@@ -234,6 +234,20 @@ describe('Case/Case File due-date history (F15)', () => {
       expect(criticalActions()).not.toContain('CASE_DUE_DATE_CHANGED');
       expect(auditService.create).toHaveBeenCalled();
     });
+
+    it('clears the due date and its current note while preserving history', async () => {
+      await service.update(7, { dueDate: null }, ACTOR);
+
+      expect(caseRecord.due_date).toBeNull();
+      expect(caseRecord.due_date_notes).toBeNull();
+      expect(historyRows).toHaveLength(1);
+      expect(historyRows[0].old_due_date.getTime()).toBe(
+        new Date('2026-01-10T00:00:00.000Z').getTime(),
+      );
+      expect(historyRows[0].new_due_date).toBeNull();
+      expect(historyRows[0].notes).toBeNull();
+      expect(criticalActions()).toContain('CASE_DUE_DATE_CHANGED');
+    });
   });
 
   describe('Case File creation', () => {
@@ -379,6 +393,20 @@ describe('Case/Case File due-date history (F15)', () => {
       expect(historyRows).toHaveLength(0);
       expect(criticalActions()).not.toContain('CASE_FILE_DUE_DATE_CHANGED');
       expect(auditService.create).toHaveBeenCalled();
+    });
+
+    it('clears the due date and its current note while preserving history', async () => {
+      await service.updateCaseFile({ caseFileId: 12, dueDate: null }, ACTOR);
+
+      expect(caseFile.due_date).toBeNull();
+      expect(caseFile.due_date_notes).toBeNull();
+      expect(historyRows).toHaveLength(1);
+      expect(historyRows[0].old_due_date.getTime()).toBe(
+        new Date('2026-01-15T00:00:00.000Z').getTime(),
+      );
+      expect(historyRows[0].new_due_date).toBeNull();
+      expect(historyRows[0].notes).toBeNull();
+      expect(criticalActions()).toContain('CASE_FILE_DUE_DATE_CHANGED');
     });
   });
 });
