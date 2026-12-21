@@ -92,7 +92,7 @@ export const securityApi = {
     return apiRequest<SecurityPage<SecurityRuleRow>>('/security-event-rules', { query: { ...query }, signal });
   },
   exports(query: SecurityListQuery = {}, signal?: AbortSignal) {
-    return apiRequest<SecurityPage<AuditExportRow>>('/audit-exports', { query, signal });
+    return apiRequest<SecurityPage<AuditExportRow>>('/audit-exports', { query: { ...query }, signal });
   },
   integrityChecks(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<IntegrityCheckRow>>('/audit-integrity-checks', { query, signal });
