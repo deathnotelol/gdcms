@@ -865,28 +865,28 @@ export class SecurityEventRulesService {
     if (query.event_type !== undefined) {
       filters.push({
         base: 'rule.event_type',
-        version: 'version.event_type',
+        version: 'event_type',
         value: query.event_type,
       });
     }
     if (query.severity !== undefined) {
       filters.push({
         base: 'rule.severity',
-        version: 'version.severity',
+        version: 'severity',
         value: query.severity,
       });
     }
     if (query.action !== undefined) {
       filters.push({
         base: 'rule.action',
-        version: 'version.action',
+        version: 'action',
         value: query.action,
       });
     }
     if (query.is_active !== undefined) {
       filters.push({
         base: 'rule.is_active',
-        version: 'version.is_active',
+        version: 'is_active',
         value: query.is_active,
       });
     }
