@@ -567,7 +567,7 @@ export function CaseDetailWorkspace({
         </DetailSection>
       ) : null}
 
-      {tab === 'history' ? (
+      
         <DetailSection
           variant={variant}
           title={t('တာဝန်ခွဲဝေ မှတ်တမ်း')}
@@ -609,7 +609,7 @@ export function CaseDetailWorkspace({
                 error={assignments.error}
                 onRetry={assignments.reload}
               />
-            ) : null}
+      
             {assignments.loading ? (
               <TableSkeleton rows={4} columns={3} />
             ) : null}
@@ -656,7 +656,7 @@ export function CaseDetailWorkspace({
         </DetailSection>
       ) : null}
 
-      {tab === 'history' ? (
+      
         <DetailSection
           variant={variant}
           title={COPY.dueDateHistory}
@@ -671,7 +671,7 @@ export function CaseDetailWorkspace({
             />
             {dueDates.error ? (
               <ErrorNotice error={dueDates.error} onRetry={dueDates.reload} />
-            ) : null}
+      
             {dueDates.loading ? <TableSkeleton rows={4} columns={3} /> : null}
             <HistoryTimeline
               items={dueDates.data.map((item) => ({
