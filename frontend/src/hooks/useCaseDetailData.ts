@@ -31,6 +31,7 @@ export type CaseDetailSection =
   | 'status'
   | 'assignments'
   | 'dueDates'
+  | 'history'
   | 'files'
   | 'all';
 
@@ -84,7 +85,9 @@ export function useCaseDetailData({
   );
 
   const lookups = usePhase4Lookups(
-    activeSection === 'all' || activeSection === 'assignments',
+    activeSection === 'all' ||
+      activeSection === 'assignments' ||
+      activeSection === 'history',
   );
 
   // A route parameter change must never leave filters or a previous record visible.
@@ -179,17 +182,17 @@ export function useCaseDetailData({
   const history = usePaginatedList<CaseStatusHistory>(
     historyFetcher,
     historyParams,
-    allSections || activeSection === 'status',
+    allSections || activeSection === 'status' || activeSection === 'history',
   );
   const assignments = usePaginatedList<CaseAssignmentHistory>(
     assignmentFetcher,
     assignmentParams,
-    allSections || activeSection === 'assignments',
+    allSections || activeSection === 'assignments' || activeSection === 'history',
   );
   const dueDates = usePaginatedList<CaseDueDateHistory>(
     dueDateFetcher,
     dueDateParams,
-    allSections || activeSection === 'dueDates',
+    allSections || activeSection === 'dueDates' || activeSection === 'history',
   );
   const files = usePaginatedList<CaseFileRecord>(
     filesFetcher,
