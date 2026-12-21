@@ -16,6 +16,7 @@ import { setCaseDetailLabel } from '../../lib/caseDetailTitle';
 import { COPY } from '../../lib/i18n';
 import {
   canManageCases,
+  caseListScopeDescription,
 } from '../../lib/case-management';
 import { formatRoleLabel } from '../../lib/navigation';
 import type { CaseRecord } from '../../types/case-management';
@@ -83,11 +84,7 @@ export function CaseDetailPage() {
 
       <WorkflowTrail
         active={0}
-        note={
-          canManageCases(roleCode)
-            ? t('အမှုကို ရွေးပြီးနောက် အမှုဖိုင်များကို ဤနေရာတွင် ဖွင့်နိုင်ပါသည်။')
-            : t('မိမိတာဝန်ခံထားသော အမှုများသာ ပြသပါသည်။')
-        }
+        note={caseListScopeDescription(roleCode)}
       />
 
       <ScopeNote variant="workspace">
