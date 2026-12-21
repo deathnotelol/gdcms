@@ -317,7 +317,6 @@ const RAW_NAV_ITEMS: readonly NavItem[] = [
     group: 'administration',
     roles: OVERSIGHT_ROLES,
     step: 6,
-    hidden: true,
     capabilities: [
       t("လုံခြုံရေး အဖြစ်အပျက်များ"),
       t("စာရင်းစစ် ထုတ်ယူမှု"),
