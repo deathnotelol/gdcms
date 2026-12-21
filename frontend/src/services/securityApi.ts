@@ -42,7 +42,17 @@ export interface SecurityRuleRow {
   updated_at: string;
 }
 
-export interface AuditTrailRow {\n  id: number;\n  user_id: number | null;\n  action: string;\n  entity_type: string;\n  entity_id: number | null;\n  description: string | null;\n  created_at: string;\n}\n\nexport interface AuditExportRow {
+export interface AuditTrailRow {
+  id: number;
+  user_id: number | null;
+  action: string;
+  entity_type: string;
+  entity_id: number | null;
+  description: string | null;
+  created_at: string;
+}
+
+export interface AuditExportRow {
   id: number;
   export_number: string;
   format: string;
@@ -75,8 +85,11 @@ export const securityApi = {
   events(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<SecurityEventRow>>('/security-events', { query: { ...query }, signal });
   },
-  auditTrail(query: SecurityListQuery = {}, signal?: AbortSignal) {\n    return apiRequest<SecurityPage<AuditTrailRow>>('/audit-trail', { query: { ...query }, signal });\n  },\n  rules(query: SecurityListQuery = {}, signal?: AbortSignal) {
-    return apiRequest<SecurityPage<SecurityRuleRow>>('/security-event-rules', { query, signal });
+  auditTrail(query: SecurityListQuery = {}, signal?: AbortSignal) {
+    return apiRequest<SecurityPage<AuditTrailRow>>('/audit-trail', { query: { ...query }, signal });
+  },
+  rules(query: SecurityListQuery = {}, signal?: AbortSignal) {
+    return apiRequest<SecurityPage<SecurityRuleRow>>('/security-event-rules', { query: { ...query }, signal });
   },
   exports(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<AuditExportRow>>('/audit-exports', { query, signal });
