@@ -130,6 +130,9 @@ export function SecurityPage() {
       securityApi.events(query, controller.signal).then((value) => {
         if (active) setEvents(value);
       }),
+      securityApi.auditTrail(query, controller.signal).then((value) => {
+        if (active) setAuditTrail(value);
+      }),
       securityApi.exports(query, controller.signal).then((value) => {
         if (active) setExports(value);
       }),
