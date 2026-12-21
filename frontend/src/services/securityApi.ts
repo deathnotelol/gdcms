@@ -75,7 +75,7 @@ export const securityApi = {
   events(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<SecurityEventRow>>('/security-events', { query: { ...query }, signal });
   },
-  rules(query: SecurityListQuery = {}, signal?: AbortSignal) {
+  auditTrail(query: SecurityListQuery = {}, signal?: AbortSignal) {\n    return apiRequest<SecurityPage<AuditTrailRow>>('/audit-trail', { query: { ...query }, signal });\n  },\n  rules(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<SecurityRuleRow>>('/security-event-rules', { query, signal });
   },
   exports(query: SecurityListQuery = {}, signal?: AbortSignal) {
