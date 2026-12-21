@@ -291,7 +291,7 @@ export interface UpdateCaseBody {
   title?: string;
   description?: string;
   priority?: CasePriority;
-  due_date?: string;
+  due_date?: string | null;
   due_date_notes?: string;
   notes?: string;
 }
@@ -329,7 +329,7 @@ export interface CreateCaseFileBody {
 export interface UpdateCaseFileBody {
   file_name?: string;
   description?: string;
-  due_date?: string;
+  due_date?: string | null;
   due_date_notes?: string;
   classification?: SecurityClassification;
   notes?: string;
