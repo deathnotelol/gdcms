@@ -38,6 +38,7 @@ import {
   canEditCaseFileMetadata,
   canManageCaseFileWorkflow,
   canMutateCaseFileUnderCase,
+  CASE_FILE_STATUS_LABELS,
   caseFileStatusLabel,
   caseSummaryLabel,
   classificationLabel,
@@ -267,6 +268,7 @@ export function CaseFileDetailDialog({
                     { label: t("ဖိုင်အမည်"), value: record.file_name },
                     { label: t("အမှု"), value: caseSummaryLabel(record.case) },
                     { label: COPY.fileDueDate, value: record.due_date ? formatUtcDate(record.due_date) : COPY.none },
+                    { label: t('သတ်မှတ်ရက် မှတ်ချက်'), value: record.due_date_notes ?? COPY.none },
                     { label: COPY.classification, value: classificationLabel(record.classification) },
                     { label: COPY.status, value: caseFileStatusLabel(record.status) },
                     { label: t("ဖော်ပြချက်"), value: record.description ?? COPY.none },
@@ -313,8 +315,9 @@ export function CaseFileDetailDialog({
                         }}
                       >
                         <option value="">{t("အခြေအနေအားလုံး")}</option>
-                        <option value="active">{t("အသက်ဝင်")}</option>
-                        <option value="archived">{t("မော်ကွန်းတင်ပြီး")}</option>
+                        {Object.entries(CASE_FILE_STATUS_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>{label}</option>
+                        ))}
                       </select>
                     </Field>
                   }
