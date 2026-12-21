@@ -22,7 +22,6 @@ import { DepartmentsSectionsPage } from './pages/organization/DepartmentsSection
 import { DocumentsPage } from './pages/documents/DocumentsPage';
 import { LoginPage } from './pages/LoginPage';
 import { OrganizationPage } from './pages/organization/OrganizationPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SectionAssignmentsPage } from './pages/organization/SectionAssignmentsPage';
 import { RolesPage } from './pages/roles/RolesPage';
