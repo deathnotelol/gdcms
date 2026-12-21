@@ -1344,6 +1344,7 @@ const EMPTY_FILE_FORM = {
   fileName: '',
   description: '',
   dueDate: '',
+  dueDateNotes: '',
   classification: 'internal' as SecurityClassification,
   notes: '',
 };
@@ -1512,6 +1513,9 @@ export function CreateCaseFileDialog({
               : {}),
             classification: form.classification,
             ...(form.dueDate ? { due_date: form.dueDate } : {}),
+            ...(optional(form.dueDateNotes)
+              ? { due_date_notes: optional(form.dueDateNotes) }
+              : {}),
             ...(optional(form.notes) ? { notes: optional(form.notes) } : {}),
           }),
         );
@@ -1705,6 +1709,15 @@ export function CreateCaseFileDialog({
                   onChange={(event) => patch('dueDate', event.target.value)}
                 />
               </Field>
+              <Field label={t('သတ်မှတ်ရက် မှတ်ချက်')} htmlFor="file-create-due-notes">
+                <textarea
+                  id="file-create-due-notes"
+                  value={form.dueDateNotes}
+                  maxLength={2000}
+                  onChange={(event) => patch('dueDateNotes', event.target.value)}
+                  placeholder={t('သတ်မှတ်ရက်နှင့် ပတ်သက်သော မှတ်ချက်')}
+                />
+              </Field>
               <Field label={COPY.classification} htmlFor="file-create-classification" required>
                 <select
                   id="file-create-classification"
@@ -1780,6 +1793,7 @@ export function UpdateCaseFileDialog({
   const [fileName, setFileName] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [dueDateNotes, setDueDateNotes] = useState('');
   const [classification, setClassification] = useState<SecurityClassification>('internal');
   const [notes, setNotes] = useState('');
   const { busy, error: actionError, run } = useAction();
@@ -1789,6 +1803,7 @@ export function UpdateCaseFileDialog({
       setFileName(record.file_name);
       setDescription(record.description ?? '');
       setDueDate(record.due_date ?? '');
+      setDueDateNotes(record.due_date_notes ?? '');
       setClassification(record.classification);
       setNotes('');
     }
@@ -1806,6 +1821,7 @@ export function UpdateCaseFileDialog({
           ...(optional(description) ? { description: optional(description) } : {}),
           classification,
           ...(dueDate ? { due_date: dueDate } : {}),
+          due_date_notes: dueDateNotes.trim(),
           ...(optional(notes) ? { notes: optional(notes) } : {}),
         }),
       { title: t("အမှုဖိုင် ပြင်ဆင်ပြီး") },
@@ -1841,6 +1857,15 @@ export function UpdateCaseFileDialog({
             type="date"
             value={dueDate}
             onChange={(event) => setDueDate(event.target.value)}
+          />
+        </Field>
+        <Field label={t('သတ်မှတ်ရက် မှတ်ချက်')} htmlFor="file-edit-due-notes">
+          <textarea
+            id="file-edit-due-notes"
+            value={dueDateNotes}
+            maxLength={2000}
+            onChange={(event) => setDueDateNotes(event.target.value)}
+            placeholder={t('သတ်မှတ်ရက်နှင့် ပတ်သက်သော မှတ်ချက်')}
           />
         </Field>
         <Field label={COPY.classification} htmlFor="file-edit-classification" required>
