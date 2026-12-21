@@ -29,7 +29,7 @@ export class UpdateCaseFileDto {
 
   @IsOptional()
   @IsDateString()
-  due_date?: string;
+  due_date?: string | null;
 
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
