@@ -233,6 +233,7 @@ export interface CaseFileRecord {
   file_name: string;
   description: string | null;
   due_date: string | null;
+  due_date_notes: string | null;
   classification: SecurityClassification;
   status: CaseFileStatus;
   created_by: number;
