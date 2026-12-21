@@ -26,6 +26,28 @@ describe('AuditTrailService access boundaries', () => {
     expect(repository.createQueryBuilder).not.toHaveBeenCalled();
   });
 
+  it('rejects Assistant Secretary access without an active Department mapping', async () => {
+    const repository = { createQueryBuilder: jest.fn() };
+    const access = {
+      normalizePagination: jest.fn().mockReturnValue({ page: 1, limit: 20 }),
+      resolveScope: jest.fn().mockResolvedValue({
+        roleCode: 'assistant_secretary',
+        departmentId: 5,
+        mappedDepartmentId: null,
+      }),
+    };
+    const service = new AuditTrailService(repository as any, access as any);
+
+    await expect(
+      service.findAll(
+        { userId: 4, roleCode: 'assistant_secretary', departmentId: 5 },
+        {} as any,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(repository.createQueryBuilder).not.toHaveBeenCalled();
+  });
+
   it('restricts Assistant Secretary audit rows to users in the mapped Department', async () => {
     const auditQuery = {
       select: jest.fn().mockReturnThis(),
