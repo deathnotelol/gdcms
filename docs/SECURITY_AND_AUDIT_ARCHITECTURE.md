@@ -136,6 +136,7 @@ The current frontend and backend were inspected before building the Security & A
 | Security rule list/detail/history | `GET /api/security-event-rules`, `:id`, `:id/versions` | System Administrator, Executive Officer |
 | Security rule create/update | `POST/PATCH /api/security-event-rules` | System Administrator only |
 | Rule evaluation | `POST /api/security-event-rules/evaluate` | System Administrator, Executive Officer |
+| Audit Trail list/detail | `GET /api/audit-trail` and `:id` | System Administrator, Executive Officer, mapped Assistant Secretary; classification filtered/redacted |
 | Audit export create/list/detail | `/api/audit-exports` | System Administrator, Executive Officer, mapped Assistant Secretary |
 | Integrity check run | `POST /api/audit-integrity-checks` | System Administrator only |
 | Integrity check list/detail | `GET /api/audit-integrity-checks` and `:id` | System Administrator, Executive Officer |
@@ -154,12 +155,14 @@ A dedicated read-only `GET /api/audit-trail` and `GET /api/audit-trail/:id` cont
 - Classification filtering occurs before pagination/counts. To keep the policy scan bounded, a query matching more than 10,000 rows is rejected and the user must narrow the date range or filters.
 - Focused tests cover System Administrator exclusion, Executive Officer redaction, and Assistant Secretary classification behaviour.
 
-### Remaining implementation order
+### Implementation status and remaining validation
 
-1. Complete controlled BLOCK rule administration and Security Event status/detail workflows using the existing role-restricted APIs.
-2. Add focused service/controller tests for Audit Trail role denial, Assistant Secretary Department scope, and safe response projection.
-3. Run backend focused tests/build and frontend typecheck/build; fix any issues before opening the PR.
-4. Keep the workspace compact and operational: no dynamic permission matrix, no unnecessary nested tabs, and no raw hashes or sensitive audit payloads.
+- The Security workspace is connected to existing event, rule, export, and integrity endpoints.
+- System Administrator can create/update BLOCK rules; each mutation requires a reason and appends a new immutable rule version through the existing service.
+- System Administrator and Executive Officer can change non-terminal Security Event status; the UI requires a reason and the backend appends an immutable transition plus critical audit record.
+- Audit Trail service tests cover non-reader role denial and Assistant Secretary Department scoping; classification tests cover System Administrator exclusion, Executive Officer payload redaction, and Assistant Secretary policy behaviour.
+- The remaining step is to run focused backend tests/build and frontend typecheck/build in the development checkout, then resolve any reported issues before opening the PR.
+- Keep the workspace compact and operational: no dynamic permission matrix, no unnecessary nested tabs, and no raw hashes or sensitive audit payloads.
 
 ## 11. Safe implementation sequence
 
