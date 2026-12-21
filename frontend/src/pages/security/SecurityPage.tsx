@@ -12,13 +12,14 @@ import {
 } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { getErrorMessage } from '../../lib/api';
-import { formatUtcDateTime } from '../../lib/date';
+import { buildDateRangeQuery, formatUtcDateTime, validateDateRange } from '../../lib/date';
 import { t } from '../../lib/i18n';
 import type { PaginationMeta } from '../../types/api';
 import { AccessDeniedPage } from '../AccessDeniedPage';
 import {
   securityApi,
   type AuditExportRow,
+  type AuditTrailRow,
   type IntegrityCheckRow,
   type SecurityEventRow,
   type SecurityListQuery,
@@ -26,7 +27,7 @@ import {
   type SecurityRuleRow,
 } from '../../services/securityApi';
 
-type WorkspaceTab = 'overview' | 'events' | 'rules' | 'exports' | 'integrity';
+type WorkspaceTab = 'overview' | 'events' | 'rules' | 'audit' | 'exports' | 'integrity';
 
 const PAGE_SIZE = 20;
 
@@ -58,11 +59,15 @@ export function SecurityPage() {
 
   const [tab, setTab] = useState<WorkspaceTab>('overview');
   const [page, setPage] = useState(1);
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const dateRange = useMemo(() => validateDateRange({ fromDate, toDate }), [fromDate, toDate]);
   const [reloadToken, setReloadToken] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [events, setEvents] = useState<SecurityPage<SecurityEventRow> | null>(null);
   const [rules, setRules] = useState<SecurityPage<SecurityRuleRow> | null>(null);
+  const [auditTrail, setAuditTrail] = useState<SecurityPage<AuditTrailRow> | null>(null);
   const [exports, setExports] = useState<SecurityPage<AuditExportRow> | null>(null);
   const [checks, setChecks] = useState<SecurityPage<IntegrityCheckRow> | null>(null);
   const [exportFormat, setExportFormat] = useState<'json' | 'csv'>('csv');
@@ -71,7 +76,7 @@ export function SecurityPage() {
   const [integrityBusy, setIntegrityBusy] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
-  const query: SecurityListQuery = useMemo(() => ({ page, limit: PAGE_SIZE }), [page]);
+  const query: SecurityListQuery = useMemo(() => ({ page, limit: PAGE_SIZE, ...buildDateRangeQuery({ fromDate, toDate }) }), [page, fromDate, toDate]);
 
   const reload = useCallback(() => setReloadToken((value) => value + 1), []);
 
@@ -79,7 +84,7 @@ export function SecurityPage() {
     if (!canReadSecurity) return;
     const controller = new AbortController();
     let active = true;
-    setLoading(true);
+    if (dateRange.error) {\n      setError(dateRange.error);\n      setLoading(false);\n      return () => controller.abort();\n    }\n    setLoading(true);
     setError(null);
     setActionMessage(null);
 
@@ -118,19 +123,19 @@ export function SecurityPage() {
       active = false;
       controller.abort();
     };
-  }, [canReadSecurity, canReadRules, canReadIntegrity, query, reloadToken]);
+  }, [canReadSecurity, canReadRules, canReadIntegrity, query, reloadToken, dateRange.error]);
 
   if (!canReadSecurity) return <AccessDeniedPage />;
 
   const tabs: { id: WorkspaceTab; label: string; available: boolean }[] = [
     { id: 'overview', label: t('ဝင်ရောက်ခွင့် အကျဉ်းချုပ်'), available: true },
-    { id: 'events', label: t('Security Events'), available: true },
+    { id: 'events', label: t('Security Events'), available: true },\n    { id: 'audit', label: t('Audit Trail'), available: true },
     { id: 'rules', label: t('BLOCK Rules'), available: canReadRules },
     { id: 'exports', label: t('Audit Exports'), available: true },
     { id: 'integrity', label: t('Integrity Checks'), available: canReadIntegrity },
   ];
 
-  const activeData = tab === 'events' ? events : tab === 'rules' ? rules : tab === 'exports' ? exports : checks;
+  const activeData = tab === 'events' ? events : tab === 'audit' ? auditTrail : tab === 'rules' ? rules : tab === 'exports' ? exports : checks;
   const paginationSource = activeData?.pagination;
   const pagination: PaginationMeta = {
     page: paginationSource?.page ?? page,
@@ -199,7 +204,7 @@ export function SecurityPage() {
         {t('ဤမျက်နှာပြင်သည် ကြည့်ရှုခြင်းနှင့် ခွင့်ပြုထားသော စာရင်းစစ်လုပ်ဆောင်ချက်များအတွက်သာ ဖြစ်သည်။ Role၊ Department/Section Scope နှင့် Classification ကို Backend ကသာ အတည်ပြုပါသည်။')}
       </Alert>
 
-      <div className="record-actions" role="tablist" aria-label={t('Security workspace')}>
+      <div className="module-grid" style={{ margin: '1rem 0' }}>\n        <div className="field"><label htmlFor="security-from-date">{t('စတင်ရက်')}</label><input id="security-from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} /></div>\n        <div className="field"><label htmlFor="security-to-date">{t('ဆုံးရက်')}</label><input id="security-to-date" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1); }} /></div>\n        <div className="record-actions" style={{ alignItems: 'end' }}><button type="button" className="button button-secondary" onClick={() => { setFromDate(''); setToDate(''); setPage(1); }}>{t('ရက်စွဲ ရှင်းလင်းရန်')}</button></div>\n      </div>\n      {dateRange.error ? <Alert variant="error">{dateRange.error}</Alert> : null}\n\n      <div className="record-actions" role="tablist" aria-label={t('Security workspace')}>
         {tabs.filter((item) => item.available).map((item) => (
           <button
             key={item.id}
@@ -256,6 +261,19 @@ export function SecurityPage() {
               <tbody>{events.data.map((event) => <tr key={event.id}><td>{event.id}</td><td><strong>{event.event_type}</strong><div className="cell-muted">{event.reason}</div></td><td><StatusText value={event.severity} /></td><td><StatusText value={event.status} /></td><td>{event.occurrence_count}</td><td>{formatUtcDateTime(event.last_seen_at)}</td></tr>)}</tbody>
             </DataTableFrame>
           ) : <EmptyState title={t('Security Event မရှိသေးပါ')} description={t('သတ်မှတ်ထားသော Scope အတွင်း ဖြစ်ရပ်မှတ်တမ်း မတွေ့ပါ။')} />}
+          <Pagination pagination={pagination} onPageChange={setPage} />
+        </section>
+      ) : null}
+
+
+      {tab === 'audit' ? (
+        <section className="card">
+          <div className="card-header"><div><h2 className="card-title">{t('Audit Trail')}</h2><p className="card-subtitle">{t('ပြင်ဆင်မှုများနှင့် လုပ်ဆောင်မှုများ၏ Read-only မှတ်တမ်း။ Sensitive values များကို Backend မှ ဖယ်ရှား/ဖုံးကွယ်ထားသည်။')}</p></div></div>
+          {loading ? <TableSkeleton rows={6} columns={6} /> : auditTrail?.data.length ? (
+            <DataTableFrame><thead><tr><th>ID</th><th>{t('လုပ်ဆောင်ချက်')}</th><th>{t('အချက်အလက်အမျိုးအစား')}</th><th>{t('Record ID')}</th><th>{t('အသုံးပြုသူ ID')}</th><th>{t('ဖော်ပြချက်')}</th><th>{t('ရက်စွဲ')}</th></tr></thead>
+              <tbody>{auditTrail.data.map((item) => <tr key={item.id}><td>{item.id}</td><td><strong>{item.action}</strong></td><td>{item.entity_type}</td><td>{item.entity_id ?? '—'}</td><td>{item.user_id ?? '—'}</td><td>{item.description ?? '—'}</td><td>{formatUtcDateTime(item.created_at)}</td></tr>)}</tbody>
+            </DataTableFrame>
+          ) : <EmptyState title={t('Audit မှတ်တမ်း မရှိသေးပါ')} description={t('ရွေးချယ်ထားသော ရက်စွဲနှင့် Scope အတွင်း မှတ်တမ်း မတွေ့ပါ။')} />}
           <Pagination pagination={pagination} onPageChange={setPage} />
         </section>
       ) : null}
