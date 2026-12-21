@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import {
   Alert,
-  Badge,
   EmptyState,
   ErrorNotice,
   Icon,
@@ -30,10 +30,6 @@ type WorkspaceTab = 'overview' | 'events' | 'rules' | 'exports' | 'integrity';
 
 const PAGE_SIZE = 20;
 
-function display(value: string | number | null | undefined): string {
-  return value === null || value === undefined || value === '' ? '—' : String(value);
-}
-
 function StatusText({ value }: { value: string }) {
   const tone =
     value === 'critical' || value === 'failed' || value === 'open'
@@ -46,7 +42,7 @@ function StatusText({ value }: { value: string }) {
   return <span className={`status-badge ${tone}`}>{value.replaceAll('_', ' ')}</span>;
 }
 
-function DataTableFrame({ children }: { children: React.ReactNode }) {
+function DataTableFrame({ children }: { children: ReactNode }) {
   return <div className="table-wrap"><table className="data-table">{children}</table></div>;
 }
 
