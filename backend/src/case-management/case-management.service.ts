@@ -1186,30 +1186,32 @@ export class CaseManagementService {
         input.notes,
       );
 
-      // F15: keep the initial history note identical to the persisted parent
-      // note; a generic creation `notes` value is not a due-date note.
-      await this.recordCaseFileDueDateChange(
-        manager,
-        saved.id,
-        null,
-        dueDate,
-        scope.user.id,
-        'Case File created.',
-        saved.due_date_notes ?? undefined,
-      );
+      // F15: only a real initial due date creates a due-date event.
+      // A null-to-null history/audit entry is not a meaningful change.
+      if (dueDate !== null) {
+        await this.recordCaseFileDueDateChange(
+          manager,
+          saved.id,
+          null,
+          dueDate,
+          scope.user.id,
+          'Case File created.',
+          saved.due_date_notes ?? undefined,
+        );
 
-      await this.auditService.createCritical(
-        {
-          user_id: scope.user.id,
-          action: 'CASE_FILE_DUE_DATE_CHANGED',
-          entity_type: CASE_FILE_AUDIT_ENTITY,
-          entity_id: saved.id,
-          description: 'Case File due date set at creation.',
-          old_values: { due_date: null },
-          new_values: { due_date: dueDate ?? null },
-        },
-        manager,
-      );
+        await this.auditService.createCritical(
+          {
+            user_id: scope.user.id,
+            action: 'CASE_FILE_DUE_DATE_CHANGED',
+            entity_type: CASE_FILE_AUDIT_ENTITY,
+            entity_id: saved.id,
+            description: 'Case File due date set at creation.',
+            old_values: { due_date: null },
+            new_values: { due_date: dueDate },
+          },
+          manager,
+        );
+      }
 
       await this.auditService.create(
         {
