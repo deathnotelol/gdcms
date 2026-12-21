@@ -876,6 +876,13 @@ export class SecurityEventRulesService {
         value: query.severity,
       });
     }
+    if (query.action !== undefined) {
+      filters.push({
+        base: 'rule.action',
+        version: 'version.action',
+        value: query.action,
+      });
+    }
     if (query.is_active !== undefined) {
       filters.push({
         base: 'rule.is_active',
