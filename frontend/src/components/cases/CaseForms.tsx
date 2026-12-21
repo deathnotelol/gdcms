@@ -196,6 +196,7 @@ const EMPTY_CASE_FORM = {
   sectionId: '',
   assigneeId: '',
   dueDate: '',
+  dueDateNotes: '',
   notes: '',
 };
 
@@ -434,6 +435,7 @@ export function CreateCaseDialog({
           ...(sectionId ? { section_id: sectionId } : {}),
           ...(assigneeId ? { assignee_id: assigneeId } : {}),
           ...(form.dueDate ? { due_date: form.dueDate } : {}),
+          ...(optional(form.dueDateNotes) ? { due_date_notes: optional(form.dueDateNotes) } : {}),
           ...(optional(form.notes) ? { notes: optional(form.notes) } : {}),
         }),
       { title: t("အမှု မှတ်ပုံတင်ပြီး"), message: t("အမှုအသစ်ကို စနစ်တွင် မှတ်ပုံတင်ပြီး ဖြစ်ပါသည်။") },
@@ -686,6 +688,15 @@ export function CreateCaseDialog({
             onChange={(event) => patch('dueDate', event.target.value)}
           />
         </Field>
+        <Field label={t('သတ်မှတ်ရက် မှတ်ချက်')} htmlFor="case-create-due-notes">
+          <textarea
+            id="case-create-due-notes"
+            value={form.dueDateNotes}
+            maxLength={2000}
+            onChange={(event) => patch('dueDateNotes', event.target.value)}
+            placeholder={t('သတ်မှတ်ရက်နှင့် ပတ်သက်သော မှတ်ချက်')}
+          />
+        </Field>
         <Field label={COPY.notes} htmlFor="case-create-notes">
           <textarea
             id="case-create-notes"
@@ -715,6 +726,7 @@ export function UpdateCaseDialog({
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<CasePriority>('medium');
   const [dueDate, setDueDate] = useState('');
+  const [dueDateNotes, setDueDateNotes] = useState('');
   const [notes, setNotes] = useState('');
   const { busy, error: actionError, run } = useAction();
 
@@ -724,6 +736,7 @@ export function UpdateCaseDialog({
       setDescription(record.description ?? '');
       setPriority(record.priority);
       setDueDate(record.due_date ?? '');
+      setDueDateNotes(record.due_date_notes ?? '');
       setNotes('');
     }
   }, [open, record]);
@@ -740,6 +753,7 @@ export function UpdateCaseDialog({
           ...(optional(description) ? { description: optional(description) } : {}),
           priority,
           ...(dueDate ? { due_date: dueDate } : {}),
+          due_date_notes: dueDateNotes.trim(),
           ...(optional(notes) ? { notes: optional(notes) } : {}),
         }),
       { title: t("အမှု အချက်အလက် ပြင်ဆင်ပြီး") },
@@ -794,6 +808,15 @@ export function UpdateCaseDialog({
             type="date"
             value={dueDate}
             onChange={(event) => setDueDate(event.target.value)}
+          />
+        </Field>
+        <Field label={t('သတ်မှတ်ရက် မှတ်ချက်')} htmlFor="case-edit-due-notes">
+          <textarea
+            id="case-edit-due-notes"
+            value={dueDateNotes}
+            maxLength={2000}
+            onChange={(event) => setDueDateNotes(event.target.value)}
+            placeholder={t('သတ်မှတ်ရက်နှင့် ပတ်သက်သော မှတ်ချက်')}
           />
         </Field>
         <Field label={COPY.notes} htmlFor="case-edit-notes">
