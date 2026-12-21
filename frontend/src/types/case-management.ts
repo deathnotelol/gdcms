@@ -219,6 +219,7 @@ export interface CaseFileDueDateHistory {
   changer: SafeCaseUser | null;
   changed_at: string;
   reason: string | null;
+  notes: string | null;
 }
 
 /** List items carry an empty status_history array; only detail populates it. */
