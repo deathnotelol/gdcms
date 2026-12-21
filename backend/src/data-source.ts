@@ -24,9 +24,7 @@ import { DocumentVersion } from './documents/document.entity/document-version.en
 import { IncomingLetter } from './incoming-letters/incoming-letter.entity/incoming-letter.entity';
 import { IncomingLetterRoutingHistory } from './incoming-letters/incoming-letter.entity/incoming-letter-routing-history.entity/incoming-letter-routing-history.entity';
 import { IncomingLetterStatusHistory } from './incoming-letters/incoming-letter.entity/incoming-letter-status-history.entity/incoming-letter-status-history.entity';
-import { Permission } from './permissions/permission.entity';
 import { Role } from './roles/role.entity/role.entity';
-import { RolePermission } from './role-permissions/role-permission.entity/role-permission.entity';
 import { Section } from './sections/section.entity/section.entity';
 import { SecurityEvent } from './security-events/security-event.entity/security-event.entity';
 import { SecurityEventOccurrence } from './security-events/security-event.entity/security-event-occurrence.entity/security-event-occurrence.entity';
@@ -54,8 +52,6 @@ export const AppDataSource = new DataSource({
     User,
     Department,
     Role,
-    Permission,
-    RolePermission,
     Section,
     AuditLog,
     AuditLogIntegrityCheck,

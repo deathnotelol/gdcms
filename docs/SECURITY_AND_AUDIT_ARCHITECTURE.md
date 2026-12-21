@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keep authorization understandable and enforceable without weakening the approved government-record security rules. This document describes the target model for backend and frontend work. It does not authorize database changes, data cleanup, or production deployment.
+Keep authorization understandable and enforceable without weakening the approved government-record security rules. This document describes the target model for backend and frontend work. Development cleanup is permitted through reviewed forward migrations; production deployment and production data changes remain outside this implementation.
 
 ## 1. One request, separate decision layers
 
@@ -75,24 +75,18 @@ Do not move these rules into permission slugs or UI-only checks.
 
 ## 7. Permission and Role-Permission records
 
-Permission and Role-Permission CRUD exist as separately guarded administration APIs and produce critical audit records. The branch review traced all 26 backend service files (excluding specs), all backend module files, the frontend service client, navigation, and the Roles page:
+The former Permission and Role-Permission APIs were isolated administrative/configuration endpoints and did not participate in runtime authorization:
 
-- No business service injects or calls `PermissionsService` or `RolePermissionsService`.
-- No business module imports `PermissionsModule` or `RolePermissionsModule`; both are registered only by `AppModule`.
-- The `RolesGuard` authorizes from the authenticated `roleCode` and route role metadata. It does not query Permission or Role-Permission records.
-- Scope and classification are enforced by domain access services; BLOCK rules explicitly do not consult Permission slugs.
-- The frontend has no Permission or Role-Permission API client/page. The existing Roles page is a read-only view of fixed Role records and their users.
-- `RolePermissionsService.revokePermission()` writes a critical audit event, then physically removes the current assignment row. The audit event preserves the revoke action, but the assignment table itself is not a full assignment-history ledger.
-- The Step 9 schema migration creates `permissions` and `role_permissions`; no separate permission seed migration was found in the migration inventory.
+- No business service injected or called `PermissionsService` or `RolePermissionsService`.
+- No business module imported their modules; they were registered only by `AppModule`.
+- `RolesGuard` authorizes from authenticated `roleCode` and route role metadata; it does not query dynamic Permission records.
+- Scope and classification are enforced by domain access services; BLOCK rules do not consult Permission slugs.
+- The frontend had no Permission or Role-Permission API client/page. The Roles page remains a read-only view of fixed Role records and their users.
+- The Development database was checked before cleanup: both `permissions` and `role_permissions` contained zero rows. The only FK from one removed table to the other was `role_permissions.permission_id -> permissions.id`; the other FKs referenced `roles` and `users`.
 
-Conclusion: Permission and Role-Permission are not part of the current effective runtime authorization path based on the inspected source. They are isolated administrative/configuration APIs and should not be presented as if changing them changes effective user access.
+The unused Permission and Role-Permission APIs, modules, DTOs, entities, and tests are removed. A guarded forward migration drops `role_permissions` before `permissions`, and refuses to proceed if either table is missing or contains rows. The migration is intentionally irreversible; retain a database backup before running migrations.
 
-Development cleanup recommendation:
-- Keep the fixed `roles` table and Role records; they are actively used by authentication and route authorization.
-- Plan to remove the unused Permission and Role-Permission APIs, modules, entities, and tables rather than build a second dynamic permission engine.
-- Before removing tables, inspect the actual development database for rows and foreign-key dependencies. If any records exist, export/retain them or explicitly approve their removal; do not assume the database is empty from source inspection.
-- Implement schema cleanup through a reviewed forward migration, not `synchronize` or manual production-style edits.
-- Do not change the existing Role, Scope, Classification, BLOCK, or Audit enforcement as part of this cleanup.
+Keep the fixed `roles` table and Role records. They are actively used by authentication and route authorization. Do not change Role, Scope, Classification, BLOCK, or Audit enforcement as part of this cleanup.
 
 ## 8. Target backend structure
 
@@ -127,4 +121,4 @@ For denied access, show a safe reason category (role, scope, classification, bus
 4. Simplify the Security & Audit navigation and workspace after the actual API capabilities are mapped.
 5. Run focused security and regression tests, backend build, and frontend build.
 
-No database migration, destructive data operation, production reset, or deployment is part of this plan.
+This cleanup is limited to the unused dynamic Permission subsystem. It does not alter the approved security policy or perform production deployment/data operations.
