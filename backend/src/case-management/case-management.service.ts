@@ -2561,6 +2561,30 @@ export class CaseManagementService {
         filterPriority: query.priority,
       });
     }
+
+    if (query.case_type_id !== undefined) {
+      qb.andWhere('caseRecord.case_type_id = :filterCaseTypeId', {
+        filterCaseTypeId: query.case_type_id,
+      });
+    }
+
+    if (query.classification !== undefined) {
+      qb.andWhere('caseRecord.classification = :filterCaseClassification', {
+        filterCaseClassification: query.classification,
+      });
+    }
+
+    if (query.numbering_year !== undefined) {
+      qb.andWhere('caseRecord.numbering_year = :filterCaseNumberingYear', {
+        filterCaseNumberingYear: query.numbering_year,
+      });
+    }
+
+    if (query.sequence_no !== undefined) {
+      qb.andWhere('caseRecord.sequence_no = :filterCaseSequenceNo', {
+        filterCaseSequenceNo: query.sequence_no,
+      });
+    }
   }
 
   private applyCaseFileDomainFilters(
