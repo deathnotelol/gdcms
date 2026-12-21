@@ -79,6 +79,7 @@ export interface SecurityListQuery {
   limit?: number;
   fromDate?: string;
   toDate?: string;
+  action?: string;
 }
 
 export const securityApi = {
