@@ -383,6 +383,7 @@ export function CaseFileDetailDialog({
                       <>
                         <strong>{COPY.reason} — </strong>
                         {item.reason ?? COPY.none}
+                        {item.notes ? ` · ${COPY.notes} — ${item.notes}` : ''}
                       </>
                     ),
                     createdAt: item.changed_at,
