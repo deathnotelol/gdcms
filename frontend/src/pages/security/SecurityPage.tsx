@@ -34,13 +34,13 @@ const PAGE_SIZE = 20;
 function StatusText({ value }: { value: string }) {
   const tone =
     value === 'critical' || value === 'failed' || value === 'open'
-      ? 'status-danger'
+      ? 'danger'
       : value === 'high' || value === 'investigating'
-        ? 'status-warning'
+        ? 'warning'
         : value === 'passed' || value === 'resolved' || value === 'completed'
-          ? 'status-success'
-          : 'status-neutral';
-  return <span className={`status-badge ${tone}`}>{value.replaceAll('_', ' ')}</span>;
+          ? 'success'
+          : 'neutral';
+  return <span className={`badge badge-${tone}`}>{value.replaceAll('_', ' ')}</span>;
 }
 
 function DataTableFrame({ children }: { children: ReactNode }) {
@@ -84,7 +84,12 @@ export function SecurityPage() {
     if (!canReadSecurity) return;
     const controller = new AbortController();
     let active = true;
-    if (dateRange.error) {\n      setError(dateRange.error);\n      setLoading(false);\n      return () => controller.abort();\n    }\n    setLoading(true);
+    if (dateRange.error) {
+      setError(dateRange.error);
+      setLoading(false);
+      return () => controller.abort();
+    }
+    setLoading(true);
     setError(null);
     setActionMessage(null);
 
@@ -129,7 +134,8 @@ export function SecurityPage() {
 
   const tabs: { id: WorkspaceTab; label: string; available: boolean }[] = [
     { id: 'overview', label: t('ဝင်ရောက်ခွင့် အကျဉ်းချုပ်'), available: true },
-    { id: 'events', label: t('Security Events'), available: true },\n    { id: 'audit', label: t('Audit Trail'), available: true },
+    { id: 'events', label: t('Security Events'), available: true },
+    { id: 'audit', label: t('Audit Trail'), available: true },
     { id: 'rules', label: t('BLOCK Rules'), available: canReadRules },
     { id: 'exports', label: t('Audit Exports'), available: true },
     { id: 'integrity', label: t('Integrity Checks'), available: canReadIntegrity },
@@ -204,7 +210,14 @@ export function SecurityPage() {
         {t('ဤမျက်နှာပြင်သည် ကြည့်ရှုခြင်းနှင့် ခွင့်ပြုထားသော စာရင်းစစ်လုပ်ဆောင်ချက်များအတွက်သာ ဖြစ်သည်။ Role၊ Department/Section Scope နှင့် Classification ကို Backend ကသာ အတည်ပြုပါသည်။')}
       </Alert>
 
-      <div className="module-grid" style={{ margin: '1rem 0' }}>\n        <div className="field"><label htmlFor="security-from-date">{t('စတင်ရက်')}</label><input id="security-from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} /></div>\n        <div className="field"><label htmlFor="security-to-date">{t('ဆုံးရက်')}</label><input id="security-to-date" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1); }} /></div>\n        <div className="record-actions" style={{ alignItems: 'end' }}><button type="button" className="button button-secondary" onClick={() => { setFromDate(''); setToDate(''); setPage(1); }}>{t('ရက်စွဲ ရှင်းလင်းရန်')}</button></div>\n      </div>\n      {dateRange.error ? <Alert variant="error">{dateRange.error}</Alert> : null}\n\n      <div className="record-actions" role="tablist" aria-label={t('Security workspace')}>
+      <div className="module-grid" style={{ margin: '1rem 0' }}>
+        <div className="field"><label htmlFor="security-from-date">{t('စတင်ရက်')}</label><input id="security-from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} /></div>
+        <div className="field"><label htmlFor="security-to-date">{t('ဆုံးရက်')}</label><input id="security-to-date" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1); }} /></div>
+        <div className="record-actions" style={{ alignItems: 'end' }}><button type="button" className="button button-secondary" onClick={() => { setFromDate(''); setToDate(''); setPage(1); }}>{t('ရက်စွဲ ရှင်းလင်းရန်')}</button></div>
+      </div>
+      {dateRange.error ? <Alert variant="error">{dateRange.error}</Alert> : null}
+
+      <div className="record-actions" role="tablist" aria-label={t('Security workspace')}>
         {tabs.filter((item) => item.available).map((item) => (
           <button
             key={item.id}
