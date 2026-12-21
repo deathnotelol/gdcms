@@ -99,7 +99,16 @@ export function SecurityPage() {
   const [exportReason, setExportReason] = useState('');
   const [exportBusy, setExportBusy] = useState(false);
   const [integrityBusy, setIntegrityBusy] = useState(false);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);\n  const [ruleModalOpen, setRuleModalOpen] = useState(false);\n  const [editingRule, setEditingRule] = useState<SecurityRuleRow | null>(null);\n  const [ruleDraft, setRuleDraft] = useState<RuleDraft>(EMPTY_RULE_DRAFT);\n  const [ruleBusy, setRuleBusy] = useState(false);\n  const [eventToUpdate, setEventToUpdate] = useState<SecurityEventRow | null>(null);\n  const [eventStatusDraft, setEventStatusDraft] = useState('investigating');\n  const [eventReasonDraft, setEventReasonDraft] = useState('');\n  const [eventNotesDraft, setEventNotesDraft] = useState('');\n  const [eventBusy, setEventBusy] = useState(false);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [ruleModalOpen, setRuleModalOpen] = useState(false);
+  const [editingRule, setEditingRule] = useState<SecurityRuleRow | null>(null);
+  const [ruleDraft, setRuleDraft] = useState<RuleDraft>(EMPTY_RULE_DRAFT);
+  const [ruleBusy, setRuleBusy] = useState(false);
+  const [eventToUpdate, setEventToUpdate] = useState<SecurityEventRow | null>(null);
+  const [eventStatusDraft, setEventStatusDraft] = useState('investigating');
+  const [eventReasonDraft, setEventReasonDraft] = useState('');
+  const [eventNotesDraft, setEventNotesDraft] = useState('');
+  const [eventBusy, setEventBusy] = useState(false);
 
   const query: SecurityListQuery = useMemo(() => ({ page, limit: PAGE_SIZE, ...buildDateRangeQuery({ fromDate, toDate }) }), [page, fromDate, toDate]);
 
