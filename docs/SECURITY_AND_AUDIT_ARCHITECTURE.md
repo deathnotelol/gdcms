@@ -113,7 +113,47 @@ Present information in plain operational language, not raw policy-engine termino
 
 For denied access, show a safe reason category (role, scope, classification, business rule, or security BLOCK) without disclosing sensitive rule internals. Keep the UI aligned with backend enforcement.
 
-## 10. Safe implementation sequence
+
+## 10. Current implementation baseline (December 2026)
+
+The current frontend and backend were inspected before building the Security & Audit workspace:
+
+### Frontend
+
+- `/security` is routed to the generic `PlaceholderPage`; it is not a functional Security & Audit screen.
+- The Security navigation item is marked `hidden: true`, so it does not appear in the sidebar.
+- The route's role gate uses the fixed oversight set: System Administrator, Executive Officer, and Assistant Secretary.
+- No dedicated frontend Security/Audit API client or feature page currently exists.
+- The generic Roles page remains a read-only fixed-role directory; it is not a permission editor.
+
+### Existing backend capabilities and access
+
+| Capability | Existing API | Approved role boundary |
+|---|---|---|
+| Security event list/detail | `GET /api/security-events` and `:id` | System Administrator, Executive Officer, mapped Assistant Secretary |
+| Security event history | `GET /api/security-events/:id/occurrences` and `/transitions` | Service enforces security-read scope |
+| Security event status | `PATCH /api/security-events/:id/status` | System Administrator, Executive Officer |
+| Security rule list/detail/history | `GET /api/security-event-rules`, `:id`, `:id/versions` | System Administrator, Executive Officer |
+| Security rule create/update | `POST/PATCH /api/security-event-rules` | System Administrator only |
+| Rule evaluation | `POST /api/security-event-rules/evaluate` | System Administrator, Executive Officer |
+| Audit export create/list/detail | `/api/audit-exports` | System Administrator, Executive Officer, mapped Assistant Secretary |
+| Integrity check run | `POST /api/audit-integrity-checks` | System Administrator only |
+| Integrity check list/detail | `GET /api/audit-integrity-checks` and `:id` | System Administrator, Executive Officer |
+
+The service layer additionally enforces Assistant Secretary Department scope for security events and audit exports. Route visibility is not a substitute for these backend checks.
+
+### Confirmed gap
+
+There is currently no read-only Audit Trail list/detail API for `audit_logs`. `AuditService` currently provides write operations (including fail-closed critical writes); the export service reads audit rows internally for controlled exports, but that is not a normal audit-trail browsing contract. Do not expose raw audit rows or reuse the export endpoint as a browsing API. Add a dedicated, paginated read contract with the same classification filtering/redaction policy before implementing the Audit Trail UI.
+
+### Implementation order
+
+1. Replace the Security placeholder with a real, role-aware workspace for Access Overview, Security Events/BLOCK Rules, Audit Exports, and Integrity Checks, using only existing endpoints and preserving backend authorization.
+2. Add a dedicated read-only Audit Trail API with explicit role, Department scope, Top Secret filtering/redaction, safe response mapping, and focused tests.
+3. Add the Audit Trail UI after the API contract is tested.
+4. Keep the workspace compact and operational: avoid a dynamic permission matrix, avoid unnecessary nested tabs, and do not expose rule internals, raw hashes, or sensitive audit payloads.
+
+## 11. Safe implementation sequence
 
 1. Inventory authorization call sites and prove whether Permission/Role-Permission data affects runtime decisions.
 2. Add focused tests for role, scope, classification, Top Secret, BLOCK, and critical-audit failure behaviour.
