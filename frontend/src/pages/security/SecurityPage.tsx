@@ -161,7 +161,17 @@ export function SecurityPage() {
     setError(null);
     setActionMessage(null);
     try {
-      const result = await securityApi.createExport({ format: exportFormat, reason: exportReason.trim() });
+      const result = await securityApi.createExport({ format: exportFormat, reason: exportReason.trim(), limit: 100, ...buildDateRangeQuery({ fromDate, toDate }) });
+      const fileContent = exportFormat === 'csv' ? (result.content ?? '') : JSON.stringify(result.records, null, 2);
+      const fileBlob = new Blob([fileContent], { type: exportFormat === 'csv' ? 'text/csv;charset=utf-8' : 'application/json;charset=utf-8' });
+      const fileUrl = URL.createObjectURL(fileBlob);
+      const anchor = document.createElement('a');
+      anchor.href = fileUrl;
+      anchor.download = `${result.log.export_number}.${exportFormat}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
       setExportReason('');
       setActionMessage(t('Audit Export တောင်းဆိုမှု ပြီးဆုံးပါပြီ။ မှတ်တမ်းအမှတ် {p0}၊ Records {p1}', {
         p0: result.log.export_number,
