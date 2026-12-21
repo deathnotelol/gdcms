@@ -26,6 +26,7 @@ import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SectionAssignmentsPage } from './pages/organization/SectionAssignmentsPage';
 import { RolesPage } from './pages/roles/RolesPage';
+import { SecurityPage } from './pages/security/SecurityPage';
 import { SubmissionsPage } from './pages/submissions/SubmissionsPage';
 import { UsersPage } from './pages/users/UsersPage';
 
@@ -170,7 +171,7 @@ export default function App() {
           >
             <Route
               path="/security"
-              element={<PlaceholderPage navId="security" />}
+              element={<SecurityPage />}
             />
           </Route>
 
