@@ -236,6 +236,60 @@ describe('Case/Case File due-date history (F15)', () => {
     });
   });
 
+  describe('Case File creation', () => {
+    let parentCase: Case;
+
+    beforeEach(() => {
+      parentCase = makeCase();
+      jest
+        .spyOn(service as any, 'getCaseForMutation')
+        .mockResolvedValue(parentCase);
+      jest
+        .spyOn(service as any, 'loadCaseFileDetail')
+        .mockResolvedValue({ id: 99 });
+      (service as any).numberingService.nextCaseFileNumber = jest
+        .fn()
+        .mockResolvedValue({
+          file_number: 'GDCMS/2026/000001/01',
+          sequence_no: 1,
+        });
+    });
+
+    it('does not create due-date history or audit when no due date is supplied', async () => {
+      await service.createCaseFile(
+        { caseId: 7, fileName: 'No due date file' },
+        ACTOR,
+      );
+
+      expect(historyRows).toHaveLength(0);
+      expect(criticalActions()).not.toContain('CASE_FILE_DUE_DATE_CHANGED');
+      expect(auditService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'CASE_FILE_CREATED' }),
+        manager,
+      );
+    });
+
+    it('records the initial due date and note when a due date is supplied', async () => {
+      await service.createCaseFile(
+        {
+          caseId: 7,
+          fileName: 'Due date file',
+          dueDate: '2026-02-15T00:00:00.000Z',
+          dueDateNotes: 'Initial file deadline',
+        },
+        ACTOR,
+      );
+
+      expect(historyRows).toHaveLength(1);
+      expect(historyRows[0].entity).toBe(CaseFileDueDateHistory);
+      expect(historyRows[0].new_due_date.getTime()).toBe(
+        new Date('2026-02-15T00:00:00.000Z').getTime(),
+      );
+      expect(historyRows[0].notes).toBe('Initial file deadline');
+      expect(criticalActions()).toContain('CASE_FILE_DUE_DATE_CHANGED');
+    });
+  });
+
   describe('Case File updates', () => {
     let caseFile: CaseFile;
     let parentCase: Case;
