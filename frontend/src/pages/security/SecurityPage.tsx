@@ -102,7 +102,7 @@ export function SecurityPage() {
       }),
     ];
     if (canReadRules) {
-      requests.push(securityApi.rules(query, controller.signal).then((value) => {
+      requests.push(securityApi.rules({ ...query, action: 'block' }, controller.signal).then((value) => {
         if (active) setRules(value);
       }));
     } else {
