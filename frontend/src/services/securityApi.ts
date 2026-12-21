@@ -42,7 +42,7 @@ export interface SecurityRuleRow {
   updated_at: string;
 }
 
-export interface AuditExportRow {
+export interface AuditTrailRow {\n  id: number;\n  user_id: number | null;\n  action: string;\n  entity_type: string;\n  entity_id: number | null;\n  description: string | null;\n  created_at: string;\n}\n\nexport interface AuditExportRow {
   id: number;
   export_number: string;
   format: string;
@@ -73,7 +73,7 @@ export interface SecurityListQuery {
 
 export const securityApi = {
   events(query: SecurityListQuery = {}, signal?: AbortSignal) {
-    return apiRequest<SecurityPage<SecurityEventRow>>('/security-events', { query, signal });
+    return apiRequest<SecurityPage<SecurityEventRow>>('/security-events', { query: { ...query }, signal });
   },
   rules(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<SecurityRuleRow>>('/security-event-rules', { query, signal });
