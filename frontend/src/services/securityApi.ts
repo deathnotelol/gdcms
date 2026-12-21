@@ -97,6 +97,23 @@ export const securityApi = {
   integrityChecks(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<IntegrityCheckRow>>('/audit-integrity-checks', { query: { ...query }, signal });
   },
+
+  updateEventStatus(id: number, body: { status: string; reason: string; notes?: string }) {
+    return apiRequest<SecurityEventRow>(`/security-events/${id}/status`, { method: 'PATCH', body });
+  },
+  createRule(body: {
+    code: string; name: string; description?: string; event_type: string;
+    severity: string; action: string; threshold_count: number; window_minutes: number;
+    is_active?: boolean; reason: string;
+  }) {
+    return apiRequest<SecurityRuleRow>('/security-event-rules', { method: 'POST', body });
+  },
+  updateRule(id: number, body: {
+    name?: string; description?: string; severity?: string; action?: string;
+    threshold_count?: number; window_minutes?: number; is_active?: boolean; reason: string;
+  }) {
+    return apiRequest<SecurityRuleRow>(`/security-event-rules/${id}`, { method: 'PATCH', body });
+  },
   createExport(body: { format: 'json' | 'csv'; reason: string; page?: number; limit?: number; fromDate?: string; toDate?: string }) {
     return apiRequest<{ log: AuditExportRow; records: unknown[]; content?: string }>('/audit-exports', {
       method: 'POST',
