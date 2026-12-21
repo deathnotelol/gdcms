@@ -319,6 +319,7 @@ export interface CreateCaseFileBody {
   file_name: string;
   description?: string;
   due_date?: string;
+  due_date_notes?: string;
   classification?: SecurityClassification;
   notes?: string;
 }
@@ -327,6 +328,7 @@ export interface UpdateCaseFileBody {
   file_name?: string;
   description?: string;
   due_date?: string;
+  due_date_notes?: string;
   classification?: SecurityClassification;
   notes?: string;
 }
