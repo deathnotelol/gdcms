@@ -160,6 +160,26 @@ export function canManageCases(roleCode: string | null | undefined): boolean {
   return roleCode === 'assistant_secretary' || roleCode === 'officer';
 }
 
+/** Explains the server-enforced Case read scope for each GDCMS role. */
+export function caseListScopeDescription(
+  roleCode: string | null | undefined,
+): string {
+  switch (roleCode) {
+    case 'system_administrator':
+      return t('စနစ်စီမံခန့်ခွဲသူသည် Top Secret အမှုများမှအပ အမှုမှတ်တမ်းများကို ဌာနအားလုံးတွင် ကြည့်ရှုနိုင်ပါသည်။');
+    case 'executive_officer':
+      return t('အမှုမှတ်တမ်းများကို ဌာနအားလုံးတွင် ကြည့်ရှုနိုင်ပြီး Top Secret အပါအဝင် လျှို့ဝှက်အဆင့်များကို ခွင့်ပြုချက်အတိုင်းသာ ကြည့်ရှုနိုင်ပါသည်။');
+    case 'assistant_secretary':
+      return t('မိမိတာဝန်ယူထားသော ဌာနအတွင်းရှိ အမှုများကို ကြည့်ရှုနိုင်ပြီး Top Secret အမှုများအတွက် သက်ဆိုင်ရာခွင့်ပြုချက်ကို စစ်ဆေးပါသည်။');
+    case 'officer':
+      return t('မိမိဌာန၏ တာဝန်ကျ Section အတွင်းရှိ သို့မဟုတ် မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။');
+    case 'staff':
+      return t('မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။');
+    default:
+      return t('ဝင်ရောက်ခွင့်နှင့် လုပ်ငန်းစဉ်စည်းမျဉ်းများအလိုက် အမှုများကို ဆာဗာက စစ်ထုတ်ပြသပါသည်။');
+  }
+}
+
 /** Mirrors the backend Case Type mutation roles; the server remains authoritative. */
 export function canManageCaseTypes(
   roleCode: string | null | undefined,
