@@ -14,6 +14,8 @@ import { AuditIntegrityController } from './audit-integrity.controller';
 import { AuditIntegrityService } from './audit-integrity.service';
 import { AuditExportsController } from './audit-exports.controller';
 import { AuditExportsService } from './audit-exports.service';
+import { AuditTrailController } from './audit-trail.controller';
+import { AuditTrailService } from './audit-trail.service';
 
 @Module({
   imports: [
@@ -29,8 +31,8 @@ import { AuditExportsService } from './audit-exports.service';
     DocumentAccessModule,
     GuardsModule,
   ],
-  controllers: [AuditIntegrityController, AuditExportsController],
-  providers: [AuditService, AuditIntegrityService, AuditExportsService],
-  exports: [AuditService, AuditIntegrityService, AuditExportsService],
+  controllers: [AuditIntegrityController, AuditExportsController, AuditTrailController],
+  providers: [AuditService, AuditIntegrityService, AuditExportsService, AuditTrailService],
+  exports: [AuditService, AuditIntegrityService, AuditExportsService, AuditTrailService],
 })
 export class AuditModule {}
