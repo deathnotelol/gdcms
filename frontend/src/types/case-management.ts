@@ -262,6 +262,7 @@ export interface CreateCaseBody {
   section_id?: number;
   assignee_id?: number;
   due_date?: string;
+  due_date_notes?: string;
   notes?: string;
 }
 
@@ -289,6 +290,7 @@ export interface UpdateCaseBody {
   description?: string;
   priority?: CasePriority;
   due_date?: string;
+  due_date_notes?: string;
   notes?: string;
 }
 
