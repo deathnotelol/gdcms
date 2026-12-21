@@ -493,6 +493,7 @@ export function CaseDetailWorkspace({
       ) : null}
 
       {tab === 'history' ? (
+        <>
         <DetailSection
           variant={variant}
           title={t('အခြေအနေ မှတ်တမ်း')}
@@ -653,9 +654,7 @@ export function CaseDetailWorkspace({
             />
           </div>
         </DetailSection>
-      ) : null}
 
-      
         <DetailSection
           variant={variant}
           title={COPY.dueDateHistory}
@@ -708,6 +707,7 @@ export function CaseDetailWorkspace({
             />
           </div>
         </DetailSection>
+        </>
       ) : null}
 
       {tab === 'files' ? (
