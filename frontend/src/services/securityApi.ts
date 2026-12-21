@@ -95,9 +95,9 @@ export const securityApi = {
     return apiRequest<SecurityPage<AuditExportRow>>('/audit-exports', { query: { ...query }, signal });
   },
   integrityChecks(query: SecurityListQuery = {}, signal?: AbortSignal) {
-    return apiRequest<SecurityPage<IntegrityCheckRow>>('/audit-integrity-checks', { query, signal });
+    return apiRequest<SecurityPage<IntegrityCheckRow>>('/audit-integrity-checks', { query: { ...query }, signal });
   },
-  createExport(body: { format: 'json' | 'csv'; reason: string; fromDate?: string; toDate?: string }) {
+  createExport(body: { format: 'json' | 'csv'; reason: string; page?: number; limit?: number; fromDate?: string; toDate?: string }) {
     return apiRequest<{ log: AuditExportRow; records: unknown[]; content?: string }>('/audit-exports', {
       method: 'POST',
       body,
