@@ -43,42 +43,46 @@ export class RemoveUnusedPermissionTables1795483503000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(
-      `CREATE TABLE ` + '`permissions`' + ` (
-        `id` int NOT NULL AUTO_INCREMENT,
-        `name` varchar(100) NOT NULL,
-        `slug` varchar(150) NOT NULL,
-        `module` varchar(100) NOT NULL,
-        `action` varchar(100) NOT NULL,
-        `description` text NULL,
-        `is_system` tinyint NOT NULL DEFAULT 0,
-        `is_active` tinyint NOT NULL DEFAULT 1,
-        `created_by` int NULL,
-        `updated_by` int NULL,
-        `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-        `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
-        `deleted_at` datetime(6) NULL,
-        INDEX `idx_permissions_updated_by` (`updated_by`),
-        INDEX `idx_permissions_created_by` (`created_by`),
-        INDEX `idx_permissions_module_action` (`module`, `action`),
-        UNIQUE INDEX `uq_permissions_slug` (`slug`),
-        UNIQUE INDEX `uq_permissions_name` (`name`),
-        PRIMARY KEY (`id`)
-      ) ENGINE=InnoDB`,
-    );
-    await queryRunner.query(
-      `CREATE TABLE ` + '`role_permissions`' + ` (
-        `id` int NOT NULL AUTO_INCREMENT,
-        `role_id` int NOT NULL,
-        `permission_id` int NOT NULL,
-        `created_by` int NULL,
-        `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-        `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
-        INDEX `idx_role_permissions_permission_id` (`permission_id`),
-        UNIQUE INDEX `uq_role_permissions_role_permission` (`role_id`, `permission_id`),
-        PRIMARY KEY (`id`)
-      ) ENGINE=InnoDB`,
-    );
+    const permissionsSql = [
+      'CREATE TABLE `permissions` (',
+      '  `id` int NOT NULL AUTO_INCREMENT,',
+      '  `name` varchar(100) NOT NULL,',
+      '  `slug` varchar(150) NOT NULL,',
+      '  `module` varchar(100) NOT NULL,',
+      '  `action` varchar(100) NOT NULL,',
+      '  `description` text NULL,',
+      '  `is_system` tinyint NOT NULL DEFAULT 0,',
+      '  `is_active` tinyint NOT NULL DEFAULT 1,',
+      '  `created_by` int NULL,',
+      '  `updated_by` int NULL,',
+      '  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),',
+      '  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),',
+      '  `deleted_at` datetime(6) NULL,',
+      '  INDEX `idx_permissions_updated_by` (`updated_by`),',
+      '  INDEX `idx_permissions_created_by` (`created_by`),',
+      '  INDEX `idx_permissions_module_action` (`module`, `action`),',
+      '  UNIQUE INDEX `uq_permissions_slug` (`slug`),',
+      '  UNIQUE INDEX `uq_permissions_name` (`name`),',
+      '  PRIMARY KEY (`id`)',
+      ') ENGINE=InnoDB',
+    ].join(' ');
+    await queryRunner.query(permissionsSql);
+
+    const rolePermissionsSql = [
+      'CREATE TABLE `role_permissions` (',
+      '  `id` int NOT NULL AUTO_INCREMENT,',
+      '  `role_id` int NOT NULL,',
+      '  `permission_id` int NOT NULL,',
+      '  `created_by` int NULL,',
+      '  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),',
+      '  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),',
+      '  INDEX `idx_role_permissions_permission_id` (`permission_id`),',
+      '  UNIQUE INDEX `uq_role_permissions_role_permission` (`role_id`, `permission_id`),',
+      '  PRIMARY KEY (`id`)',
+      ') ENGINE=InnoDB',
+    ].join(' ');
+    await queryRunner.query(rolePermissionsSql);
+
     await queryRunner.query(
       'ALTER TABLE `permissions` ADD CONSTRAINT `FK_c398f7100db3e0d9b6a6cd6beaf` FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE NO ACTION',
     );
