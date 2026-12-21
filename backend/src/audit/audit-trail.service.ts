@@ -1,0 +1,156 @@
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
+
+import { DocumentAccessService, Step6Actor, Step6Scope } from '../document-access/document-access.service';
+import { User } from '../users/user.entity';
+
+import { containsTopSecret, redactSensitive, redactTopSecretValues } from './audit-redaction.util';
+import { AuditLog } from './audit-log.entity/audit-log.entity';
+import { toSafeAuditLog } from './audit-security.mapper';
+import { AuditTrailQueryDto } from './dto/audit-trail-query.dto/audit-trail-query.dto';
+
+const SYSTEM_ADMINISTRATOR = 'system_administrator';
+const EXECUTIVE_OFFICER = 'executive_officer';
+const ASSISTANT_SECRETARY = 'assistant_secretary';
+const MAX_AUDIT_TRAIL_SCAN = 10000;
+
+export function applyAuditTrailClassificationPolicy(
+  scope: Pick<Step6Scope, 'roleCode'>,
+  rows: AuditLog[],
+): AuditLog[] {
+  if (scope.roleCode === SYSTEM_ADMINISTRATOR) {
+    return rows.filter((row) => ![row.old_values, row.new_values].some(containsTopSecret));
+  }
+  if (scope.roleCode === EXECUTIVE_OFFICER) {
+    return rows.map((row) => ({
+      ...row,
+      old_values: row.old_values ? redactTopSecretValues(row.old_values) : null,
+      new_values: row.new_values ? redactTopSecretValues(row.new_values) : null,
+    }) as AuditLog);
+  }
+  return rows;
+}
+
+@Injectable()
+export class AuditTrailService {
+  constructor(
+    @InjectRepository(AuditLog)
+    private readonly auditLogRepository: Repository<AuditLog>,
+    private readonly access: DocumentAccessService,
+  ) {}
+
+  async findAll(actor: Step6Actor, query: AuditTrailQueryDto): Promise<any> {
+    const { page, limit } = this.access.normalizePagination(query);
+    const scope = await this.access.resolveScope(actor);
+    this.assertAuditReader(scope);
+
+    const qb = this.buildAuditQuery();
+    this.access.applyDateFilters(qb, query, 'log.created_at');
+
+    if (query.action) qb.andWhere('log.action = :action', { action: query.action });
+    if (query.entity_type) qb.andWhere('log.entity_type = :entityType', { entityType: query.entity_type });
+    if (query.entity_id !== undefined) qb.andWhere('log.entity_id = :entityId', { entityId: query.entity_id });
+    if (query.user_id !== undefined) qb.andWhere('log.user_id = :userId', { userId: query.user_id });
+
+    await this.applyDepartmentScope(qb, scope);
+
+    // Classification filtering must happen before pagination and count are
+    // returned; otherwise hidden Top Secret rows could leak through totals.
+    // Bound the in-memory policy scan and require narrower filters above the cap.
+    const rows = await qb
+      .orderBy('log.created_at', 'DESC')
+      .addOrderBy('log.id', 'DESC')
+      .take(MAX_AUDIT_TRAIL_SCAN + 1)
+      .getMany();
+
+    if (rows.length > MAX_AUDIT_TRAIL_SCAN) {
+      throw new BadRequestException(
+        'Audit trail query matches too many records. Add a narrower date range or additional filters.',
+      );
+    }
+
+    const visibleRows = applyAuditTrailClassificationPolicy(scope, rows);
+    const total = visibleRows.length;
+    const start = (page - 1) * limit;
+    const items = visibleRows.slice(start, start + limit);
+
+    return {
+      data: items.map((row) => toSafeAuditLog(redactSensitive(row) as AuditLog)),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNextPage: start + limit < total,
+        hasPreviousPage: page > 1,
+      },
+    };
+  }
+
+  async findOne(actor: Step6Actor, id: number): Promise<any> {
+    const scope = await this.access.resolveScope(actor);
+    this.assertAuditReader(scope);
+    const qb = this.buildAuditQuery().where('log.id = :id', { id });
+    await this.applyDepartmentScope(qb, scope);
+    const row = await qb.getOne();
+    if (!row) throw new ForbiddenException('Audit record is not available in your scope.');
+
+    const visible = applyAuditTrailClassificationPolicy(scope, [row]);
+    if (!visible.length) {
+      throw new ForbiddenException('Audit record is not available under your classification access.');
+    }
+    return toSafeAuditLog(redactSensitive(visible[0]) as AuditLog);
+  }
+
+  private assertAuditReader(scope: Step6Scope): void {
+    if (![SYSTEM_ADMINISTRATOR, EXECUTIVE_OFFICER, ASSISTANT_SECRETARY].includes(scope.roleCode)) {
+      throw new ForbiddenException('Your role cannot access the audit trail.');
+    }
+    if (scope.roleCode === ASSISTANT_SECRETARY && !scope.mappedDepartmentId) {
+      throw new ForbiddenException('An active Assistant Secretary mapping is required for audit trail access.');
+    }
+  }
+
+  private async applyDepartmentScope(
+    qb: SelectQueryBuilder<AuditLog>,
+    scope: Step6Scope,
+  ): Promise<void> {
+    if (scope.roleCode !== ASSISTANT_SECRETARY) return;
+    const departmentIds = [scope.departmentId, scope.mappedDepartmentId].filter(
+      (value): value is number => value !== null && value !== undefined,
+    );
+    if (!departmentIds.length) {
+      qb.andWhere('1 = 0');
+      return;
+    }
+    const users = await this.auditLogRepository.manager
+      .getRepository(User)
+      .createQueryBuilder('user')
+      .select('user.id', 'id')
+      .where('user.department_id IN (:...departmentIds)', { departmentIds })
+      .getRawMany<{ id: number }>();
+    const userIds = users.map((item) => Number(item.id)).filter(Number.isInteger);
+    if (!userIds.length) {
+      qb.andWhere('1 = 0');
+      return;
+    }
+    qb.andWhere('log.user_id IN (:...auditUserIds)', { auditUserIds: userIds });
+  }
+
+  private buildAuditQuery(): SelectQueryBuilder<AuditLog> {
+    return this.auditLogRepository.createQueryBuilder('log').select([
+      'log.id',
+      'log.user_id',
+      'log.action',
+      'log.entity_type',
+      'log.entity_id',
+      'log.description',
+      'log.old_values',
+      'log.new_values',
+      'log.ip_address',
+      'log.user_agent',
+      'log.created_at',
+    ]);
+  }
+}
