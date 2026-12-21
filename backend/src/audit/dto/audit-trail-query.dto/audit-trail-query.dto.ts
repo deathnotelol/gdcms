@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
-import { UtcQueryDto } from './utc-query.dto/utc-query.dto';
+import { UtcQueryDto } from '../utc-query.dto/utc-query.dto';
 
 export class AuditTrailQueryDto extends UtcQueryDto {
   @IsOptional()
