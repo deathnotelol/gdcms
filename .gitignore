@@ -34,10 +34,10 @@ temp/
 *.sqlite3
 *.db
 
-# Uploaded files and document storage
-uploads/
-storage/
-documents/
+# Uploaded files and document storage at repository root only
+/uploads/
+/storage/
+/documents/
 
 # OS and editor files
 .DS_Store
