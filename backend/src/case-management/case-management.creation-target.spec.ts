@@ -6,6 +6,7 @@ import { CasePriority, CaseStatus } from './case-management.enums';
 import { CaseManagementService } from './case-management.service';
 import { Case } from './case.entity/case.entity';
 import { CaseAssignmentHistory } from './case.entity/case-assignment-history.entity/case-assignment-history.entity';
+import { CaseDueDateHistory } from './case.entity/case-due-date-history.entity/case-due-date-history.entity';
 
 const OFFICER_ACTOR = {
   userId: 10,
@@ -211,6 +212,20 @@ describe('Case creation and reassignment target validation', () => {
     expect(auditService.create).not.toHaveBeenCalled();
     expect(auditService.createCritical).not.toHaveBeenCalled();
   }
+
+  it('does not write empty due-date history or audit when no due date is supplied', async () => {
+    await service.create(
+      { ...VALID_CREATE_INPUT, assigneeId: undefined },
+      OFFICER_ACTOR,
+    );
+
+    expect(writes).not.toContain(CaseDueDateHistory);
+    expect(
+      auditService.createCritical.mock.calls.some(
+        ([entry]) => entry.action === 'CASE_DUE_DATE_CHANGED',
+      ),
+    ).toBe(false);
+  });
 
   it('lets an Officer create an unassigned Case in the authorized Section', async () => {
     const result = await service.create(
