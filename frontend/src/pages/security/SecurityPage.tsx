@@ -125,7 +125,6 @@ export function SecurityPage() {
     }
     setLoading(true);
     setError(null);
-    setActionMessage(null);
 
     const requests: Promise<unknown>[] = [
       securityApi.events(query, controller.signal).then((value) => {
@@ -312,7 +311,7 @@ export function SecurityPage() {
     setError(null);
     setActionMessage(null);
     try {
-      const result = await securityApi.runIntegrityCheck();
+      const result = await securityApi.runIntegrityCheck(buildDateRangeQuery({ fromDate, toDate }));
       setActionMessage(t('Integrity Check ပြီးဆုံးပါပြီ။ Status: {p0} · စစ်ဆေးထားသော Records: {p1}', {
         p0: result.status,
         p1: result.records_checked,
