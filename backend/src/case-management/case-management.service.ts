@@ -170,7 +170,7 @@ interface UpdateCaseInput {
   priority?: CasePriority;
   caseTypeId?: number;
   classification?: SecurityClassification;
-  dueDate?: string;
+  dueDate?: string | null;
   dueDateNotes?: string;
   notes?: string;
 }
@@ -214,7 +214,7 @@ interface UpdateCaseFileInput {
   caseFileId: number;
   fileName?: string;
   description?: string;
-  dueDate?: string;
+  dueDate?: string | null;
   dueDateNotes?: string;
   classification?: SecurityClassification;
   notes?: string;
@@ -787,8 +787,14 @@ export class CaseManagementService {
 
       let newDueDate = oldDueDate;
       if (input.dueDate !== undefined) {
-        newDueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
+        newDueDate =
+          input.dueDate === null
+            ? null
+            : this.parseUtcDateTime(input.dueDate, 'due_date');
         caseRecord.due_date = newDueDate;
+        if (newDueDate === null && input.dueDateNotes === undefined) {
+          caseRecord.due_date_notes = null;
+        }
       }
       if (input.dueDateNotes !== undefined) {
         caseRecord.due_date_notes = this.normalizeNotes(input.dueDateNotes);
@@ -1304,8 +1310,14 @@ export class CaseManagementService {
       }
       let newDueDate = oldDueDate;
       if (input.dueDate !== undefined) {
-        newDueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
+        newDueDate =
+          input.dueDate === null
+            ? null
+            : this.parseUtcDateTime(input.dueDate, 'due_date');
         caseFile.due_date = newDueDate;
+        if (newDueDate === null && input.dueDateNotes === undefined) {
+          caseFile.due_date_notes = null;
+        }
       }
       if (input.dueDateNotes !== undefined) {
         caseFile.due_date_notes = this.normalizeNotes(input.dueDateNotes);
