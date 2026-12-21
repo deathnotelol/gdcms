@@ -44,6 +44,7 @@ import { COPY } from '../../lib/i18n';
 import {
   canManageCases,
   caseDepartmentLabel,
+  caseListScopeDescription,
   caseSectionLabel,
   caseTypeLabel,
   classificationLabel,
@@ -423,9 +424,7 @@ export function CaseListPanel({
         onReload={list.reload}
       />
 
-      <p className="case-helper-text">
-        {t('အမှုနံပါတ်နှင့် ခေါင်းစဉ် ရှာဖွေမှုများကို ဆာဗာတွင် စစ်ထုတ်ပါသည်။ ရလဒ်များသည် သင့်ဌာနနှင့် တာဝန်ခွဲဝေမှုအတွင်းသာ ဖြစ်ပါသည်။')}
-      </p>
+      <p className="case-helper-text">{caseListScopeDescription(roleCode)}</p>
 
       <PageSection
         variant="workspace"
