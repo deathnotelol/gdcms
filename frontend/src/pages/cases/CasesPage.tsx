@@ -15,7 +15,10 @@ import { WorkflowTrail } from '../../components/workflow/WorkflowTrail';
 import { CreateCaseDialog } from '../../components/cases/CaseForms';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../lib/i18n';
-import { canManageCases } from '../../lib/case-management';
+import {
+  canManageCases,
+  caseListScopeDescription,
+} from '../../lib/case-management';
 import { formatRoleLabel } from '../../lib/navigation';
 
 const EMPTY_SUMMARY: CaseListSummary = {
@@ -105,11 +108,7 @@ export function CasesPage() {
 
       <WorkflowTrail
         active={0}
-        note={
-          manager
-            ? t('အမှုကို ရွေးပြီးနောက် အသေးစိတ်မှတ်တမ်းနှင့် ဆက်စပ်ဖိုင်များကို ကြည့်ရှုနိုင်ပါသည်။')
-            : t('မိမိတာဝန်ခံထားသော အမှုများသာ ပြသပါသည်။')
-        }
+        note={caseListScopeDescription(roleCode)}
       />
 
       <ScopeNote variant="workspace">
