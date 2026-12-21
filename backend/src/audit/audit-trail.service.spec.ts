@@ -2,7 +2,6 @@ import { ForbiddenException } from '@nestjs/common';
 
 import { User } from '../users/user.entity';
 
-import { AuditLog } from './audit-log.entity/audit-log.entity';
 import { AuditTrailService } from './audit-trail.service';
 
 describe('AuditTrailService access boundaries', () => {
