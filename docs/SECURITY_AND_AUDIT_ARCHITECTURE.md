@@ -120,10 +120,10 @@ The current frontend and backend were inspected before building the Security & A
 
 ### Frontend
 
-- `/security` is routed to the generic `PlaceholderPage`; it is not a functional Security & Audit screen.
-- The Security navigation item is marked `hidden: true`, so it does not appear in the sidebar.
-- The route's role gate uses the fixed oversight set: System Administrator, Executive Officer, and Assistant Secretary.
-- No dedicated frontend Security/Audit API client or feature page currently exists.
+- `/security` now routes to a role-aware Security & Audit workspace and appears in the sidebar for System Administrator, Executive Officer, and Assistant Secretary.
+- The workspace provides Access Overview, Security Events, Audit Trail, BLOCK Rules, Audit Exports, and Integrity Checks sections.
+- The frontend uses a dedicated typed Security/Audit API client. Audit export downloads are generated only after the backend returns the completed export result.
+- Assistant Secretary sees Department-scoped events and audit exports; BLOCK rule and integrity-check sections are shown only to System Administrator and Executive Officer.
 - The generic Roles page remains a read-only fixed-role directory; it is not a permission editor.
 
 ### Existing backend capabilities and access
@@ -142,16 +142,24 @@ The current frontend and backend were inspected before building the Security & A
 
 The service layer additionally enforces Assistant Secretary Department scope for security events and audit exports. Route visibility is not a substitute for these backend checks.
 
-### Confirmed gap
+### Audit Trail API implementation
 
-There is currently no read-only Audit Trail list/detail API for `audit_logs`. `AuditService` currently provides write operations (including fail-closed critical writes); the export service reads audit rows internally for controlled exports, but that is not a normal audit-trail browsing contract. Do not expose raw audit rows or reuse the export endpoint as a browsing API. Add a dedicated, paginated read contract with the same classification filtering/redaction policy before implementing the Audit Trail UI.
+A dedicated read-only `GET /api/audit-trail` and `GET /api/audit-trail/:id` contract is now registered in `AuditModule`.
 
-### Implementation order
+- Only System Administrator, Executive Officer, and Assistant Secretary may call it; the service independently resolves the authenticated actor and rejects other roles.
+- Assistant Secretary rows are restricted to users in the active mapped Department, following the existing audit-export scope boundary.
+- System Administrator results exclude any audit row whose old/new values contain a Top Secret classification marker.
+- Executive Officer results preserve accountability metadata but redact Top Secret payload fields.
+- All returned values pass through the existing sensitive-value redaction and safe audit response mapper. No hashes, checksums, storage paths, or raw internal metadata are exposed.
+- Classification filtering occurs before pagination/counts. To keep the policy scan bounded, a query matching more than 10,000 rows is rejected and the user must narrow the date range or filters.
+- Focused tests cover System Administrator exclusion, Executive Officer redaction, and Assistant Secretary classification behaviour.
 
-1. Replace the Security placeholder with a real, role-aware workspace for Access Overview, Security Events/BLOCK Rules, Audit Exports, and Integrity Checks, using only existing endpoints and preserving backend authorization.
-2. Add a dedicated read-only Audit Trail API with explicit role, Department scope, Top Secret filtering/redaction, safe response mapping, and focused tests.
-3. Add the Audit Trail UI after the API contract is tested.
-4. Keep the workspace compact and operational: avoid a dynamic permission matrix, avoid unnecessary nested tabs, and do not expose rule internals, raw hashes, or sensitive audit payloads.
+### Remaining implementation order
+
+1. Complete controlled BLOCK rule administration and Security Event status/detail workflows using the existing role-restricted APIs.
+2. Add focused service/controller tests for Audit Trail role denial, Assistant Secretary Department scope, and safe response projection.
+3. Run backend focused tests/build and frontend typecheck/build; fix any issues before opening the PR.
+4. Keep the workspace compact and operational: no dynamic permission matrix, no unnecessary nested tabs, and no raw hashes or sensitive audit payloads.
 
 ## 11. Safe implementation sequence
 
