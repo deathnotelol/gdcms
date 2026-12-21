@@ -8,9 +8,7 @@ import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { DepartmentsModule } from './departments/departments.module';
 import { RolesModule } from './roles/roles.module';
-import { PermissionsModule } from './permissions/permissions.module';
 import { AuditModule } from './audit/audit.module';
-import { RolePermissionsModule } from './role-permissions/role-permissions.module';
 import { SectionsModule } from './sections/sections.module';
 import { UserSectionAssignmentsModule } from './user-section-assignments/user-section-assignments.module';
 import { UserDepartmentAssignmentsModule } from './user-department-assignments/user-department-assignments.module';
@@ -53,11 +51,7 @@ import { UtcSessionInitializer } from './database/utc-session.initializer';
 
     RolesModule,
 
-    PermissionsModule,
-
     AuditModule,
-
-    RolePermissionsModule,
 
     SectionsModule,
 
