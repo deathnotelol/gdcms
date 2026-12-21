@@ -17,7 +17,7 @@ function toBoolean({ value }: { value: unknown }): unknown {
   return value;
 }
 
-export class SecurityEventRuleQueryDto extends UtcQueryDto {
+export class SecurityEventRuleQueryDto extends UtcQueryDto {\n  @IsOptional()\n  @IsEnum(SecurityRuleAction)\n  action?: SecurityRuleAction;\n
   @IsOptional()
   @IsEnum(SecurityEventType)
   event_type?: SecurityEventType;
