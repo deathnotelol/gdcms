@@ -890,7 +890,7 @@ export function PreviewDocumentDialog({
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
-  const pdfViewerRef = useRef<HTMLDivElement | null>(null);
+  const pdfViewerRef = useRef<HTMLElement | null>(null);
   const [pdfFullscreen, setPdfFullscreen] = useState(false);
   const [viewerError, setViewerError] = useState<string | null>(null);
   const { busy, error, run } = useAction();
