@@ -115,7 +115,7 @@ export function SecurityPage() {
   const reload = useCallback(() => setReloadToken((value) => value + 1), []);
 
   useEffect(() => {
-    if (!canReadSecurity) return;
+    if (!canReadSecurity || tab === 'overview') return;
     const controller = new AbortController();
     let active = true;
     if (dateRange.error) {
@@ -123,36 +123,34 @@ export function SecurityPage() {
       setLoading(false);
       return () => controller.abort();
     }
+
     setLoading(true);
     setError(null);
 
-    const requests: Promise<unknown>[] = [
-      securityApi.events(query, controller.signal).then((value) => {
-        if (active) setEvents(value);
-      }),
-      securityApi.auditTrail(query, controller.signal).then((value) => {
-        if (active) setAuditTrail(value);
-      }),
-      securityApi.exports(query, controller.signal).then((value) => {
-        if (active) setExports(value);
-      }),
-    ];
-    if (canReadRules) {
-      requests.push(securityApi.rules({ ...query, action: 'block' }, controller.signal).then((value) => {
-        if (active) setRules(value);
-      }));
-    } else {
-      setRules(null);
-    }
-    if (canReadIntegrity) {
-      requests.push(securityApi.integrityChecks(query, controller.signal).then((value) => {
-        if (active) setChecks(value);
-      }));
-    } else {
-      setChecks(null);
-    }
+    const request =
+      tab === 'events'
+        ? securityApi.events(query, controller.signal).then((value) => {
+            if (active) setEvents(value);
+          })
+        : tab === 'audit'
+          ? securityApi.auditTrail(query, controller.signal).then((value) => {
+              if (active) setAuditTrail(value);
+            })
+          : tab === 'rules' && canReadRules
+            ? securityApi.rules({ ...query, action: 'block' }, controller.signal).then((value) => {
+                if (active) setRules(value);
+              })
+            : tab === 'exports'
+              ? securityApi.exports(query, controller.signal).then((value) => {
+                  if (active) setExports(value);
+                })
+              : tab === 'integrity' && canReadIntegrity
+                ? securityApi.integrityChecks(query, controller.signal).then((value) => {
+                    if (active) setChecks(value);
+                  })
+                : Promise.resolve();
 
-    Promise.all(requests)
+    request
       .catch((caught: unknown) => {
         if (active && !controller.signal.aborted) setError(getErrorMessage(caught));
       })
@@ -164,7 +162,7 @@ export function SecurityPage() {
       active = false;
       controller.abort();
     };
-  }, [canReadSecurity, canReadRules, canReadIntegrity, query, reloadToken, dateRange.error]);
+  }, [canReadSecurity, canReadRules, canReadIntegrity, tab, query, reloadToken, dateRange.error]);
 
   if (!canReadSecurity) return <AccessDeniedPage />;
 
