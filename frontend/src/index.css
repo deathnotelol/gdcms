@@ -6581,3 +6581,196 @@ body {
     font-size: 0.98rem;
   }
 }
+
+
+/* Case File list: clearer hierarchy, calmer filters, and easier row scanning. */
+.case-file-list-workspace {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.case-file-list-workspace .filter-bar-workspace {
+  padding: 0.95rem 1rem;
+  border: 1px solid #d5d9db;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 28, 24, 0.04);
+}
+
+.case-file-list-workspace .case-search-fields {
+  display: grid;
+  grid-template-columns: minmax(15rem, 1.15fr) minmax(15rem, 1fr);
+  gap: 0.8rem;
+  align-items: end;
+}
+
+.case-file-list-workspace .case-search-fields .field {
+  margin: 0;
+}
+
+.case-file-list-workspace .case-search-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.case-file-list-workspace .case-search-control input {
+  width: 100%;
+  min-height: 40px;
+  padding-right: 2.3rem;
+  border: 1px solid #c8d0cb;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.case-file-list-workspace .case-search-control input:focus {
+  border-color: #438b57;
+  box-shadow: 0 0 0 2px rgba(67, 139, 87, 0.12);
+  outline: none;
+}
+
+.case-file-list-workspace .case-search-clear {
+  position: absolute;
+  right: 0.45rem;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #647069;
+  font-size: 1.1rem;
+}
+
+.case-file-list-workspace .case-search-clear:hover {
+  background: #edf3ee;
+  color: #285f39;
+}
+
+.case-file-list-workspace .page-section,
+.case-file-list-workspace .page-section-workspace {
+  overflow: hidden;
+  border: 1px solid #d5d9db;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 28, 24, 0.04);
+}
+
+.case-file-list-workspace .page-section-header {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #e1e5e2;
+  background: #fafbfa;
+}
+
+.case-file-list-workspace .data-table-wrapper,
+.case-file-list-workspace .table-responsive {
+  border: 0;
+  border-radius: 0;
+}
+
+.case-file-list-workspace .data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.case-file-list-workspace .data-table thead th {
+  padding: 0.75rem 0.8rem;
+  background: #f0f3f1;
+  color: #45514a;
+  border-bottom: 1px solid #d6ddd8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.case-file-list-workspace .data-table tbody td {
+  padding: 0.85rem 0.8rem;
+  border-bottom: 1px solid #e8ece9;
+  vertical-align: middle;
+  line-height: 1.55;
+}
+
+.case-file-list-workspace .data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.case-file-list-workspace .data-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.case-file-list-workspace .data-table tbody tr:hover {
+  background: #f5f9f6;
+}
+
+.case-file-list-workspace .cell-stack {
+  gap: 0.22rem;
+}
+
+.case-file-list-workspace .record-link {
+  display: inline;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #286a3d;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.case-file-list-workspace .record-link:hover {
+  color: #174d2a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.case-file-list-workspace .cell-stack > :last-child:not(:first-child) {
+  color: #68736d;
+  font-size: 0.82rem;
+}
+
+.case-file-list-workspace .cell-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.case-file-list-workspace .badge {
+  border-radius: 3px;
+  font-size: 0.76rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.case-file-list-workspace .pagination {
+  border-top: 1px solid #e1e5e2;
+  background: #fafbfa;
+}
+
+@media (max-width: 900px) {
+  .case-file-list-workspace .case-search-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .case-file-list-workspace .data-table tbody td {
+    padding: 0.7rem 0.6rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .case-file-list-workspace {
+    gap: 0.7rem;
+  }
+
+  .case-file-list-workspace .filter-bar-workspace {
+    padding: 0.7rem;
+  }
+}
