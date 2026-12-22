@@ -53,7 +53,7 @@ function createService(roleCode: string, rows: AuditLog[]) {
   };
   const dataSource = {
     transaction: jest.fn(async (callback: (value: any) => unknown) =>
-      callback(manager),
+      callback(manager)),
   };
   const access = {
     validateReason: jest.fn(),
