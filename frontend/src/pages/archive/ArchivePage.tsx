@@ -5,11 +5,10 @@ import { DocumentListPanel } from '../../components/documents/DocumentListPanel'
 import { useAuth } from '../../context/AuthContext';
 import { COPY, t } from '../../lib/i18n';
 import { canPerformRoutineStep6 } from '../../lib/step6';
-import { formatRoleLabel } from '../../lib/navigation';
 
 /**
  * Dedicated Document Search workspace. It deliberately reuses the same
- * scope-filtered Document list as the Documents page; no new workflow is
+ * scope-filtered Document list as the Documents workspace; no new workflow is
  * introduced and the server remains authoritative for access.
  */
 export function ArchivePage() {
@@ -28,7 +27,6 @@ export function ArchivePage() {
         description={t(
           'အမှုနံပါတ်၊ အမှုဖိုင်နံပါတ်၊ ခေါင်းစဉ် သို့မဟုတ် မူရင်းဖိုင်အမည်ဖြင့် စာရွက်စာတမ်းများကို ရှာပါ။ ရလဒ်များကို ဖွင့်၍ Version မှတ်တမ်းကို ကြည့်ရှုနိုင်ပါသည်။',
         )}
-        actions={<span className="badge badge-info">{formatRoleLabel(roleCode)}</span>}
       />
 
       <WorkflowTrail
