@@ -51,6 +51,7 @@ export type NavItemId =
   | 'cases'
   | 'case-files'
   | 'case-types'
+  | 'incoming-letters'
   | 'documents'
   | 'archive'
   | 'submissions'
@@ -249,6 +250,24 @@ const RAW_NAV_ITEMS: readonly NavItem[] = [
     ],
     accessNote:
       t("အရာရှိနှင့် စနစ်စီမံအုပ်ချုပ်သူများသာ ပြင်ဆင်နိုင်ပါသည်။ ဝင်ရောက်ခွင့်ကို ဆာဗာမှ အတည်ပြုပါသည်။"),
+  },
+  {
+    id: 'incoming-letters',
+    label: t('အဝင်စာ စီမံခန့်ခွဲမှု'),
+    shortLabel: t('အဝင်စာများ'),
+    path: '/incoming-letters',
+    description: t('လက်ခံရရှိသော အဝင်စာများကို မှတ်ပုံတင်ပြီး သက်ဆိုင်ရာဌာန၊ ဌာနခွဲနှင့် အမှုသို့ ချိတ်ဆက်၍ လုပ်ငန်းလမ်းကြောင်း သတ်မှတ်နိုင်ပါသည်။'),
+    icon: 'inbox',
+    group: 'operations',
+    roles: ALL_ROLES,
+    step: 4,
+    capabilities: [
+      t('အဝင်စာ မှတ်တမ်း'),
+      t('လမ်းကြောင်းခွဲခြင်း'),
+      t('အခြေအနေမှတ်တမ်း'),
+    ],
+    accessNote:
+      t("ဌာန၊ ဌာနခွဲနှင့် တာဝန်ခွဲဝေမှု အတိုင်း ဆာဗာမှ ဝင်ရောက်ခွင့်ကို ကန့်သတ်ပါသည်။"),
   },
   {
     id: 'documents',
