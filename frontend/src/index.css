@@ -6523,3 +6523,61 @@ body {
 :lang(my) {
   line-height: 1.7;
 }
+
+
+/* Top navigation breadcrumb contrast on the green header. */
+.topbar .topbar-context {
+  gap: 0.18rem;
+}
+
+.topbar .breadcrumbs ol {
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.topbar .breadcrumbs li {
+  color: #fff;
+}
+
+.topbar .breadcrumbs li + li::before {
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 500;
+}
+
+.topbar .breadcrumbs a,
+.topbar .breadcrumbs a:visited {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.topbar .breadcrumbs a:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.topbar .breadcrumbs [aria-current='page'] {
+  color: #fff;
+  font-weight: 700;
+}
+
+.topbar .topbar-section {
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: 0;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
+}
+
+@media (max-width: 760px) {
+  .topbar .breadcrumbs ol {
+    font-size: 0.76rem;
+  }
+
+  .topbar .topbar-section {
+    font-size: 0.98rem;
+  }
+}
