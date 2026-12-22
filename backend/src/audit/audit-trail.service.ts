@@ -79,7 +79,7 @@ export class AuditTrailService {
     const row = await qb.getOne();
     if (!row) throw new ForbiddenException('Audit record is not available in your scope.');
 
-    const visible = applyAuditTrailClassificationPolicy(scope, [row]);
+    const visible = applyAuditClassificationPolicy(scope, [row]);
     if (!visible.length) {
       throw new ForbiddenException('Audit record is not available under your classification access.');
     }
