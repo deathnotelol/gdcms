@@ -818,6 +818,8 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
     'Case File and Documents complete',
 
   // Reviewed, plain-language Case workspace copy.
+  "အမှုဖိုင်": "Case File",
+  "စာရွက်စာတမ်း": "Document",
   "အမှု": "Case",
   "အမှုမှတ်တမ်း": "Case records",
   "အမှုလုပ်ငန်းစဉ်": "Case workflow",
