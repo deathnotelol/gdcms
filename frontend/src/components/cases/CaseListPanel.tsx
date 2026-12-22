@@ -20,7 +20,6 @@ import {
   CasePriorityBadge,
   CaseStatusBadge,
   CellStack,
-  SafeProjectionNotice,
   SafeUserCell,
 } from './CaseBits';
 import { PageSection } from '../organization/OrganizationBits';
@@ -428,7 +427,6 @@ export function CaseListPanel({
             />
           </>
         )}
-        <SafeProjectionNotice />
       </PageSection>
 
       <UpdateCaseDialog
