@@ -393,9 +393,6 @@ export function SecurityPage() {
               <Alert variant="info" title={t('Classification')}>{t('လျှို့ဝှက်အဆင့်ကို သီးခြားစစ်ဆေးသည်။')}</Alert>
               <Alert variant="warning" title={t('BLOCK Rules')}>{t('ခွင့်ပြုထားသော လုပ်ဆောင်ချက်ကို ထပ်မံပိတ်ပင်နိုင်သော်လည်း ခွင့်ပြုချက် မပေးနိုင်ပါ။')}</Alert>
             </div>
-            <p className="field-hint" style={{ marginTop: '1rem' }}>
-              {t('Audit Trail ဖတ်ရှုမှုကို သီးခြား Read-only API တည်ဆောက်ပြီးနောက် ထည့်သွင်းပါမည်။')}
-            </p>
           </div>
         </section>
       ) : null}
