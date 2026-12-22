@@ -605,8 +605,8 @@ export function CaseFileListPanel({
 
       <PageSection
         variant="workspace"
-        title={t('အမှုဖိုင် မှတ်တမ်း')}
-        subtitle={t('မိဘအမှုနှင့် ချိတ်ဆက်ထားသော အမှုဖိုင် မက်တာဒေတာများ။')}
+        title={t('အမှုဖိုင်စာရင်း')}
+        subtitle={t('မိဘအမှုတစ်ခုစီအောက်တွင် ဖွင့်ထားသော အမှုဖိုင်များကို ဒီနေရာတွင် စီမံနိုင်ပါသည်။')}
       >
         {list.error ? (
           <ErrorNotice error={list.error} onRetry={list.reload} variant="workspace" />
