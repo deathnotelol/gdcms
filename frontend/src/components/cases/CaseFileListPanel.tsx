@@ -605,7 +605,7 @@ export function CaseFileListPanel({
   ];
 
   return (
-    <>
+    <div className="case-file-list-workspace">
       <CaseFileFilters
         filters={filters}
         onChange={patchFilters}
@@ -656,6 +656,6 @@ export function CaseFileListPanel({
         onClose={() => setStatusChanging(null)}
         onChanged={refreshAll}
       />
-    </>
+    </div>
   );
 }
