@@ -23,7 +23,6 @@ import {
   CaseFileStatusBadge,
   CaseStatusBadge,
   CellStack,
-  SafeProjectionNotice,
 } from './CaseBits';
 import {
   ChangeCaseFileStatusDialog,
@@ -631,7 +630,6 @@ export function CaseFileListPanel({
             />
           </>
         )}
-        <SafeProjectionNotice />
       </PageSection>
 
       {selectedFileId ? (
