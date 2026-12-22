@@ -48,6 +48,42 @@ describe('AuditTrailService access boundaries', () => {
     expect(repository.createQueryBuilder).not.toHaveBeenCalled();
   });
 
+  it('denies System Administrator access to a Top Secret audit record in findOne', async () => {
+    const auditQuery = {
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue({
+        id: 52,
+        user_id: 9,
+        action: 'DOCUMENT_UPDATED',
+        entity_type: 'document',
+        entity_id: 52,
+        description: 'Updated record.',
+        old_values: null,
+        new_values: { classification: 'top_secret', content: 'classified' },
+        ip_address: null,
+        user_agent: null,
+        created_at: new Date('2026-12-01T00:00:00.000Z'),
+      }),
+    };
+    const repository = { createQueryBuilder: jest.fn().mockReturnValue(auditQuery) };
+    const access = {
+      resolveScope: jest.fn().mockResolvedValue({
+        roleCode: 'system_administrator',
+        departmentId: null,
+        mappedDepartmentId: null,
+      }),
+    };
+    const service = new AuditTrailService(repository as any, access as any);
+
+    await expect(
+      service.findOne(
+        { userId: 1, roleCode: 'system_administrator', departmentId: null },
+        52,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
   it('restricts Assistant Secretary audit rows to users in the mapped Department', async () => {
     const auditQuery = {
       select: jest.fn().mockReturnThis(),
