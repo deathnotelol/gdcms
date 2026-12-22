@@ -1,4 +1,5 @@
 import { t } from '../../lib/i18n';
+import { useNavigate } from 'react-router-dom';
 import {
   useCallback,
   useEffect,
@@ -420,6 +421,7 @@ export function CaseFileListPanel({
   userId: number | undefined;
   reloadSignal: number;
 }) {
+  const navigate = useNavigate();
   const [filters, setFilters] = useState<CaseFileListQuery>(DEFAULT_FILTERS);
   const [selectedFileId, setSelectedFileId] = useState<number | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
@@ -516,7 +518,20 @@ export function CaseFileListPanel({
       width: '20%',
       render: (row) => (
         <CellStack
-          primary={caseSummaryLabel(row.case)}
+          primary={
+            row.case ? (
+              <button
+                type="button"
+                className="record-link"
+                onClick={() => navigate(`/cases/${row.case_id}`)}
+                title={t('မိဘအမှု အသေးစိတ်ကို ကြည့်ရန်')}
+              >
+                {caseSummaryLabel(row.case)}
+              </button>
+            ) : (
+              caseSummaryLabel(row.case)
+            )
+          }
           secondary={row.case ? <CaseStatusBadge status={row.case.status} /> : null}
         />
       ),
