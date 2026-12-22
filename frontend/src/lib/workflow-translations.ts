@@ -26,6 +26,7 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'ဖန်သားပြင်အပြည့်ဖြင့် ကြည့်ရန်': 'View full screen',
   'ပုံမှန်အရွယ်သို့ ပြန်ရန်': 'Exit full screen',
   'PDF စာရွက်စာတမ်း ဖတ်ရှုရန်': 'Read PDF document',
+  'ဖန်သားပြင်အပြည့်ဖြင့် ဖွင့်၍ မရပါ။ Browser ခွင့်ပြုချက်ကို စစ်ဆေးပါ။': 'Unable to enter full screen. Check your browser permissions.',
   'စာရွက်စာတမ်း မှတ်တမ်း': 'Document records',
   'စာရွက်စာတမ်း ရှာဖွေမှု': 'Document Search',
   'ဖွဲ့စည်းပုံ စီမံခန့်ခွဲမှု': 'Organization Management',
