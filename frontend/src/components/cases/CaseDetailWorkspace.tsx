@@ -482,18 +482,16 @@ export function CaseDetailWorkspace({
                 },
               ]}
             />
-            <div className="case-notice-stack">
-              {record.status === 'cancelled' ? (
-                <div className="case-notice-line">
-                  {t('ဤအမှုသည် နောက်ဆုံးအခြေအနေဖြစ်သော ပယ်ဖျက်ပြီး ဖြစ်ပါသည်။')}
-                </div>
-              ) : null}
-              {record.status === 'closed' ? (
-                <div className="case-notice-line">
-                  {t('ပိတ်သိမ်းပြီး အမှု၏ ကိုယ်ပိုင် အချက်အလက်နှင့် တာဝန်ခံမှုကို ပြင်ဆင်၍ မရပါ။ အမှုကို ပြန်လည်ဖွင့်မှသာ Case အဆင့် လုပ်ဆောင်ချက်များ ဆက်လက်နိုင်ပါသည်။ အမှုဖိုင်များကိုမူ ဆက်လက် ထည့်သွင်း ပြင်ဆင်နိုင်ပါသည်။')}
-                </div>
-              ) : null}
-            </div>
+            {record.status === 'cancelled' ? (
+              <div className="case-notice-line">
+                {t('ဤအမှုသည် နောက်ဆုံးအခြေအနေဖြစ်သော ပယ်ဖျက်ပြီး ဖြစ်ပါသည်။')}
+              </div>
+            ) : null}
+            {record.status === 'closed' ? (
+              <div className="case-notice-line">
+                {t('ပိတ်သိမ်းပြီး အမှု၏ ကိုယ်ပိုင် အချက်အလက်နှင့် တာဝန်ခံမှုကို ပြင်ဆင်၍ မရပါ။ အမှုကို ပြန်လည်ဖွင့်မှသာ Case အဆင့် လုပ်ဆောင်ချက်များ ဆက်လက်နိုင်ပါသည်။ အမှုဖိုင်များကိုမူ ဆက်လက် ထည့်သွင်း ပြင်ဆင်နိုင်ပါသည်။')}
+              </div>
+            ) : null}
           </div>
         </DetailSection>
       ) : null}
