@@ -19,7 +19,6 @@ import {
   CaseFileStatusBadge,
   HistoryTimeline,
   HistoryToolbar,
-  SafeProjectionNotice,
   SafeUserCell,
   type ToolbarQuery,
 } from './CaseBits';
@@ -281,7 +280,6 @@ export function CaseFileDetailDialog({
                   ]}
                 />
                 <div className="case-notice-stack">
-                  <SafeProjectionNotice />
                 </div>
               </div>
             ) : null}
