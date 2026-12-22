@@ -279,8 +279,6 @@ export function CaseFileDetailDialog({
                     { label: t("ပြင်ဆင်ချိန်"), value: formatUtcDateTime(record.updated_at) },
                   ]}
                 />
-                <div className="case-notice-stack">
-                </div>
               </div>
             ) : null}
 
