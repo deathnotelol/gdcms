@@ -24,13 +24,11 @@ import { User } from '../users/user.entity';
 
 import { AuditExportFormat, AuditExportStatus } from './audit-security.enums';
 import {
-  containsTopSecret,
   applyAuditClassificationPolicy,
   redactExportFilters,
   redactSensitive,
   redactText,
   redactedErrorSummary,
-  redactTopSecretValues,
   stableStringify,
 } from './audit-redaction.util';
 import { AuditLog } from './audit-log.entity/audit-log.entity';
