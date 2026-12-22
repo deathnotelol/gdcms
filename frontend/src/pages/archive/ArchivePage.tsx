@@ -1,5 +1,4 @@
 import { PageHeader } from '../../components/ui';
-import { Step6ScopeNotice } from '../../components/documents/Step6Bits';
 import { WorkflowTrail } from '../../components/workflow/WorkflowTrail';
 import { DocumentListPanel } from '../../components/documents/DocumentListPanel';
 import { useAuth } from '../../context/AuthContext';
@@ -33,8 +32,6 @@ export function ArchivePage() {
         active={2}
         note={t('အမှုဖိုင်ကို ရွေးပြီးနောက် စာရွက်စာတမ်းများကို Document Archive တွင် ရှာနိုင်ပါသည်။')}
       />
-
-      <Step6ScopeNotice roleCode={roleCode} />
 
       {!canPerformRoutineStep6(roleCode) ? (
         <p className="case-helper-text">
