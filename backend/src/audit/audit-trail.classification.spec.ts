@@ -1,5 +1,5 @@
 import { AuditLog } from './audit-log.entity/audit-log.entity';
-import { applyAuditTrailClassificationPolicy } from './audit-trail.service';
+import { applyAuditClassificationPolicy } from './audit-redaction.util';
 
 function auditRow(id: number, values: Record<string, any> | null): AuditLog {
   return {
@@ -26,7 +26,7 @@ describe('Audit Trail classification policy', () => {
   });
 
   it('excludes Top Secret audit rows for System Administrators', () => {
-    const result = applyAuditTrailClassificationPolicy(
+    const result = applyAuditClassificationPolicy(
       { roleCode: 'system_administrator' },
       [publicRow, topSecretRow],
     );
@@ -35,7 +35,7 @@ describe('Audit Trail classification policy', () => {
   });
 
   it('keeps Executive Officer accountability metadata but redacts Top Secret payloads', () => {
-    const result = applyAuditTrailClassificationPolicy(
+    const result = applyAuditClassificationPolicy(
       { roleCode: 'executive_officer' },
       [publicRow, topSecretRow],
     );
@@ -47,7 +47,7 @@ describe('Audit Trail classification policy', () => {
   });
 
   it('does not broaden Assistant Secretary scope in the classification policy', () => {
-    const result = applyAuditTrailClassificationPolicy(
+    const result = applyAuditClassificationPolicy(
       { roleCode: 'assistant_secretary' },
       [publicRow, topSecretRow],
     );
