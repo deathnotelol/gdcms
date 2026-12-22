@@ -14,6 +14,7 @@ import { AssignmentRequestsPage } from './pages/organization/AssignmentRequestsP
 import { AssistantSecretaryMappingsPage } from './pages/organization/AssistantSecretaryMappingsPage';
 import { CaseDetailPage } from './pages/cases/CaseDetailPage';
 import { CaseFilesPage } from './pages/cases/CaseFilesPage';
+import { CaseFileDetailPage } from './pages/cases/CaseFileDetailPage';
 import { CasesPage } from './pages/cases/CasesPage';
 import { CaseTypesPage } from './pages/cases/CaseTypesPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -131,6 +132,7 @@ export default function App() {
             element={<RequireAuth allowRoles={rolesForPath('/case-files')} />}
           >
             <Route path="/case-files" element={<CaseFilesPage />} />
+            <Route path="/case-files/:fileId" element={<CaseFileDetailPage />} />
           </Route>
 
           <Route
