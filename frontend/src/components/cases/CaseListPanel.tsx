@@ -44,7 +44,6 @@ import { COPY } from '../../lib/i18n';
 import {
   canManageCases,
   caseDepartmentLabel,
-  caseListScopeDescription,
   caseSectionLabel,
   caseTypeLabel,
   classificationLabel,
@@ -102,23 +101,14 @@ function readStoredFilters(): CaseListQuery {
   }
 }
 
-export interface CaseListSummary {
-  total: number | null;
-  visible: number | null;
-  page: number | null;
-  totalPages: number | null;
-}
-
 export function CaseListPanel({
   roleCode,
   userId,
   reloadSignal,
-  onSummaryChange,
 }: {
   roleCode: string | null | undefined;
   userId?: number | null;
   reloadSignal: number;
-  onSummaryChange?: (summary: CaseListSummary) => void;
 }) {
   const navigate = useNavigate();
   const [filters, setFilters] = useState<CaseListQuery>(readStoredFilters);
@@ -207,24 +197,6 @@ export function CaseListPanel({
       list.reload();
     }
   }, [reloadSignal, list.reload]);
-
-  useEffect(() => {
-    const ready = !list.loading && !list.error;
-    onSummaryChange?.({
-      total: ready ? list.pagination.total : null,
-      visible: ready ? list.data.length : null,
-      page: ready ? list.pagination.page : null,
-      totalPages: ready ? list.pagination.totalPages : null,
-    });
-  }, [
-    list.loading,
-    list.error,
-    list.pagination.total,
-    list.pagination.page,
-    list.pagination.totalPages,
-    list.data.length,
-    onSummaryChange,
-  ]);
 
   function patchFilters(patch: Partial<CaseListQuery>) {
     setFilters((current) => ({ ...current, ...patch }));
@@ -424,12 +396,12 @@ export function CaseListPanel({
         onReload={list.reload}
       />
 
-      <p className="case-helper-text">{caseListScopeDescription(roleCode)}</p>
-
       <PageSection
         variant="workspace"
-        title={t('အမှု မှတ်တမ်း')}
-        subtitle={t('ဆာဗာမှ စာမျက်နှာခွဲ၍ ပြန်လည်ရရှိသော အမှုများ။ အချိန်များကို Asia/Yangon (MMT) ဖြင့် ပြသထားပါသည်။')}
+        title={t('အမှုစာရင်း')}
+        subtitle={t('စုစုပေါင်း {p0} မှတ်တမ်း · အချိန်ကို မြန်မာစံတော်ချိန်ဖြင့် ပြသထားပါသည်။', {
+          p0: list.pagination.total,
+        })}
       >
         {list.error ? (
           <ErrorNotice error={list.error} onRetry={list.reload} variant="workspace" />
