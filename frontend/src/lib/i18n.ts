@@ -13,6 +13,7 @@ import {
 } from './localeStorage';
 import { GENERATED_EN_TRANSLATIONS } from './en-translations';
 import { WORKFLOW_EN_TRANSLATIONS } from './workflow-translations';
+import { SECURITY_EN_TRANSLATIONS } from './security-translations';
 
 /**
  * Explicit workflow copy is merged before the generated table so reviewed
@@ -21,6 +22,7 @@ import { WORKFLOW_EN_TRANSLATIONS } from './workflow-translations';
 export const EN_TRANSLATIONS: Record<string, string> = {
   ...GENERATED_EN_TRANSLATIONS,
   ...WORKFLOW_EN_TRANSLATIONS,
+  ...SECURITY_EN_TRANSLATIONS,
 };
 
 const MM_COPY = {
