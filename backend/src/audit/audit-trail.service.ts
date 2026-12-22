@@ -5,7 +5,7 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 import { DocumentAccessService, Step6Actor, Step6Scope } from '../document-access/document-access.service';
 import { User } from '../users/user.entity';
 
-import { containsTopSecret, redactSensitive, redactTopSecretValues } from './audit-redaction.util';
+import { applyAuditClassificationPolicy, redactSensitive } from './audit-redaction.util';
 import { AuditLog } from './audit-log.entity/audit-log.entity';
 import { toSafeAuditLog } from './audit-security.mapper';
 import { AuditTrailQueryDto } from './dto/audit-trail-query.dto/audit-trail-query.dto';
@@ -14,23 +14,6 @@ const SYSTEM_ADMINISTRATOR = 'system_administrator';
 const EXECUTIVE_OFFICER = 'executive_officer';
 const ASSISTANT_SECRETARY = 'assistant_secretary';
 const MAX_AUDIT_TRAIL_SCAN = 10000;
-
-export function applyAuditTrailClassificationPolicy(
-  scope: Pick<Step6Scope, 'roleCode'>,
-  rows: AuditLog[],
-): AuditLog[] {
-  if (scope.roleCode === SYSTEM_ADMINISTRATOR) {
-    return rows.filter((row) => ![row.old_values, row.new_values].some(containsTopSecret));
-  }
-  if (scope.roleCode === EXECUTIVE_OFFICER) {
-    return rows.map((row) => ({
-      ...row,
-      old_values: row.old_values ? redactTopSecretValues(row.old_values) : null,
-      new_values: row.new_values ? redactTopSecretValues(row.new_values) : null,
-    }) as AuditLog);
-  }
-  return rows;
-}
 
 @Injectable()
 export class AuditTrailService {
@@ -70,7 +53,7 @@ export class AuditTrailService {
       );
     }
 
-    const visibleRows = applyAuditTrailClassificationPolicy(scope, rows);
+    const visibleRows = applyAuditClassificationPolicy(scope, rows);
     const total = visibleRows.length;
     const start = (page - 1) * limit;
     const items = visibleRows.slice(start, start + limit);
