@@ -331,23 +331,27 @@ export function SecurityPage() {
         eyebrow={t('စနစ် စီမံခန့်ခွဲမှု')}
         title={t('ကြီးကြပ်ရေးနှင့် စာရင်းစစ်')}
         description={t('Security Events၊ BLOCK Rules၊ Audit Exports နှင့် Audit Integrity ကို စောင့်ကြည့်ရန်။')}
-        actions={
+        actions={tab !== 'overview' ? (
           <button type="button" className="button button-secondary" onClick={reload} disabled={loading}>
             <Icon name="refresh" size={15} /> {t('ပြန်လည်ရယူရန်')}
           </button>
-        }
+        ) : undefined}
       />
 
       <Alert variant="info" title={t('လုံခြုံရေး အာမခံချက်')}>
         {t('ဤမျက်နှာပြင်သည် ကြည့်ရှုခြင်းနှင့် ခွင့်ပြုထားသော စာရင်းစစ်လုပ်ဆောင်ချက်များအတွက်သာ ဖြစ်သည်။ Role၊ Department/Section Scope နှင့် Classification ကို Backend ကသာ အတည်ပြုပါသည်။')}
       </Alert>
 
-      <div className="module-grid" style={{ margin: '1rem 0' }}>
-        <div className="field"><label htmlFor="security-from-date">{t('စတင်ရက်')}</label><input id="security-from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} /></div>
-        <div className="field"><label htmlFor="security-to-date">{t('ဆုံးရက်')}</label><input id="security-to-date" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1); }} /></div>
-        <div className="record-actions" style={{ alignItems: 'end' }}><button type="button" className="button button-secondary" onClick={() => { setFromDate(''); setToDate(''); setPage(1); }}>{t('ရက်စွဲ ရှင်းလင်းရန်')}</button></div>
-      </div>
-      {dateRange.error ? <Alert variant="error">{dateRange.error}</Alert> : null}
+      {tab !== 'overview' ? (
+        <>
+          <div className="module-grid" style={{ margin: '1rem 0' }}>
+            <div className="field"><label htmlFor="security-from-date">{t('စတင်ရက်')}</label><input id="security-from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} /></div>
+            <div className="field"><label htmlFor="security-to-date">{t('ဆုံးရက်')}</label><input id="security-to-date" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1); }} /></div>
+            <div className="record-actions" style={{ alignItems: 'end' }}><button type="button" className="button button-secondary" onClick={() => { setFromDate(''); setToDate(''); setPage(1); }}>{t('ရက်စွဲ ရှင်းလင်းရန်')}</button></div>
+          </div>
+          {dateRange.error ? <Alert variant="error">{dateRange.error}</Alert> : null}
+        </>
+      ) : null}
 
       <div className="record-actions" role="tablist" aria-label={t('Security workspace')}>
         {tabs.filter((item) => item.available).map((item) => (
@@ -383,6 +387,8 @@ export function SecurityPage() {
                 <tr><td>System Administrator</td><td>{t('စနစ်တပ်ဆင်မှုနှင့် စီမံခန့်ခွဲမှု')}</td><td>{t('Top Secret အကြောင်းအရာကို ဝင်မကြည့်နိုင်ပါ။')}</td></tr>
                 <tr><td>Executive Officer</td><td>{t('ဌာနအားလုံးကို ဖတ်ရှုကြီးကြပ်ခြင်း')}</td><td>{t('Top Secret ကို အတည်ပြုထားသော မူဝါဒအရသာ ဖတ်ရှုနိုင်သည်။')}</td></tr>
                 <tr><td>Assistant Secretary</td><td>{t('သတ်မှတ်ထားသော ဌာနအတွင်း စီမံခန့်ခွဲမှု')}</td><td>{t('မိမိဌာန၏ Scope အတွင်းသာ။')}</td></tr>
+                <tr><td>Officer</td><td>{t('သတ်မှတ်ထားသော Section အတွင်း Case စီမံခန့်ခွဲမှု')}</td><td>{t('Active Section တစ်ခုတည်းတွင်သာ လုပ်ဆောင်နိုင်သည်။')}</td></tr>
+                <tr><td>Staff</td><td>{t('တာဝန်ပေးအပ်ထားသော Case များကို လုပ်ဆောင်ခြင်း')}</td><td>{t('မိမိထံ တာဝန်ပေးထားသော Case များကိုသာ ဝင်ရောက်နိုင်သည်။')}</td></tr>
               </tbody>
             </DataTableFrame>
             <div className="module-grid" style={{ marginTop: '1rem' }}>
