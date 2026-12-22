@@ -479,8 +479,16 @@ export function getCaseDetailIdFromPath(pathname: string): string | null {
   return match ? match[1] : null;
 }
 
+function getCaseFileDetailIdFromPath(pathname: string): string | null {
+  return pathname.match(/^\/case-files\/(\d+)$/)?.[1] ?? null;
+}
+
 export function getRouteLabelForPath(pathname: string): string | undefined {
   const normalized = pathname.replace(/\/+$/, '') || '/';
+  const caseFileId = getCaseFileDetailIdFromPath(normalized);
+  if (caseFileId) {
+    return t('အမှုဖိုင် အသေးစိတ်');
+  }
   const caseId = getCaseDetailIdFromPath(normalized);
   if (caseId) {
     const caseNumber = getCaseDetailLabel(Number(caseId));
@@ -495,6 +503,9 @@ export function getRouteLabelForPath(pathname: string): string | undefined {
 }
 
 export function getNavItemByPath(pathname: string): NavItem | undefined {
+  if (getCaseFileDetailIdFromPath(pathname)) {
+    return NAV_ITEMS.find((item) => item.id === 'case-files');
+  }
   if (getCaseDetailIdFromPath(pathname)) {
     return NAV_ITEMS.find((item) => item.id === 'cases');
   }
@@ -526,6 +537,17 @@ export function breadcrumbsForPath(pathname: string): BreadcrumbContext[] {
       root,
       { label: organization.label, to: organization.path },
       { label: workspace.label },
+    ];
+  }
+
+  const caseFileId = getCaseFileDetailIdFromPath(normalized);
+  if (caseFileId) {
+    const caseFiles = getNavItem('case-files');
+    return [
+      root,
+      { label: NAV_GROUPS.find((group) => group.id === 'operations')?.label ?? t('လုပ်ငန်းဆောင်ရွက်မှု') },
+      { label: caseFiles.label, to: caseFiles.path },
+      { label: t('အမှုဖိုင် အသေးစိတ်') },
     ];
   }
 
