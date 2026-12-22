@@ -5,10 +5,7 @@ import {
   PageHeader,
   type BadgeVariant,
 } from '../../components/ui';
-import {
-  CaseFileListPanel,
-} from '../../components/cases/CaseFileListPanel';
-import { ScopeNote } from '../../components/organization/OrganizationBits';
+import { CaseFileListPanel } from '../../components/cases/CaseFileListPanel';
 import { WorkflowTrail } from '../../components/workflow/WorkflowTrail';
 import { CreateCaseFileDialog } from '../../components/cases/CaseForms';
 import { useAuth } from '../../context/AuthContext';
@@ -17,12 +14,8 @@ import { canCreateCaseFiles } from '../../lib/case-management';
 import { formatRoleLabel } from '../../lib/navigation';
 
 function roleBadgeVariant(roleCode: string | null | undefined): BadgeVariant {
-  if (roleCode === 'system_administrator') {
-    return 'warning';
-  }
-  if (roleCode === 'executive_officer') {
-    return 'accent';
-  }
+  if (roleCode === 'system_administrator') return 'warning';
+  if (roleCode === 'executive_officer') return 'accent';
   return canCreateCaseFiles(roleCode) ? 'brand' : 'info';
 }
 
@@ -32,7 +25,6 @@ export function CaseFilesPage() {
   const userId = session?.user.id;
   const [reloadSignal, setReloadSignal] = useState(0);
   const [createFileOpen, setCreateFileOpen] = useState(false);
-
   const fileCreator = canCreateCaseFiles(roleCode);
 
   const refreshList = useCallback(() => {
@@ -42,9 +34,9 @@ export function CaseFilesPage() {
   return (
     <div className="org-workspace org-workspace-exec case-workspace">
       <PageHeader
-        eyebrow={t('အမှုဖိုင် လုပ်ငန်းခွင်')}
-        title={t('အမှုဖိုင် စီမံခန့်ခွဲမှု')}
-        description={t('အမှုဖိုင်များကို သီးခြား မှတ်ပုံတင်၊ ပြင်ဆင်၊ အခြေအနေ ပြောင်းလဲပြီး မိဘအမှုနှင့် ချိတ်ဆက်မှုကို ကြည့်ရှုပါ။')}
+        eyebrow={t('အမှုလုပ်ငန်းစဉ်')}
+        title={t('အမှုဖိုင်များ')}
+        description={t('အမှုတစ်ခုချင်းစီနှင့် ချိတ်ဆက်ထားသော အမှုဖိုင်များကို ဒီနေရာတွင် ကြည့်ရှုစီမံနိုင်ပါသည်။')}
         variant="workspace"
         actions={
           <>
@@ -52,12 +44,8 @@ export function CaseFilesPage() {
               {formatRoleLabel(roleCode)}
             </Badge>
             {fileCreator ? (
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => setCreateFileOpen(true)}
-              >
-                {t('အမှုဖိုင် ထည့်သွင်းရန်')}
+              <button type="button" className="button button-primary" onClick={() => setCreateFileOpen(true)}>
+                {t('အမှုဖိုင်အသစ် ဖန်တီးရန်')}
               </button>
             ) : null}
           </>
@@ -68,20 +56,12 @@ export function CaseFilesPage() {
         active={1}
         note={
           fileCreator
-            ? t('မိဘအမှုကို ရွေးပြီးမှ အမှုဖိုင်အသစ် မှတ်ပုံတင်နိုင်ပါသည်။')
-            : t('မိမိခွင့်ပြုထားသော အမှုဖိုင်များသာ ပြသပါသည်။')
+            ? t('အမှုတစ်ခုကို အရင်ရွေးပြီးမှ ၎င်းအောက်တွင် အမှုဖိုင်အသစ် ဖန်တီးနိုင်ပါသည်။')
+            : t('သင့်အကောင့်က ကြည့်ရှုခွင့်ရှိသော အမှုဖိုင်များကိုသာ ပြသထားပါသည်။')
         }
       />
 
-      <ScopeNote variant="workspace">
-        {t('ဝင်ရောက်ခွင့်နှင့် လုပ်ငန်းစဉ် စည်းမျဉ်းများကို ဆာဗာမှ အတည်ပြုပါသည်။')}
-      </ScopeNote>
-
-      <CaseFileListPanel
-        roleCode={roleCode}
-        userId={userId}
-        reloadSignal={reloadSignal}
-      />
+      <CaseFileListPanel roleCode={roleCode} userId={userId} reloadSignal={reloadSignal} />
 
       <CreateCaseFileDialog
         open={createFileOpen}
