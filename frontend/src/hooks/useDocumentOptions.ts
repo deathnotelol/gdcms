@@ -40,7 +40,7 @@ export interface LetterOption {
   label: string;
 }
 
-interface DocumentOptionsState {
+export interface DocumentOptionsState {
   cases: CaseOption[];
   caseFiles: CaseFileOption[];
   letters: LetterOption[];
