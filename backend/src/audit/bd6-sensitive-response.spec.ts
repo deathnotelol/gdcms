@@ -140,6 +140,8 @@ describe('BD-6 internal metadata response protection', () => {
       select: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
       orderBy: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
       getMany: jest.fn().mockResolvedValue([auditRow]),
     };
     const exportNumberQuery = {

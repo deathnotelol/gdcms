@@ -24,12 +24,11 @@ import { User } from '../users/user.entity';
 
 import { AuditExportFormat, AuditExportStatus } from './audit-security.enums';
 import {
-  containsTopSecret,
+  applyAuditClassificationPolicy,
   redactExportFilters,
   redactSensitive,
   redactText,
   redactedErrorSummary,
-  redactTopSecretValues,
   stableStringify,
 } from './audit-redaction.util';
 import { AuditLog } from './audit-log.entity/audit-log.entity';
@@ -46,6 +45,7 @@ const AUDIT_ENTITY_TYPE = 'audit_export_log';
 const SYSTEM_ADMINISTRATOR = 'system_administrator';
 const EXECUTIVE_OFFICER = 'executive_officer';
 const ASSISTANT_SECRETARY = 'assistant_secretary';
+const MAX_AUDIT_EXPORT_SCAN = 10000;
 
 export interface CreateAuditExportInput {
   format: AuditExportFormat;
@@ -118,16 +118,35 @@ export class AuditExportsService {
 
       await this.applyExportScope(manager, qb, scope);
 
-      const { items, pagination } = await this.access.paginate(
-        qb,
+      // Apply classification filtering before pagination/counts, matching
+      // the Audit Trail policy. Bound the scan so large exports require
+      // narrower filters instead of loading unbounded audit history.
+      const rows = await qb
+        .orderBy('log.created_at', 'DESC')
+        .addOrderBy('log.id', 'DESC')
+        .take(MAX_AUDIT_EXPORT_SCAN + 1)
+        .getMany();
+
+      if (rows.length > MAX_AUDIT_EXPORT_SCAN) {
+        throw new BadRequestException(
+          'Audit export query matches too many records. Add a narrower date range or additional filters.',
+        );
+      }
+
+      const visibleItems = applyAuditClassificationPolicy(scope, rows);
+      const total = visibleItems.length;
+      const start = (page - 1) * limit;
+      const items = visibleItems.slice(start, start + limit);
+      const pagination = {
         page,
         limit,
-        'log.created_at',
-        'log.id',
-      );
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNextPage: start + limit < total,
+        hasPreviousPage: page > 1,
+      };
 
-      const visibleItems = this.applyClassificationPolicy(scope, items);
-      const redactedRecords = visibleItems.map((item) =>
+      const redactedRecords = items.map((item) =>
         toSafeAuditLog(redactSensitive(item) as AuditLog),
       );
       const checksum = createHash('sha256')
@@ -494,40 +513,6 @@ export class AuditExportsService {
     });
   }
 
-  /**
-   * System administrators cannot see Top Secret records at all, so those audit
-   * rows are excluded. Executive officers keep the audit metadata for
-   * accountability, but Top Secret payloads are redacted before export.
-   * Operational Top Secret document access rules are unchanged.
-   */
-  private applyClassificationPolicy(
-    scope: Step6Scope,
-    items: AuditLog[],
-  ): AuditLog[] {
-    if (scope.roleCode === SYSTEM_ADMINISTRATOR) {
-      return items.filter((item) => {
-        const values = [item.old_values, item.new_values];
-        return !values.some((value) => containsTopSecret(value));
-      });
-    }
-
-    if (scope.roleCode === EXECUTIVE_OFFICER) {
-      return items.map(
-        (item) =>
-          ({
-            ...item,
-            old_values: item.old_values
-              ? redactTopSecretValues(item.old_values)
-              : null,
-            new_values: item.new_values
-              ? redactTopSecretValues(item.new_values)
-              : null,
-          }) as AuditLog,
-      );
-    }
-
-    return items;
-  }
 
   private buildExportNumber(): string {
     const stamp = new Date()

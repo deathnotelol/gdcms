@@ -1,3 +1,5 @@
+import { AuditLog } from './audit-log.entity/audit-log.entity';
+
 const REDACTED = '[REDACTED]';
 
 const SENSITIVE_KEY_PATTERN =
@@ -168,6 +170,39 @@ export function containsTopSecret(value: unknown, depth = 0): boolean {
  * attachments, notes) inside Top Secret snapshots. Non-classified metadata
  * and the classification marker itself are preserved.
  */
+
+/**
+ * Applies the shared role-based classification policy before audit pagination
+ * or export. System Administrators never receive Top Secret audit rows;
+ * Executive Officers retain accountability metadata with classified payloads
+ * redacted.
+ */
+export function applyAuditClassificationPolicy(
+  scope: { roleCode: string },
+  rows: AuditLog[],
+): AuditLog[] {
+  if (scope.roleCode === 'system_administrator') {
+    return rows.filter(
+      (row) => ![row.old_values, row.new_values].some(containsTopSecret),
+    );
+  }
+  if (scope.roleCode === 'executive_officer') {
+    return rows.map(
+      (row) =>
+        ({
+          ...row,
+          old_values: row.old_values
+            ? redactTopSecretValues(row.old_values)
+            : null,
+          new_values: row.new_values
+            ? redactTopSecretValues(row.new_values)
+            : null,
+        }) as AuditLog,
+    );
+  }
+  return rows;
+}
+
 export function redactTopSecretValues<T>(value: T, depth = 0): T {
   if (value === null || value === undefined || depth > 12) {
     return value;
