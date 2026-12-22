@@ -6415,3 +6415,111 @@ button, input, select, textarea {
 :lang(my) {
   line-height: 1.65;
 }
+
+
+/* Readability pass: increase text sizes without losing the compact admin layout. */
+:root {
+  --text-page-title: 1.5rem;
+  --text-section-title: 1.05rem;
+  --text-body: 0.9375rem;
+  --text-table: 0.875rem;
+  --text-label: 0.8125rem;
+  --text-support: 0.8125rem;
+}
+
+body {
+  font-size: 0.9375rem;
+}
+
+.sidebar-brand-text strong {
+  font-size: 0.95rem;
+}
+
+.sidebar-brand-text span {
+  font-size: 0.72rem;
+}
+
+.sidebar-section-title {
+  font-size: 0.75rem;
+}
+
+.nav-group-toggle {
+  min-height: 32px;
+  font-size: 0.78rem;
+}
+
+.nav-item {
+  min-height: 34px;
+  padding-block: 0.48rem;
+  font-size: 0.9rem;
+}
+
+.sidebar-role span {
+  font-size: 0.72rem;
+}
+
+.sidebar-role strong {
+  font-size: 0.82rem;
+}
+
+.topbar {
+  font-size: 0.9rem;
+}
+
+.page-header h1 {
+  font-size: 1.5rem;
+}
+
+.page-header p {
+  font-size: 0.9rem;
+}
+
+.card-title {
+  font-size: 1rem;
+}
+
+.card-subtitle {
+  font-size: 0.82rem;
+}
+
+.button {
+  min-height: 34px;
+  font-size: 0.875rem;
+}
+
+.field label {
+  font-size: 0.84rem;
+}
+
+.field input,
+.field select,
+.field textarea,
+.searchable-select-control {
+  min-height: 39px;
+  font-size: 0.9rem;
+}
+
+.data-table {
+  font-size: 0.875rem;
+}
+
+.data-table th {
+  font-size: 0.78rem;
+}
+
+.data-table td {
+  padding-block: 0.68rem;
+}
+
+.badge {
+  font-size: 0.76rem;
+}
+
+.alert {
+  font-size: 0.9rem;
+}
+
+/* Myanmar labels need a little more breathing room at the larger size. */
+:lang(my) {
+  line-height: 1.7;
+}
