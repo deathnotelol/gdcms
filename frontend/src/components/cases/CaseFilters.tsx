@@ -245,16 +245,16 @@ export function CaseFilters({
           <div className="case-search-fields">
             <SearchField
               id="case-filter-case-number"
-              label={t('အမှုနံပါတ်ဖြင့် ရှာဖွေရန်')}
+              label={t('အမှုနံပါတ်')}
               value={filters.case_number ?? ''}
               placeholder={COPY.caseNumber}
               onChange={(value) => onChange({ case_number: value, page: 1 })}
             />
             <SearchField
               id="case-filter-title"
-              label={t('အမှုခေါင်းစဉ်ဖြင့် ရှာဖွေရန်')}
+              label={t('အမှုအကြောင်းအရာ')}
               value={filters.title ?? ''}
-              placeholder={t('အမှုခေါင်းစဉ် / အကြောင်းအရာ')}
+              placeholder={t('အမှုအကြောင်းအရာ ရိုက်ထည့်ပါ')}
               onChange={(value) => onChange({ title: value, page: 1 })}
             />
           </div>

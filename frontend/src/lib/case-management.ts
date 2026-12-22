@@ -16,31 +16,31 @@ import type {
 import type { SecurityClassification } from '../types/documents';
 
 export const CASE_STATUS_LABELS: Record<CaseStatus, string> = localizeMap({
-  open: 'အမှုတွဲဖွင့်ပြီး',
-  in_progress: 'လုပ်ဆောင်နေသည်',
-  on_hold: 'ရပ်ဆိုင်းထားသည်',
+  open: 'ဖွင့်ထားသည်',
+  in_progress: 'ဆောင်ရွက်နေသည်',
+  on_hold: 'ယာယီရပ်နားထားသည်',
   closed: 'ပိတ်သိမ်းပြီး',
-  reopened: 'ပြန်လည်ဖွင့်ပြီး',
+  reopened: 'ပြန်လည်ဖွင့်ထားသည်',
   cancelled: 'ပယ်ဖျက်ပြီး',
 });
 
 export const CASE_PRIORITY_LABELS: Record<CasePriority, string> = localizeMap({
-  low: 'ရိုးရိုး',
+  low: 'ပုံမှန်',
   medium: 'အရေးကြီး',
-  high: 'အမြန်',
-  urgent: 'ချက်ချင်း',
+  high: 'အမြန်ဆောင်ရွက်ရန်',
+  urgent: 'အရေးပေါ်',
 });
 
 export const CASE_FILE_STATUS_LABELS: Record<CaseFileStatus, string> = localizeMap({
   draft: 'မူကြမ်း',
-  in_progress: 'လုပ်ဆောင်နေသည်',
-  pending: 'ဆိုင်းငံ့ထားသည်',
-  pending_external: 'ပြင်ပမှ အကြောင်းပြန်မှုစောင့်ဆိုင်းနေသည်',
-  completed: 'ဆောင်ရွက်ပြီး',
+  in_progress: 'ဆောင်ရွက်နေသည်',
+  pending: 'စောင့်ဆိုင်းနေသည်',
+  pending_external: 'ပြင်ပအကြောင်းပြန်ချက် စောင့်ဆိုင်းနေသည်',
+  completed: 'ပြီးစီးပြီး',
   closed: 'ပိတ်သိမ်းပြီး',
-  reopened: 'ပြန်လည်ဖွင့်လှစ်ပြီး',
-  archived: 'မှတ်တမ်းအတွင်း သိမ်းဆည်းပြီး',
-  active: 'အသက်ဝင်',
+  reopened: 'ပြန်လည်ဖွင့်ထားသည်',
+  archived: 'မော်ကွန်းတင်ပြီး',
+  active: 'ဆောင်ရွက်ဆဲ',
 });
 
 const STATUS_VARIANTS: Record<CaseStatus, BadgeVariant> = {

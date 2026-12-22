@@ -2387,18 +2387,22 @@ body {
 }
 
 .workflow-trail {
-  margin: 0 0 1.1rem;
-  padding: 0.85rem 1rem;
-  background: var(--surface-subtle);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+  margin: 0 0 0.85rem;
+  padding: 0.35rem 0;
+  background: transparent;
+  border: 0;
 }
 
 .workflow-trail-steps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2407,38 +2411,48 @@ body {
 .workflow-trail-step a {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.35rem 0.7rem;
+  padding: 0.2rem 0.1rem;
   color: var(--muted-strong);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.78rem;
+  border-bottom: 2px solid transparent;
+  font-size: 0.8rem;
   font-weight: 600;
   text-decoration: none;
 }
 
 .workflow-trail-step:not(:last-child)::after {
-  content: '→';
-  margin-left: 0.5rem;
+  content: '›';
+  margin-left: 0.45rem;
   color: var(--muted);
 }
 
 .workflow-trail-step-active a {
-  color: #0b3a63;
-  background: #d8ecff;
-  border-color: #8fc4f0;
+  color: var(--brand-700);
+  border-bottom-color: var(--brand-600);
 }
 
 .workflow-trail-step-done a {
   color: var(--success-strong, #166534);
-  border-color: var(--success-soft, #bbf7d0);
 }
 
 .workflow-trail-note {
-  margin: 0.65rem 0 0;
-  color: var(--muted-strong);
-  font-size: 0.8rem;
-  line-height: 1.55;
+  flex: 1 1 360px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .workflow-trail {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .workflow-trail-note {
+    flex-basis: auto;
+    text-align: left;
+  }
 }
 
 .record-context-trail {
@@ -5994,4 +6008,576 @@ body.is-resizing-drawer * {
 
 .org-correction-diff-removed {
   color: var(--danger-700);
+}
+
+
+/* ==========================================================================
+   FortiGate-inspired GDCMS theme
+   Global visual layer: compact, neutral, high-clarity administration UI.
+   Keep GDCMS identity and accessible contrast; do not imitate vendor branding.
+   ========================================================================== */
+:root {
+  --canvas: #f3f4f5;
+  --surface: #ffffff;
+  --surface-subtle: #f7f8f8;
+  --surface-muted: #eceeef;
+  --ink: #252a2d;
+  --ink-soft: #343a3d;
+  --muted: #687176;
+  --muted-strong: #4e585d;
+  --line: #d5d9db;
+  --line-strong: #bfc6c9;
+
+  --brand-950: #26302b;
+  --brand-900: #303633;
+  --brand-800: #3c4740;
+  --brand-700: #438b57;
+  --brand-600: #4b9860;
+  --brand-500: #61a873;
+  --brand-100: #e7f1e9;
+  --brand-50: #f2f7f3;
+
+  --accent-600: #438b57;
+  --accent-100: #e7f1e9;
+  --accent-50: #f2f7f3;
+  --action-primary: #438b57;
+  --action-primary-hover: #367448;
+  --step-current: #438b57;
+  --step-done: #438b57;
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --shadow-xs: 0 1px 1px rgba(20, 28, 24, 0.05);
+  --shadow-sm: 0 1px 2px rgba(20, 28, 24, 0.06);
+  --shadow-md: 0 3px 10px rgba(20, 28, 24, 0.10);
+  --sidebar-width: 232px;
+  --topbar-height: 48px;
+
+  --text-page-title: 1.35rem;
+  --text-section-title: 0.95rem;
+  --text-body: 0.875rem;
+  --text-table: 0.8125rem;
+  --text-label: 0.75rem;
+  --text-support: 0.75rem;
+  --focus-ring: 0 0 0 2px rgba(67, 139, 87, 0.22);
+}
+
+body {
+  color: var(--ink);
+  background: var(--canvas);
+  font-size: 0.875rem;
+}
+
+button, input, select, textarea {
+  font-size: inherit;
+}
+
+.sidebar {
+  color: #e4e8e5;
+  background: #303432;
+  border-right: 1px solid #252a27;
+}
+
+.sidebar-brand {
+  min-height: var(--topbar-height);
+  padding: 0.45rem 0.8rem;
+  border-bottom-color: #454b47;
+}
+
+.sidebar-logo {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+.sidebar-brand-text strong {
+  font-size: 0.88rem;
+  letter-spacing: 0;
+}
+
+.sidebar-brand-text span {
+  color: #aeb8b1;
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+}
+
+.sidebar-scroll {
+  padding: 0.7rem 0.45rem;
+}
+
+.sidebar-section-title {
+  color: #aeb8b1;
+  padding: 0.25rem 0.55rem 0.45rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+}
+
+.sidebar-nav {
+  gap: 0.35rem;
+}
+
+.nav-group {
+  gap: 0.1rem;
+}
+
+.nav-group-toggle {
+  min-height: 29px;
+  padding: 0.3rem 0.45rem;
+  color: #b9c2bc;
+  border-radius: 2px;
+  font-size: 0.7rem;
+  letter-spacing: 0.035em;
+}
+
+.nav-group-toggle:hover {
+  color: #fff;
+  background: #414844;
+}
+
+.nav-item {
+  min-height: 31px;
+  gap: 0.6rem;
+  padding: 0.42rem 0.55rem;
+  color: #d2d8d4;
+  border-radius: 2px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.nav-item:hover {
+  color: #fff;
+  background: #414844;
+}
+
+.nav-item-active {
+  color: #fff;
+  background: #438b57;
+  border-color: #438b57;
+  box-shadow: inset 3px 0 0 #a8d5b2;
+}
+
+.sidebar-footer {
+  padding: 0.55rem;
+  border-top-color: #454b47;
+}
+
+.sidebar-role {
+  gap: 0.2rem;
+  padding: 0.55rem;
+  background: #3a403c;
+  border-radius: 2px;
+}
+
+.sidebar-role span {
+  color: #b5beb8;
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+}
+
+.sidebar-role strong {
+  color: #fff;
+  font-size: 0.76rem;
+}
+
+.app-main {
+  background: var(--canvas);
+}
+
+.topbar {
+  min-height: var(--topbar-height);
+  padding: 0.35rem 0.8rem;
+  color: #fff;
+  background: #438b57;
+  border-bottom: 1px solid #367448;
+}
+
+.topbar .button-ghost,
+.topbar .button-ghost:hover,
+.topbar .breadcrumbs,
+.topbar .breadcrumbs a,
+.topbar .topbar-section {
+  color: #fff;
+}
+
+.topbar .breadcrumbs li + li::before {
+  color: rgba(255,255,255,0.65);
+}
+
+.topbar .lang-switch {
+  padding: 2px;
+  background: rgba(255,255,255,0.13);
+  border-color: rgba(255,255,255,0.25);
+  border-radius: 3px;
+}
+
+.topbar .lang-option {
+  color: #f1f7f2;
+  border-radius: 2px;
+}
+
+.topbar .lang-option-active {
+  color: #2f6840;
+  background: #fff;
+  box-shadow: none;
+}
+
+.topbar .topbar-role {
+  color: #fff;
+  background: rgba(255,255,255,0.14);
+  border-color: rgba(255,255,255,0.24);
+}
+
+.topbar .user-trigger,
+.topbar .user-trigger strong,
+.topbar .user-trigger-text span {
+  color: #fff;
+}
+
+.topbar .avatar {
+  color: #367448;
+  background: #fff;
+}
+
+.app-content {
+  max-width: none;
+  padding: 1rem 1.15rem;
+}
+
+.app-content-organization,
+.app-content-case {
+  padding: 1rem 1.15rem;
+  background: var(--canvas);
+}
+
+.page-header {
+  margin-bottom: 0.85rem;
+}
+
+.page-header h1 {
+  margin-top: 0.15rem;
+  color: #303735;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.page-header p {
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+}
+
+.card {
+  border-color: var(--line);
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+.card-header {
+  padding: 0.75rem 0.9rem;
+  background: #fafbfa;
+}
+
+.card-title {
+  color: #303735;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.card-subtitle {
+  font-size: 0.76rem;
+}
+
+.card-body {
+  padding: 0.9rem;
+}
+
+.card-footer {
+  padding: 0.7rem 0.9rem;
+  border-radius: 0 0 3px 3px;
+}
+
+.button {
+  min-height: 31px;
+  padding: 0.38rem 0.68rem;
+  border-radius: 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.button-icon {
+  width: 32px;
+  min-height: 32px;
+}
+
+.field label {
+  margin-bottom: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.field input,
+.searchable-select-control {
+  min-height: 36px;
+  border-radius: 2px;
+  font-size: 0.82rem;
+}
+
+.field input {
+  padding: 0.48rem 0.65rem;
+}
+
+.searchable-select-control {
+  border-color: var(--line-strong);
+}
+
+.filter-bar-workspace .field .searchable-select-control,
+.advanced-filter-panel .field .searchable-select-control,
+.org-split-toolbar .field .searchable-select-control {
+  border-radius: 2px;
+}
+
+.data-table {
+  font-size: 0.8125rem;
+}
+
+.data-table th {
+  padding: 0.58rem 0.7rem;
+  color: #4d5651;
+  background: #edf0ee;
+  border-bottom-color: #cbd2ce;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  text-transform: none;
+}
+
+.data-table td {
+  padding: 0.58rem 0.7rem;
+  color: #343b37;
+}
+
+.data-table tbody tr:hover {
+  background: #f3f7f4;
+}
+
+.pagination {
+  padding: 0.65rem 0.75rem;
+  background: #f7f8f7;
+}
+
+.pagination-page {
+  min-width: 30px;
+  height: 30px;
+  border-radius: 2px;
+}
+
+.pagination-page-active {
+  background: #438b57;
+  border-color: #438b57;
+}
+
+.badge {
+  padding: 0.22rem 0.48rem;
+  border-radius: 3px;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.alert {
+  padding: 0.7rem 0.8rem;
+  border-radius: 3px;
+  font-size: 0.82rem;
+}
+
+:focus-visible {
+  outline-color: rgba(67, 139, 87, 0.55);
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    padding-inline: 0.55rem;
+  }
+
+  .app-content,
+  .app-content-organization,
+  .app-content-case {
+    padding: 0.8rem 0.65rem;
+  }
+}
+
+/* Preserve readable Myanmar shaping and line-height while keeping the denser
+   FortiGate-inspired spacing used for English labels and data tables. */
+:lang(my) {
+  line-height: 1.65;
+}
+
+
+/* Readability pass: increase text sizes without losing the compact admin layout. */
+:root {
+  --text-page-title: 1.5rem;
+  --text-section-title: 1.05rem;
+  --text-body: 0.9375rem;
+  --text-table: 0.875rem;
+  --text-label: 0.8125rem;
+  --text-support: 0.8125rem;
+}
+
+body {
+  font-size: 0.9375rem;
+}
+
+.sidebar-brand-text strong {
+  font-size: 0.95rem;
+}
+
+.sidebar-brand-text span {
+  font-size: 0.72rem;
+}
+
+.sidebar-section-title {
+  font-size: 0.75rem;
+}
+
+.nav-group-toggle {
+  min-height: 32px;
+  font-size: 0.78rem;
+}
+
+.nav-item {
+  min-height: 34px;
+  padding-block: 0.48rem;
+  font-size: 0.9rem;
+}
+
+.sidebar-role span {
+  font-size: 0.72rem;
+}
+
+.sidebar-role strong {
+  font-size: 0.82rem;
+}
+
+.topbar {
+  font-size: 0.9rem;
+}
+
+.page-header h1 {
+  font-size: 1.5rem;
+}
+
+.page-header p {
+  font-size: 0.9rem;
+}
+
+.card-title {
+  font-size: 1rem;
+}
+
+.card-subtitle {
+  font-size: 0.82rem;
+}
+
+.button {
+  min-height: 34px;
+  font-size: 0.875rem;
+}
+
+.field label {
+  font-size: 0.84rem;
+}
+
+.field input,
+.field select,
+.field textarea,
+.searchable-select-control {
+  min-height: 39px;
+  font-size: 0.9rem;
+}
+
+.data-table {
+  font-size: 0.875rem;
+}
+
+.data-table th {
+  font-size: 0.78rem;
+}
+
+.data-table td {
+  padding-block: 0.68rem;
+}
+
+.badge {
+  font-size: 0.76rem;
+}
+
+.alert {
+  font-size: 0.9rem;
+}
+
+/* Myanmar labels need a little more breathing room at the larger size. */
+:lang(my) {
+  line-height: 1.7;
+}
+
+
+/* Top navigation breadcrumb contrast on the green header. */
+.topbar .topbar-context {
+  gap: 0.18rem;
+}
+
+.topbar .breadcrumbs ol {
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.topbar .breadcrumbs li {
+  color: #fff;
+}
+
+.topbar .breadcrumbs li + li::before {
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 500;
+}
+
+.topbar .breadcrumbs a,
+.topbar .breadcrumbs a:visited {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.topbar .breadcrumbs a:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.topbar .breadcrumbs [aria-current='page'] {
+  color: #fff;
+  font-weight: 700;
+}
+
+.topbar .topbar-section {
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: 0;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
+}
+
+@media (max-width: 760px) {
+  .topbar .breadcrumbs ol {
+    font-size: 0.76rem;
+  }
+
+  .topbar .topbar-section {
+    font-size: 0.98rem;
+  }
 }

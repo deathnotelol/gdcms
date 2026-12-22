@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { t } from '../../lib/i18n';
 
 const STEP_DEFINITIONS = [
-  { labelKey: 'အဆင့် ၁ — အမှုကို ရှာပါ', to: '/cases' },
-  { labelKey: 'အဆင့် ၂ — အမှုဖိုင်ကို ဖွင့်ပါ', to: '/case-files' },
-  { labelKey: 'အဆင့် ၃ — စာရွက်စာတမ်းကို ရှာပါ', to: '/archive' },
+  { labelKey: 'အမှု', to: '/cases' },
+  { labelKey: 'အမှုဖိုင်', to: '/case-files' },
+  { labelKey: 'စာရွက်စာတမ်း', to: '/archive' },
 ] as const;
 
 export interface RecordContextCrumb {
@@ -13,17 +13,9 @@ export interface RecordContextCrumb {
   to?: string;
 }
 
-/** Record-level breadcrumb for Case / Case File / Document detail views. */
-export function RecordContextTrail({
-  items,
-}: {
-  items: readonly RecordContextCrumb[];
-}) {
+export function RecordContextTrail({ items }: { items: readonly RecordContextCrumb[] }) {
   return (
-    <nav
-      className="record-context-trail"
-      aria-label={t('မှတ်တမ်း လမ်းကြောင်း')}
-    >
+    <nav className="record-context-trail" aria-label={t('မှတ်တမ်း လမ်းကြောင်း')}>
       <ol>
         {items.map((item, index) => (
           <li key={`${item.label}-${index}`}>
@@ -35,7 +27,7 @@ export function RecordContextTrail({
   );
 }
 
-/** Visual Case → Case File → Document path; server still enforces access. */
+/** A compact Case → Case File → Document path. Authorization remains server-enforced. */
 export function WorkflowTrail({
   active,
   note,

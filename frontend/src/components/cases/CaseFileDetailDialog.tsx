@@ -19,7 +19,6 @@ import {
   CaseFileStatusBadge,
   HistoryTimeline,
   HistoryToolbar,
-  SafeProjectionNotice,
   SafeUserCell,
   type ToolbarQuery,
 } from './CaseBits';
@@ -280,9 +279,6 @@ export function CaseFileDetailDialog({
                     { label: t("ပြင်ဆင်ချိန်"), value: formatUtcDateTime(record.updated_at) },
                   ]}
                 />
-                <div className="case-notice-stack">
-                  <SafeProjectionNotice />
-                </div>
               </div>
             ) : null}
 

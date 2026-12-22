@@ -9,14 +9,12 @@ import {
   type BadgeVariant,
 } from '../../components/ui';
 import { CaseDetailWorkspace } from '../../components/cases/CaseDetailWorkspace';
-import { ScopeNote } from '../../components/organization/OrganizationBits';
 import { WorkflowTrail } from '../../components/workflow/WorkflowTrail';
 import { useAuth } from '../../context/AuthContext';
 import { setCaseDetailLabel } from '../../lib/caseDetailTitle';
 import { COPY } from '../../lib/i18n';
 import {
   canManageCases,
-  caseListScopeDescription,
 } from '../../lib/case-management';
 import { formatRoleLabel } from '../../lib/navigation';
 import type { CaseRecord } from '../../types/case-management';
@@ -84,12 +82,8 @@ export function CaseDetailPage() {
 
       <WorkflowTrail
         active={0}
-        note={caseListScopeDescription(roleCode)}
+        note={t('ဤအမှုအောက်တွင် အမှုဖိုင်များနှင့် သက်ဆိုင်ရာ စာရွက်စာတမ်းများကို ဆက်လက်ကြည့်ရှုနိုင်ပါသည်။')}
       />
-
-      <ScopeNote variant="workspace">
-        {t('ဝင်ရောက်ခွင့်နှင့် လုပ်ငန်းစဉ် စည်းမျဉ်းများကို ဆာဗာမှ အတည်ပြုပါသည်။')}
-      </ScopeNote>
 
       <CaseDetailWorkspace
         caseId={caseId}

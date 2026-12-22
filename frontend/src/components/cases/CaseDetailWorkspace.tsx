@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
-  Alert,
   DataTable,
   EmptyState,
   ErrorNotice,
@@ -21,7 +20,6 @@ import {
   CaseStatusBadge,
   HistoryTimeline,
   HistoryToolbar,
-  SafeProjectionNotice,
   SafeUserCell,
   type ToolbarQuery,
 } from './CaseBits';
@@ -354,16 +352,25 @@ export function CaseDetailWorkspace({
               {t('အခြေအနေ ပြောင်းလဲရန်')}
             </button>
           ) : null}
+          {canCreateFile ? (
+            <button
+              type="button"
+              className="button button-secondary button-small"
+              onClick={() => setCreateFileOpen(true)}
+            >
+              {t('အမှုဖိုင်အသစ် ဖန်တီးရန်')}
+            </button>
+          ) : null}
         </div>
       </div>
 
       <Tabs
         items={[
-          { id: 'overview', label: t('အမျဉ်းအချက်အလက်') },
-          { id: 'history', label: t('လုပ်ငန်းမှတ်တမ်း') },
+          { id: 'overview', label: t('အခြေခံအချက်အလက်') },
+          { id: 'history', label: t('ပြောင်းလဲမှုမှတ်တမ်း') },
           {
             id: 'files',
-            label: t('ဆက်စပ် အမှုဖိုင်များ ({p0})', {
+            label: t('အမှုဖိုင်များ ({p0})', {
               p0: files.pagination.total,
             }),
           },
@@ -376,8 +383,8 @@ export function CaseDetailWorkspace({
       {tab === 'overview' ? (
         <DetailSection
           variant={variant}
-          title={t('အမျဉ်းအချက်အလက်')}
-          subtitle={t('အမှု အကြောင်းအရာ အသေးစိတ်')}
+          title={t('အခြေခံအချက်အလက်')}
+          subtitle={t('အမှုအကြောင်းအရာနှင့် လက်ရှိတာဝန်ခွဲဝေမှု')}
         >
           <div className="case-detail-pane">
             <CaseDetailGrid
@@ -475,19 +482,16 @@ export function CaseDetailWorkspace({
                 },
               ]}
             />
-            <div className="case-notice-stack">
-              <SafeProjectionNotice />
-              {record.status === 'cancelled' ? (
-                <div className="case-notice-line">
-                  {t('ဤအမှုသည် နောက်ဆုံးအခြေအနေဖြစ်သော ပယ်ဖျက်ပြီး ဖြစ်ပါသည်။')}
-                </div>
-              ) : null}
-              {record.status === 'closed' ? (
-                <div className="case-notice-line">
-                  {t('ပိတ်သိမ်းပြီး အမှု၏ ကိုယ်ပိုင် အချက်အလက်နှင့် တာဝန်ခံမှုကို ပြင်ဆင်၍ မရပါ။ အမှုကို ပြန်လည်ဖွင့်မှသာ Case အဆင့် လုပ်ဆောင်ချက်များ ဆက်လက်နိုင်ပါသည်။ အမှုဖိုင်များကိုမူ ဆက်လက် ထည့်သွင်း ပြင်ဆင်နိုင်ပါသည်။')}
-                </div>
-              ) : null}
-            </div>
+            {record.status === 'cancelled' ? (
+              <div className="case-notice-line">
+                {t('ဤအမှုသည် နောက်ဆုံးအခြေအနေဖြစ်သော ပယ်ဖျက်ပြီး ဖြစ်ပါသည်။')}
+              </div>
+            ) : null}
+            {record.status === 'closed' ? (
+              <div className="case-notice-line">
+                {t('ပိတ်သိမ်းပြီး အမှု၏ ကိုယ်ပိုင် အချက်အလက်နှင့် တာဝန်ခံမှုကို ပြင်ဆင်၍ မရပါ။ အမှုကို ပြန်လည်ဖွင့်မှသာ Case အဆင့် လုပ်ဆောင်ချက်များ ဆက်လက်နိုင်ပါသည်။ အမှုဖိုင်များကိုမူ ဆက်လက် ထည့်သွင်း ပြင်ဆင်နိုင်ပါသည်။')}
+              </div>
+            ) : null}
           </div>
         </DetailSection>
       ) : null}
@@ -603,7 +607,6 @@ export function CaseDetailWorkspace({
                 </Field>
               }
             />
-            <SafeProjectionNotice />
             {assignments.error ? (
               <ErrorNotice
                 error={assignments.error}
@@ -717,27 +720,11 @@ export function CaseDetailWorkspace({
           subtitle={t('ဤအမှုနှင့် ချိတ်ဆက်ထားသော အမှုဖိုင် မှတ်တမ်းများ။')}
         >
           <div className="case-detail-pane">
-            <div className="case-toolbar-row">
-              <Alert variant="info" density="compact">
-                {t('ရှိပြီးသား အမှုဖိုင်ကို နောက်မှ ချိတ်ဆက်ခြင်း သို့မဟုတ် ဖယ်ရှားခြင်းကို လက်ရှိ API မပံ့ပိုးပါ။ အသစ်ဖန်တီးသော ဖိုင်ကိုသာ ဤအမှုနှင့် ချိတ်ဆက်ပါသည်။')}
-              </Alert>
-              <div className="record-actions">
-                {record.status === 'cancelled' ? (
-                  <span className="case-helper-text">
-                    {t('ပယ်ဖျက်ထားသော အမှုတွင် အမှုဖိုင် အသစ် မထည့်နိုင်ပါ။')}
-                  </span>
-                ) : null}
-                {canCreateFile ? (
-                  <button
-                    type="button"
-                    className="button button-primary button-small"
-                    onClick={() => setCreateFileOpen(true)}
-                  >
-                    {t('အမှုဖိုင်အသစ် ဖန်တီးပြီး ချိတ်ဆက်ရန်')}
-                  </button>
-                ) : null}
+            {record.status === 'cancelled' ? (
+              <div className="case-notice-line">
+                {t('ပယ်ဖျက်ထားသော အမှုတွင် အမှုဖိုင် အသစ် မထည့်နိုင်ပါ။')}
               </div>
-            </div>
+            ) : null}
 
             <div className="case-related-search">
               <Field
