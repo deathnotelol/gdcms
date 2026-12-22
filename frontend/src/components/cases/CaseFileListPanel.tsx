@@ -1,4 +1,5 @@
 import { t } from '../../lib/i18n';
+import { useNavigate } from 'react-router-dom';
 import {
   useCallback,
   useEffect,
@@ -28,7 +29,6 @@ import {
   ChangeCaseFileStatusDialog,
   UpdateCaseFileDialog,
 } from './CaseForms';
-import { CaseFileDetailDialog } from './CaseFileDetailDialog';
 import {
   DepartmentPicker,
   PageSection,
@@ -420,9 +420,8 @@ export function CaseFileListPanel({
   userId: number | undefined;
   reloadSignal: number;
 }) {
+  const navigate = useNavigate();
   const [filters, setFilters] = useState<CaseFileListQuery>(DEFAULT_FILTERS);
-  const [selectedFileId, setSelectedFileId] = useState<number | null>(null);
-  const [detailVersion, setDetailVersion] = useState(0);
   const [editing, setEditing] = useState<CaseFileRecord | null>(null);
   const [statusChanging, setStatusChanging] = useState<CaseFileRecord | null>(null);
 
@@ -484,7 +483,6 @@ export function CaseFileListPanel({
 
   function refreshAll() {
     list.reload();
-    setDetailVersion((value) => value + 1);
   }
 
   const columns: DataTableColumn<CaseFileRecord>[] = [
@@ -500,7 +498,7 @@ export function CaseFileListPanel({
             <button
               type="button"
               className="record-link"
-              onClick={() => setSelectedFileId(row.id)}
+              onClick={() => navigate(`/case-files/${row.id}`)}
             >
               {generatedFileNumberLabel(row.file_number, row.file_reference)}
             </button>
@@ -516,7 +514,20 @@ export function CaseFileListPanel({
       width: '20%',
       render: (row) => (
         <CellStack
-          primary={caseSummaryLabel(row.case)}
+          primary={
+            row.case ? (
+              <button
+                type="button"
+                className="record-link"
+                onClick={() => navigate(`/cases/${row.case_id}`)}
+                title={t('မိဘအမှု အသေးစိတ်ကို ကြည့်ရန်')}
+              >
+                {caseSummaryLabel(row.case)}
+              </button>
+            ) : (
+              caseSummaryLabel(row.case)
+            )
+          }
           secondary={row.case ? <CaseStatusBadge status={row.case.status} /> : null}
         />
       ),
@@ -571,7 +582,7 @@ export function CaseFileListPanel({
             label: COPY.view,
             icon: 'eye',
             tone: 'view',
-            onClick: () => setSelectedFileId(row.id),
+            onClick: () => navigate(`/case-files/${row.id}`),
           },
         ];
         if (canUpdate) {
@@ -594,7 +605,7 @@ export function CaseFileListPanel({
   ];
 
   return (
-    <>
+    <div className="case-file-list-workspace">
       <CaseFileFilters
         filters={filters}
         onChange={patchFilters}
@@ -632,18 +643,6 @@ export function CaseFileListPanel({
         )}
       </PageSection>
 
-      {selectedFileId ? (
-        <CaseFileDetailDialog
-          fileId={selectedFileId}
-          roleCode={roleCode}
-          userId={userId}
-          version={detailVersion}
-          reloadSignal={reloadSignal}
-          onClose={() => setSelectedFileId(null)}
-          onChanged={refreshAll}
-        />
-      ) : null}
-
       <UpdateCaseFileDialog
         open={Boolean(editing)}
         record={editing}
@@ -657,6 +656,6 @@ export function CaseFileListPanel({
         onClose={() => setStatusChanging(null)}
         onChanged={refreshAll}
       />
-    </>
+    </div>
   );
 }

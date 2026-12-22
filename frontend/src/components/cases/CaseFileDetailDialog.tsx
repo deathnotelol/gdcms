@@ -57,6 +57,53 @@ import type { QueryParams } from '../../types/api';
 
 type FileTab = 'overview' | 'documents' | 'history' | 'dueDates';
 
+type DetailContainerProps = {
+  pageMode: boolean;
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+};
+
+function CaseFileDetailContainer({
+  pageMode,
+  title,
+  onClose,
+  children,
+}: DetailContainerProps) {
+  if (pageMode) {
+    return (
+      <section className="org-workspace org-workspace-exec case-workspace case-file-detail-page">
+        <div className="page-header">
+          <div>
+            <p className="page-eyebrow">{t('အမှုဖိုင် စီမံခန့်ခွဲမှု')}</p>
+            <h1>{title}</h1>
+          </div>
+          <button type="button" className="button button-secondary" onClick={onClose}>
+            {t('အမှုဖိုင်စာရင်းသို့ ပြန်သွားရန်')}
+          </button>
+        </div>
+        {children}
+      </section>
+    );
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={title}
+      wide
+      footer={
+        <button type="button" className="button button-secondary" onClick={onClose}>
+          {COPY.close}
+        </button>
+      }
+    >
+      {children}
+    </Modal>
+  );
+}
+
 const DEFAULT_HISTORY_QUERY: ToolbarQuery = {
   fromDate: '',
   toDate: '',
@@ -72,6 +119,7 @@ export function CaseFileDetailDialog({
   reloadSignal = 0,
   onClose,
   onChanged,
+  pageMode = false,
 }: {
   fileId: number;
   roleCode: string | null | undefined;
@@ -80,6 +128,7 @@ export function CaseFileDetailDialog({
   reloadSignal?: number;
   onClose: () => void;
   onChanged: () => void;
+  pageMode?: boolean;
 }) {
   const [record, setRecord] = useState<CaseFileRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -181,17 +230,7 @@ export function CaseFileDetailDialog({
 
   return (
     <>
-      <Modal
-        open
-        onClose={onClose}
-        title={record ? `${generatedFileNumberLabel(record.file_number, record.file_reference)} — ${record.file_name}` : t("အမှုဖိုင် အသေးစိတ်")}
-        wide
-        footer={
-          <button type="button" className="button button-secondary" onClick={onClose}>
-            {COPY.close}
-          </button>
-        }
-      >
+      <CaseFileDetailContainer pageMode={pageMode} onClose={onClose} title={record ? `${generatedFileNumberLabel(record.file_number, record.file_reference)} — ${record.file_name}` : t('အမှုဖိုင် အသေးစိတ်')}>
         {loadError ? <ErrorNotice error={loadError} onRetry={() => setLocalVersion((v) => v + 1)} /> : null}
         {loading ? <TableSkeleton rows={5} columns={3} /> : null}
 
@@ -399,7 +438,7 @@ export function CaseFileDetailDialog({
             ) : null}
           </>
         ) : null}
-      </Modal>
+      </CaseFileDetailContainer>
 
       <UpdateCaseFileDialog
         open={editOpen}

@@ -271,13 +271,7 @@ export function AppShell() {
                 MM
               </button>
             </div>
-            <span
-              className={`badge ${restrictedRole ? 'badge-warning' : 'badge-brand'} topbar-role`}
-              title={roleContext?.note}
-            >
-              {formatRoleLabel(user.roleCode)}
-            </span>
-            <div className="user-menu">
+<div className="user-menu">
               <button
                 type="button"
                 className="user-trigger"
