@@ -359,11 +359,11 @@ export function CaseDetailWorkspace({
 
       <Tabs
         items={[
-          { id: 'overview', label: t('အမျဉ်းအချက်အလက်') },
-          { id: 'history', label: t('လုပ်ငန်းမှတ်တမ်း') },
+          { id: 'overview', label: t('အခြေခံအချက်အလက်') },
+          { id: 'history', label: t('ပြောင်းလဲမှုမှတ်တမ်း') },
           {
             id: 'files',
-            label: t('ဆက်စပ် အမှုဖိုင်များ ({p0})', {
+            label: t('အမှုဖိုင်များ ({p0})', {
               p0: files.pagination.total,
             }),
           },
@@ -376,8 +376,8 @@ export function CaseDetailWorkspace({
       {tab === 'overview' ? (
         <DetailSection
           variant={variant}
-          title={t('အမျဉ်းအချက်အလက်')}
-          subtitle={t('အမှု အကြောင်းအရာ အသေးစိတ်')}
+          title={t('အခြေခံအချက်အလက်')}
+          subtitle={t('အမှုအကြောင်းအရာနှင့် လက်ရှိတာဝန်ခွဲဝေမှု')}
         >
           <div className="case-detail-pane">
             <CaseDetailGrid
