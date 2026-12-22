@@ -12,6 +12,8 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'အမှု စီမံခန့်ခွဲမှု': 'Case Management',
   'အမှုများ': 'Cases',
   'အမှုဖိုင်များ': 'Case Files',
+  'အမှုဖိုင်စာရင်းသို့ ပြန်သွားရန်': 'Back to Case File list',
+  'မိဘအမှု အသေးစိတ်ကို ကြည့်ရန်': 'View parent Case details',
   'စာရွက်စာတမ်း မော်ကွန်း': 'Document Archive',
   'စာရွက်စာတမ်း ရှာဖွေမှု': 'Document Search',
   'ဖွဲ့စည်းပုံ စီမံခန့်ခွဲမှု': 'Organization Management',
