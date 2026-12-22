@@ -70,6 +70,7 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'တင်သွင်းသူ': 'Uploaded By',
   'တင်သွင်းချိန်': 'Uploaded Date',
   'အမှုနံပါတ်ဖြင့် ရှာဖွေရန်': 'Search by Case Number',
+  'အမှုဖိုင်နံပါတ်': 'Case File number',
   'အမှုခေါင်းစဉ်ဖြင့် ရှာဖွေရန်': 'Search by Case Title',
   'အမှုဖိုင်နံပါတ်ဖြင့် ရှာဖွေရန်': 'Search by Case File Number',
   'အမှုဖိုင်ခေါင်းစဉ်ဖြင့် ရှာဖွေရန်': 'Search by Case File Title',
