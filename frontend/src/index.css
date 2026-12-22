@@ -6774,3 +6774,105 @@ body {
     padding: 0.7rem;
   }
 }
+
+
+/* Case File filters: give each of the four primary controls enough room. */
+.case-file-list-workspace .filter-bar-workspace .filter-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(18rem, 1fr);
+  align-items: end;
+  gap: 0.9rem 1rem;
+  width: 100%;
+}
+
+.case-file-list-workspace .filter-search-slot,
+.case-file-list-workspace .filter-quick-slot {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+.case-file-list-workspace .filter-search-slot {
+  flex: none;
+}
+
+.case-file-list-workspace .case-search-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.case-file-list-workspace .case-search-fields .field,
+.case-file-list-workspace .filter-quick-slot > .field {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+
+.case-file-list-workspace .filter-quick-slot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
+  align-items: end;
+  gap: 0.9rem;
+}
+
+.case-file-list-workspace .filter-quick-slot > .field {
+  flex: none;
+  max-width: none;
+}
+
+.case-file-list-workspace .case-search-control input {
+  min-width: 0;
+  height: 40px;
+  font-size: 0.9rem;
+}
+
+.case-file-list-workspace .filter-quick-slot .searchable-select-control {
+  display: flex;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  align-items: center;
+  border-color: #c8d0cb;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.case-file-list-workspace .filter-quick-slot .searchable-select-control::after {
+  content: '⌄';
+  flex: 0 0 auto;
+  padding: 0 0.7rem 0 0.2rem;
+  color: #647069;
+  font-size: 1rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.case-file-list-workspace .filter-quick-slot .searchable-select-control:focus-within {
+  border-color: #438b57;
+  box-shadow: 0 0 0 2px rgba(67, 139, 87, 0.12);
+}
+
+.case-file-list-workspace .filter-quick-slot .searchable-select-input {
+  min-width: 0;
+  height: 38px;
+  min-height: 0;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 1100px) {
+  .case-file-list-workspace .filter-bar-workspace .filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .case-file-list-workspace .filter-search-slot {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .case-file-list-workspace .case-search-fields,
+  .case-file-list-workspace .filter-quick-slot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
