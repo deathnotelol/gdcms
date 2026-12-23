@@ -31,20 +31,49 @@ export function RecordContextTrail({ items }: { items: readonly RecordContextCru
 export function WorkflowTrail({
   active,
   note,
+  caseId,
+  caseFileId,
 }: {
   active: 0 | 1 | 2;
   note?: string;
+  caseId?: number;
+  caseFileId?: number;
 }) {
+  const steps = STEP_DEFINITIONS.map((step, index) => {
+    if (index === 1 && caseId) {
+      return { ...step, to: `/cases/${caseId}?tab=files`, state: undefined };
+    }
+
+    if (index === 2 && caseFileId) {
+      return { ...step, to: `/case-files/${caseFileId}?tab=documents`, state: undefined };
+    }
+
+    if (index === 2 && caseId) {
+      return {
+        ...step,
+        to: '/documents',
+        state: {
+          documentListFilters: {
+            case_id: String(caseId),
+            case_file_id: '',
+          },
+        },
+      };
+    }
+
+    return { ...step, state: undefined };
+  });
+
   return (
     <section className="workflow-trail" aria-label={t('လုပ်ငန်းစဉ် လမ်းကြောင်း')}>
       <ol className="workflow-trail-steps">
-        {STEP_DEFINITIONS.map((step, index) => (
+        {steps.map((step, index) => (
           <li
             key={step.labelKey}
             className={`workflow-trail-step${index === active ? ' workflow-trail-step-active' : ''}${index < active ? ' workflow-trail-step-done' : ''}`}
             aria-current={index === active ? 'step' : undefined}
           >
-            <Link to={step.to}>{t(step.labelKey)}</Link>
+            <Link to={step.to} state={step.state}>{t(step.labelKey)}</Link>
           </li>
         ))}
       </ol>
