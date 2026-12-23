@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { Alert, Badge, Field } from '../ui';
-import { classificationLabel } from '../../lib/case-management';
+import { classificationLabel } from '../../lib/step6';
 import { COPY, t } from '../../lib/i18n';
 import { formatUtcDateTime, validateDateRange } from '../../lib/date';
 import { formatRoleLabel } from '../../lib/navigation';
