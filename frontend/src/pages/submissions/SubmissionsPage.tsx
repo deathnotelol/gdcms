@@ -317,7 +317,7 @@ export function SubmissionsPage() {
           >
             {COPY.view}
           </button>
-          {row.status === 'returned' && canMutate ? (
+          {row.status === 'returned' && canMutate && !row.requested_classification ? (
             <button
               type="button"
               className="button button-primary button-small"
