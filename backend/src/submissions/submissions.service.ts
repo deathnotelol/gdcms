@@ -456,11 +456,17 @@ export class SubmissionsService {
       }
       this.access.assertViewClassification(scope, document.classification, document.department_id);
 
-      const currentVersion = document.current_version_id
-        ? await manager.getRepository(DocumentVersion).findOne({ where: { id: document.current_version_id, document_id: document.id } })
-        : await manager.getRepository(DocumentVersion).findOne({ where: { document_id: document.id }, order: { version_number: 'DESC' } });
-      if (!currentVersion) {
+      if (!document.current_version_id) {
         throw new ConflictException('The Document has no current version to classify.');
+      }
+      const currentVersion = await manager.getRepository(DocumentVersion).findOne({
+        where: {
+          id: document.current_version_id,
+          document_id: document.id,
+        },
+      });
+      if (!currentVersion) {
+        throw new ConflictException('The current Document version could not be found.');
       }
       if (currentVersion.classification !== document.classification) {
         throw new ConflictException('The Document and its current version have inconsistent classifications.');
