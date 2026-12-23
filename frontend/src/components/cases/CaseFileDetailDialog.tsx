@@ -33,7 +33,7 @@ import { RecordContextTrail } from '../workflow/WorkflowTrail';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import { getErrorMessage } from '../../lib/api';
 import { formatUtcDate, formatUtcDateTime } from '../../lib/date';
-import { COPY } from '../../lib/i18n';
+import { COPY, t } from '../../lib/i18n';
 import {
   canEditCaseFileMetadata,
   canManageCaseFileWorkflow,
