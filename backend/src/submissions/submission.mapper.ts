@@ -88,6 +88,7 @@ export function toSubmissionResponse(
     submission_type: value.submission_type,
     status: value.status,
     classification: value.classification,
+    requested_classification: value.requested_classification ?? null,
     case_id: value.case_id ?? null,
     case: toSafeStep6CaseSummary((value as any).case),
     case_file_id: value.case_file_id ?? null,

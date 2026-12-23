@@ -4,7 +4,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditModule } from '../audit/audit.module';
 import { GuardsModule } from '../auth/guards/guards.module';
 import { Document } from '../documents/document.entity/document.entity';
+import { DocumentVersion } from '../documents/document.entity/document-version.entity/document-version.entity';
 import { DocumentAccessModule } from '../document-access/document-access.module';
+import { DocumentStorageModule } from '../storage/document-storage.module';
 
 import { Submission } from './submission.entity/submission.entity';
 import { SubmissionRoutingHistory } from './submission.entity/submission-routing-history.entity/submission-routing-history.entity';
@@ -19,8 +21,10 @@ import { SubmissionsService } from './submissions.service';
       SubmissionStatusHistory,
       SubmissionRoutingHistory,
       Document,
+      DocumentVersion,
     ]),
     DocumentAccessModule,
+    DocumentStorageModule,
     AuditModule,
     GuardsModule,
   ],

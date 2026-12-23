@@ -58,6 +58,7 @@ export interface SubmissionResponseDto {
   submission_type: SubmissionType;
   status: SubmissionStatus;
   classification: SecurityClassification;
+  requested_classification: SecurityClassification | null;
   case_id: number | null;
   case: SafeStep6CaseSummaryDto | null;
   case_file_id: number | null;
