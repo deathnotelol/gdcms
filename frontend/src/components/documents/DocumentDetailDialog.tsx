@@ -268,11 +268,11 @@ export function DocumentDetailDialog({
           <>
             <RecordContextTrail
               items={[
-                { label: t('စာရွက်စာတမ်း ရှာဖွေမှု'), to: '/archive' },
-                { label: caseLabel(record.case, record.case_id), to: '/cases' },
+                { label: t('စာရွက်စာတမ်း မော်ကွန်း'), to: '/documents' },
+                { label: caseLabel(record.case, record.case_id), to: `/cases/${record.case_id}` },
                 {
                   label: caseFileLabel(record.case_file, record.case_file_id),
-                  to: '/cases',
+                  to: `/case-files/${record.case_file_id}`,
                 },
                 { label: record.document_number },
               ]}
