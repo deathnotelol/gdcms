@@ -13,7 +13,6 @@ import { User } from '../../users/user.entity';
 import { Department } from '../../departments/department.entity/department.entity';
 import { Section } from '../../sections/section.entity/section.entity';
 import { CaseType } from '../../case-types/case-type.entity/case-type.entity';
-import { SecurityClassification } from '../../security-classification.enum';
 import { CasePriority, CaseStatus } from '../case-management.enums';
 
 @Entity('cases')
@@ -22,7 +21,6 @@ import { CasePriority, CaseStatus } from '../case-management.enums';
   unique: true,
 })
 @Index('idx_cases_case_type', ['case_type_id'])
-@Index('idx_cases_classification', ['classification'])
 @Index('idx_cases_department_status', ['department_id', 'status'])
 @Index('idx_cases_section_status', ['section_id', 'status'])
 @Index('idx_cases_assignee_status', ['assigned_to_id', 'status'])
@@ -61,13 +59,6 @@ export class Case {
     foreignKeyConstraintName: 'FK_cases_case_type',
   })
   caseType: CaseType | null;
-
-  @Column({
-    type: 'enum',
-    enum: SecurityClassification,
-    default: SecurityClassification.INTERNAL,
-  })
-  classification: SecurityClassification;
 
   @Column({ type: 'varchar', length: 255 })
   title: string;
