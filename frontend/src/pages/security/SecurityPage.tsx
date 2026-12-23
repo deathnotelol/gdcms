@@ -55,6 +55,34 @@ const EMPTY_RULE_DRAFT: RuleDraft = {
 };
 
 const PAGE_SIZE = 20;
+const AUDIT_FIELD_LABELS: Record<string, string> = {
+  document_number: 'Document number',
+  document_id: 'Document ID',
+  document_version_id: 'Document version ID',
+  version_number: 'Version',
+  classification: 'Classification',
+  document_classification: 'Document classification',
+  version_classification: 'Version classification',
+  access_mode: 'Access method',
+  accessed_at: 'Access time',
+  reason: 'Reason',
+  original_filename: 'File name',
+  status: 'Status',
+  title: 'Title',
+  case_number: 'Case number',
+  case_file_number: 'Case File number',
+};
+
+function auditDisplayEntries(values: Record<string, unknown> | null | undefined) {
+  if (!values) return [];
+  return Object.entries(values)
+    .filter(([key, value]) => value !== null && value !== undefined && !/(storage|hash|path|uploaded_by|mime_type|file_size|ocr|source_of_truth|token|password|secret)/i.test(key))
+    .map(([key, value]) => ({
+      label: AUDIT_FIELD_LABELS[key] ?? key.replaceAll('_', ' '),
+      value: typeof value === 'object' ? JSON.stringify(value) : String(value),
+    }));
+}
+
 
 function StatusText({ value }: { value: string }) {
   const tone =
@@ -434,7 +462,7 @@ export function SecurityPage() {
           <div className="card-header"><div><h2 className="card-title">{t('Audit Trail')}</h2><p className="card-subtitle">{t('ပြင်ဆင်မှုများနှင့် လုပ်ဆောင်မှုများ၏ Read-only မှတ်တမ်း။ Sensitive values များကို Backend မှ ဖယ်ရှား/ဖုံးကွယ်ထားသည်။')}</p></div></div>
           {loading ? <TableSkeleton rows={6} columns={6} /> : auditTrail?.data.length ? (
             <DataTableFrame><thead><tr><th>ID</th><th>{t('လုပ်ဆောင်ချက်')}</th><th>{t('အချက်အလက်အမျိုးအစား')}</th><th>{t('Record ID')}</th><th>{t('လုပ်ဆောင်သူ')}</th><th>{t('ဖော်ပြချက်')}</th><th>{t('ရက်စွဲ')}</th><th>{t('အသေးစိတ်')}</th></tr></thead>
-              <tbody>{auditTrail.data.map((item) => <tr key={item.id}><td>{item.id}</td><td><strong>{item.action}</strong></td><td>{item.entity_type}</td><td>{item.entity_id ?? '—'}</td><td>{item.actor ? <><strong>{item.actor.fullName}</strong><div className="cell-muted">{item.actor.username} · {item.actor.roleCode ?? '—'}</div></> : item.user_id ? `User #${item.user_id}` : t('System / မသိရှိပါ')}</td><td>{item.description ?? '—'}</td><td>{formatUtcDateTime(item.created_at)}</td><td><button type="button" className="button button-secondary" onClick={() => openAuditDetail(item.id)}>{t('ကြည့်ရန်')}</button></td></tr>)}</tbody>
+              <tbody>{auditTrail.data.map((item) => <tr key={item.id}><td>{item.id}</td><td><strong>{item.action}</strong></td><td>{item.entity_type}</td><td>{item.entity_id ?? '—'}</td><td>{item.actor ? <><strong>{item.actor.fullName}</strong><div className="cell-muted">@{item.actor.username} · {item.actor.departmentName ?? t('ဌာန မသတ်မှတ်ထားပါ')}</div><div className="cell-muted">{item.actor.roleCode ?? '—'}</div></> : t('System / မသိရှိပါ')}</td><td>{item.description ?? '—'}</td><td>{formatUtcDateTime(item.created_at)}</td><td><button type="button" className="button button-secondary" onClick={() => openAuditDetail(item.id)}>{t('ကြည့်ရန်')}</button></td></tr>)}</tbody>
             </DataTableFrame>
           ) : <EmptyState title={t('Audit မှတ်တမ်း မရှိသေးပါ')} description={t('ရွေးချယ်ထားသော ရက်စွဲနှင့် Scope အတွင်း မှတ်တမ်း မတွေ့ပါ။')} />}
           <Pagination pagination={pagination} onPageChange={setPage} />
@@ -486,6 +514,7 @@ export function SecurityPage() {
         </section>
       ) : null}
 
+
       <Modal
         open={auditDetailBusy || Boolean(auditDetail)}
         onClose={() => setAuditDetail(null)}
@@ -493,18 +522,46 @@ export function SecurityPage() {
         wide
       >
         {auditDetailBusy ? <TableSkeleton rows={4} columns={2} /> : auditDetail ? (
-          <div className="form-stack">
-            <div className="module-grid">
-              <div><strong>{t('လုပ်ဆောင်ချက်')}</strong><div>{auditDetail.action}</div></div>
-              <div><strong>{t('လုပ်ဆောင်သူ')}</strong><div>{auditDetail.actor ? `${auditDetail.actor.fullName} (${auditDetail.actor.username}) · ${auditDetail.actor.roleCode ?? '—'}` : auditDetail.user_id ? `User #${auditDetail.user_id}` : t('System / မသိရှိပါ')}</div></div>
-              <div><strong>{t('Record')}</strong><div>{auditDetail.entity_type} · {auditDetail.entity_id ?? '—'}</div></div>
-              <div><strong>{t('ရက်စွဲ')}</strong><div>{formatUtcDateTime(auditDetail.created_at)}</div></div>
-              <div><strong>{t('IP Address')}</strong><div>{auditDetail.ip_address ?? '—'}</div></div>
-              <div><strong>{t('User Agent')}</strong><div>{auditDetail.user_agent ?? '—'}</div></div>
-            </div>
-            <div><strong>{t('ဖော်ပြချက်')}</strong><p>{auditDetail.description ?? '—'}</p></div>
-            <div><strong>{t('အရင်တန်ဖိုးများ')}</strong><pre className="audit-detail-json">{JSON.stringify(auditDetail.old_values ?? {}, null, 2)}</pre></div>
-            <div><strong>{t('အသစ်တန်ဖိုးများ')}</strong><pre className="audit-detail-json">{JSON.stringify(auditDetail.new_values ?? {}, null, 2)}</pre></div>
+          <div className="form-stack audit-detail-workspace">
+            <section className="audit-detail-overview">
+              <div className="audit-detail-heading">
+                <div><span className="cell-muted">{t('လုပ်ဆောင်ချက်')}</span><h3>{auditDetail.action.replaceAll('_', ' ')}</h3></div>
+                <span className="badge badge-neutral">#{auditDetail.id}</span>
+              </div>
+              <div className="module-grid">
+                <div><strong>{t('လုပ်ဆောင်သူ')}</strong><div>{auditDetail.actor?.fullName ?? t('System / မသိရှိပါ')}</div><div className="cell-muted">{auditDetail.actor ? '@' + auditDetail.actor.username : '—'}</div></div>
+                <div><strong>{t('ဌာန')}</strong><div>{auditDetail.actor?.departmentName ?? t('ဌာန မသတ်မှတ်ထားပါ')}</div></div>
+                <div><strong>{t('ရာထူး')}</strong><div>{auditDetail.actor?.roleCode ?? '—'}</div></div>
+                <div><strong>{t('Record')}</strong><div>{auditDetail.entity_type} · {auditDetail.entity_id ?? '—'}</div></div>
+                <div><strong>{t('ရက်စွဲ')}</strong><div>{formatUtcDateTime(auditDetail.created_at)}</div></div>
+                <div><strong>{t('IP Address')}</strong><div>{auditDetail.ip_address ?? '—'}</div></div>
+              </div>
+            </section>
+            <section className="audit-detail-section">
+              <h3>{t('လုပ်ဆောင်ချက် အသေးစိတ်')}</h3>
+              <p>{auditDetail.description ?? '—'}</p>
+              {auditDetail.action === 'DOCUMENT_DOWNLOADED' || auditDetail.action === 'DOCUMENT_ACCESSED' ? (
+                <div className="module-grid audit-detail-facts">
+                  {auditDisplayEntries(auditDetail.new_values).map((entry) => <div key={entry.label}><span className="cell-muted">{t(entry.label)}</span><strong>{entry.value}</strong></div>)}
+                </div>
+              ) : null}
+            </section>
+            {auditDisplayEntries(auditDetail.old_values).length || auditDisplayEntries(auditDetail.new_values).length ? (
+              <details className="audit-detail-changes">
+                <summary>{t('ပြောင်းလဲမှု မှတ်တမ်း')}</summary>
+                <div className="module-grid">
+                  {auditDisplayEntries(auditDetail.old_values).length ? <div><strong>{t('အရင်တန်ဖိုးများ')}</strong>{auditDisplayEntries(auditDetail.old_values).map((entry) => <p key={entry.label}><span className="cell-muted">{t(entry.label)}: </span>{entry.value}</p>)}</div> : null}
+                  {auditDisplayEntries(auditDetail.new_values).length ? <div><strong>{t('အသစ်တန်ဖိုးများ')}</strong>{auditDisplayEntries(auditDetail.new_values).map((entry) => <p key={entry.label}><span className="cell-muted">{t(entry.label)}: </span>{entry.value}</p>)}</div> : null}
+                </div>
+              </details>
+            ) : null}
+            <details className="audit-detail-technical">
+              <summary>{t('နည်းပညာဆိုင်ရာ အချက်အလက်')}</summary>
+              <div className="module-grid">
+                <div><strong>{t('User Agent')}</strong><p>{auditDetail.user_agent ?? '—'}</p></div>
+                <div><strong>{t('User ID (internal reference)')}</strong><p>{auditDetail.user_id ?? '—'}</p></div>
+              </div>
+            </details>
           </div>
         ) : null}
       </Modal>
