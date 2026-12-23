@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import {
   DataTable,
@@ -58,6 +59,49 @@ const DEFAULT_FILTERS: DocumentListQuery = {
   limit: 20,
 };
 
+function restoreDocumentListFilters(locationState: unknown): DocumentListQuery {
+  const state =
+    locationState && typeof locationState === 'object' && !Array.isArray(locationState)
+      ? (locationState as Record<string, unknown>)
+      : {};
+  const saved = state.documentListFilters;
+  const values =
+    saved && typeof saved === 'object' && !Array.isArray(saved)
+      ? (saved as Record<string, unknown>)
+      : {};
+
+  const textValue = (key: string) =>
+    typeof values[key] === 'string' ? (values[key] as string) : '';
+  const pageValue = values.page;
+  const limitValue = values.limit;
+
+  return {
+    ...DEFAULT_FILTERS,
+    case_number: textValue('case_number'),
+    case_file_number: textValue('case_file_number'),
+    title: textValue('title'),
+    original_filename: textValue('original_filename'),
+    status: textValue('status'),
+    classification: textValue('classification'),
+    incoming_letter_id: textValue('incoming_letter_id'),
+    case_id: textValue('case_id'),
+    case_file_id: textValue('case_file_id'),
+    fromDate: textValue('fromDate'),
+    toDate: textValue('toDate'),
+    page:
+      typeof pageValue === 'number' && Number.isInteger(pageValue) && pageValue > 0
+        ? pageValue
+        : DEFAULT_FILTERS.page,
+    limit:
+      typeof limitValue === 'number' &&
+      Number.isInteger(limitValue) &&
+      limitValue > 0 &&
+      limitValue <= 100
+        ? limitValue
+        : DEFAULT_FILTERS.limit,
+  };
+}
+
 export function DocumentListPanel({
   roleCode,
   reloadSignal,
@@ -65,7 +109,11 @@ export function DocumentListPanel({
   roleCode: string | null | undefined;
   reloadSignal: number;
 }) {
-  const [filters, setFilters] = useState<DocumentListQuery>(DEFAULT_FILTERS);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [filters, setFilters] = useState<DocumentListQuery>(() =>
+    restoreDocumentListFilters(location.state),
+  );
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
   const [downloading, setDownloading] = useState<DocumentRecord | null>(null);
@@ -120,8 +168,34 @@ export function DocumentListPanel({
     }
   }, [reloadSignal, list.reload]);
 
+  function applyFilters(nextFilters: DocumentListQuery) {
+    setFilters(nextFilters);
+
+    const currentState =
+      location.state &&
+      typeof location.state === 'object' &&
+      !Array.isArray(location.state)
+        ? (location.state as Record<string, unknown>)
+        : {};
+
+    navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+      },
+      {
+        replace: true,
+        state: {
+          ...currentState,
+          documentListFilters: nextFilters,
+        },
+      },
+    );
+  }
+
   function patchFilters(patch: Partial<DocumentListQuery>) {
-    setFilters((current) => ({ ...current, ...patch }));
+    applyFilters({ ...filters, ...patch });
   }
 
   function refreshAll() {
@@ -241,7 +315,7 @@ export function DocumentListPanel({
         filters={filters}
         options={options}
         onChange={patchFilters}
-        onReset={() => setFilters(DEFAULT_FILTERS)}
+        onReset={() => applyFilters(DEFAULT_FILTERS)}
         onReload={list.reload}
       />
       <Step6ScopeNotice roleCode={roleCode} />
