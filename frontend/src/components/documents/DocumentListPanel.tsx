@@ -132,9 +132,11 @@ function restoreDocumentListFilters(locationState: unknown): DocumentListQuery {
 export function DocumentListPanel({
   roleCode,
   reloadSignal,
+  mode = 'documents',
 }: {
   roleCode: string | null | undefined;
   reloadSignal: number;
+  mode?: 'documents' | 'search';
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -346,15 +348,21 @@ export function DocumentListPanel({
         onReload={list.reload}
       />
       <Step6ScopeNotice roleCode={roleCode} />
-      <p className="case-helper-text">
-        {t('အမှုနံပါတ်၊ အမှုဖိုင်နံပါတ်၊ ခေါင်းစဉ်နှင့် မူရင်းဖိုင်အမည် ရှာဖွေမှုများကို ဆာဗာတွင် စစ်ထုတ်ပါသည်။ ရလဒ်များသည် ခွင့်ပြုထားသော Scope အတွင်းသာ ဖြစ်ပါသည်။')}
-      </p>
+      {mode === 'documents' ? (
+        <p className="case-helper-text">
+          {t('အမှုနံပါတ်၊ အမှုဖိုင်နံပါတ်၊ ခေါင်းစဉ်နှင့် မူရင်းဖိုင်အမည် ရှာဖွေမှုများကို ဆာဗာတွင် စစ်ထုတ်ပါသည်။ ရလဒ်များသည် ခွင့်ပြုထားသော Scope အတွင်းသာ ဖြစ်ပါသည်။')}
+        </p>
+      ) : null}
 
       <section className="card case-card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">{t('စာရွက်စာတမ်းများ')}</h2>
-            <p className="card-subtitle">{t('မပြောင်းလဲနိုင်သော Version များပါဝင်သော Document မှတ်တမ်းများ။ ဖိုင် bytes ကို backend မှတစ်ဆင့်သာ ရယူပါသည်။')}</p>
+            <h2 className="card-title">
+              {mode === 'search' ? t('ရှာဖွေမှု ရလဒ်များ') : t('စာရွက်စာတမ်းများ')}
+            </h2>
+            {mode === 'documents' ? (
+              <p className="card-subtitle">{t('မပြောင်းလဲနိုင်သော Version များပါဝင်သော Document မှတ်တမ်းများ။ ဖိုင် bytes ကို backend မှတစ်ဆင့်သာ ရယူပါသည်။')}</p>
+            ) : null}
           </div>
         </div>
         <div className="card-body case-card-body">
