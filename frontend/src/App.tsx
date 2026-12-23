@@ -21,6 +21,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { DepartmentAssignmentsPage } from './pages/organization/DepartmentAssignmentsPage';
 import { DepartmentsSectionsPage } from './pages/organization/DepartmentsSectionsPage';
 import { DocumentsPage } from './pages/documents/DocumentsPage';
+import { IncomingLettersPage } from './pages/documents/IncomingLettersPage';
 import { LoginPage } from './pages/LoginPage';
 import { OrganizationPage } from './pages/organization/OrganizationPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -139,6 +140,12 @@ export default function App() {
             element={<RequireAuth allowRoles={rolesForPath('/case-types')} />}
           >
             <Route path="/case-types" element={<CaseTypesPage />} />
+          </Route>
+
+          <Route
+            element={<RequireAuth allowRoles={rolesForPath('/incoming-letters')} />}
+          >
+            <Route path="/incoming-letters" element={<IncomingLettersPage />} />
           </Route>
 
           <Route

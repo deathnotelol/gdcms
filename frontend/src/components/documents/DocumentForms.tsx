@@ -890,9 +890,38 @@ export function PreviewDocumentDialog({
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const pdfViewerRef = useRef<HTMLElement | null>(null);
+  const [pdfFullscreen, setPdfFullscreen] = useState(false);
+  const [viewerError, setViewerError] = useState<string | null>(null);
   const { busy, error, run } = useAction();
 
+  useEffect(() => {
+    function handleFullscreenChange() {
+      setPdfFullscreen(document.fullscreenElement === pdfViewerRef.current);
+    }
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  async function togglePdfFullscreen() {
+    const viewer = pdfViewerRef.current;
+    if (!viewer) return;
+
+    setViewerError(null);
+    try {
+      if (document.fullscreenElement === viewer) {
+        await document.exitFullscreen();
+      } else {
+        await viewer.requestFullscreen();
+      }
+    } catch {
+      setViewerError(t('ဖန်သားပြင်အပြည့်ဖြင့် ဖွင့်၍ မရပါ။ Browser ခွင့်ပြုချက်ကို စစ်ဆေးပါ။'));
+    }
+  }
+
   function clearPreview() {
+    setViewerError(null);
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
@@ -1007,11 +1036,47 @@ export function PreviewDocumentDialog({
             </Alert>
           ) : null}
           {preview.mimeType === 'application/pdf' && preview.url ? (
-            <iframe
-              className="document-preview-frame"
-              src={preview.url}
-              title={preview.filename}
-            />
+            <section
+              ref={pdfViewerRef}
+              className="pdf-viewer-shell"
+              aria-label={t('PDF Viewer')}
+            >
+              <div className="pdf-viewer-toolbar">
+                <div className="pdf-viewer-title">
+                  <span className="badge badge-info">PDF</span>
+                  <div>
+                    <strong>{t('PDF Viewer')}</strong>
+                    <span>{preview.filename}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={() => void togglePdfFullscreen()}
+                  aria-label={
+                    pdfFullscreen
+                      ? t('ပုံမှန်အရွယ်သို့ ပြန်ရန်')
+                      : t('ဖန်သားပြင်အပြည့်ဖြင့် ကြည့်ရန်')
+                  }
+                >
+                  {pdfFullscreen
+                    ? t('ပုံမှန်အရွယ်သို့ ပြန်ရန်')
+                    : t('ဖန်သားပြင်အပြည့်ဖြင့် ကြည့်ရန်')}
+                </button>
+              </div>
+              {viewerError ? (
+                <Alert variant="warning" title={t('PDF Viewer')}>
+                  {viewerError}
+                </Alert>
+              ) : null}
+              <iframe
+                className="document-preview-frame"
+                src={preview.url}
+                title={preview.filename}
+                aria-label={t('PDF စာရွက်စာတမ်း ဖတ်ရှုရန်')}
+                allowFullScreen
+              />
+            </section>
           ) : null}
           {(preview.mimeType === 'image/jpeg' || preview.mimeType === 'image/png') &&
           preview.url ? (

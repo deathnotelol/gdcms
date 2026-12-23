@@ -235,16 +235,15 @@ export function DocumentListPanel({
   ];
 
   return (
-    <>
+    <div className="document-list-workspace">
       <DocumentFilters
         filters={filters}
+        options={options}
         onChange={patchFilters}
         onReset={() => setFilters(DEFAULT_FILTERS)}
         onReload={list.reload}
-        optionsEnabled={optionsEnabled}
       />
       <Step6ScopeNotice roleCode={roleCode} />
-      {options.error ? <ErrorNotice error={options.error} onRetry={() => undefined} /> : null}
       <p className="case-helper-text">
         {t('အမှုနံပါတ်၊ အမှုဖိုင်နံပါတ်၊ ခေါင်းစဉ်နှင့် မူရင်းဖိုင်အမည် ရှာဖွေမှုများကို ဆာဗာတွင် စစ်ထုတ်ပါသည်။ ရလဒ်များသည် ခွင့်ပြုထားသော Scope အတွင်းသာ ဖြစ်ပါသည်။')}
       </p>
@@ -284,6 +283,6 @@ export function DocumentListPanel({
 
       <DownloadDocumentDialog open={Boolean(downloading)} record={downloading} onClose={() => setDownloading(null)} onDownloaded={refreshAll} />
       <PreviewDocumentDialog open={Boolean(previewing)} record={previewing} onClose={() => setPreviewing(null)} onPreviewed={refreshAll} />
-    </>
+    </div>
   );
 }
