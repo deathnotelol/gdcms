@@ -45,7 +45,7 @@ export interface SecurityRuleRow {
 export interface AuditTrailRow {
   id: number;
   user_id: number | null;
-  actor: { id: number; username: string; fullName: string; roleCode: string | null; departmentId: number | null; departmentName: string | null } | null;
+  actor: { id: number; username: string; fullName: string; roleCode: string | null; departmentId: number | null; departmentName: string | null; sectionName: string | null } | null;
   action: string;
   entity_type: string;
   entity_id: number | null;
