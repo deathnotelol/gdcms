@@ -133,7 +133,6 @@ export class CasesController {
         description: dto.description,
         priority: dto.priority,
         caseTypeId: dto.case_type_id,
-        classification: dto.classification,
         dueDate: dto.due_date,
         dueDateNotes: dto.due_date_notes,
         notes: dto.notes,
