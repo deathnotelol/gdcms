@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 
 import { Submission } from './submission.entity/submission.entity';
 import { SubmissionRoutingHistory } from './submission.entity/submission-routing-history.entity/submission-routing-history.entity';
@@ -20,6 +20,8 @@ function buildSubmission(status: SubmissionStatus): Submission {
     submission_type: SubmissionType.GENERAL,
     status,
     classification: 'internal' as any,
+    requested_classification: null,
+    source_document_version_id: null,
     case_id: null,
     case_file_id: null,
     document_id: null,
@@ -123,8 +125,51 @@ describe('Submission history protection (F17)', () => {
     );
   });
 
+  it('freezes the requested classification and source Document version on a classification request', () => {
+    const submission = buildSubmission(SubmissionStatus.IN_REVIEW);
+    submission.requested_classification = 'top_secret' as any;
+    submission.source_document_version_id = 77;
+    submission.captureSubmissionState();
+
+    submission.requested_classification = 'secret' as any;
+    expect(() => submission.assertSubmissionNotRewritten()).toThrow(/identity/i);
+
+    const versionSnapshot = buildSubmission(SubmissionStatus.IN_REVIEW);
+    versionSnapshot.requested_classification = 'top_secret' as any;
+    versionSnapshot.source_document_version_id = 77;
+    versionSnapshot.captureSubmissionState();
+    versionSnapshot.source_document_version_id = 78;
+    expect(() => versionSnapshot.assertSubmissionNotRewritten()).toThrow(/identity/i);
+  });
+
+  it('allows only the mapped Assistant Secretary to decide a Document classification request', () => {
+    const service = new SubmissionsService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    expect(() =>
+      (service as any).assertClassificationRequestDecisionRole({
+        roleCode: 'assistant_secretary',
+      }),
+    ).not.toThrow();
+
+    for (const roleCode of ['officer', 'staff', 'system_administrator', 'executive_officer']) {
+      expect(() =>
+        (service as any).assertClassificationRequestDecisionRole({ roleCode }),
+      ).toThrow(ForbiddenException);
+    }
+  });
+
   it('blocks the service from modifying a historical version', () => {
     const service = new SubmissionsService(
+      {} as any,
       {} as any,
       {} as any,
       {} as any,

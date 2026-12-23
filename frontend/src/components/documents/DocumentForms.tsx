@@ -21,6 +21,11 @@ import {
   type SecurityClassification,
 } from '../../types/documents';
 
+function securityClassificationRank(value: SecurityClassification): number {
+  if (value === 'unclassified' || value === 'public') return 0;
+  return SECURITY_CLASSIFICATIONS.indexOf(value);
+}
+
 export const ACCEPTED_DOCUMENT_FILES = [
   '.pdf',
   '.doc',
@@ -363,12 +368,12 @@ export function CreateDocumentClassificationRequestDialog({
   const [validationError, setValidationError] = useState<string | null>(null);
   const { busy, error, run } = useAction();
 
-  const rank = (value: SecurityClassification) => {
-    if (value === 'unclassified' || value === 'public') return 0;
-    return SECURITY_CLASSIFICATIONS.indexOf(value);
-  };
   const availableClassifications = record
-    ? SECURITY_CLASSIFICATIONS.filter((value) => rank(value) > rank(record.classification))
+    ? SECURITY_CLASSIFICATIONS.filter(
+        (value) =>
+          securityClassificationRank(value) >
+          securityClassificationRank(record.classification),
+      )
     : [];
 
   useEffect(() => {

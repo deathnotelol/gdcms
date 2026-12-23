@@ -480,7 +480,6 @@ export class SubmissionsService {
       const duplicate = await manager.getRepository(Submission)
         .createQueryBuilder('submission')
         .where('submission.document_id = :documentId', { documentId: document.id })
-        .andWhere('submission.requested_classification = :requestedClassification', { requestedClassification: input.requestedClassification })
         .andWhere('submission.status IN (:...pendingStatuses)', { pendingStatuses: [SubmissionStatus.SUBMITTED, SubmissionStatus.IN_REVIEW] })
         .getOne();
       if (duplicate) {
