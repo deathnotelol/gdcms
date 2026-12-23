@@ -373,16 +373,19 @@ export function CreateDocumentClassificationRequestDialog({
 
   useEffect(() => {
     if (open && record) {
+      const available = SECURITY_CLASSIFICATIONS.filter(
+        (value) => rank(value) > rank(record.classification),
+      );
       setRequestedClassification(
-        availableClassifications.includes('top_secret')
+        available.includes('top_secret')
           ? 'top_secret'
-          : availableClassifications[availableClassifications.length - 1] ?? 'top_secret',
+          : available[available.length - 1] ?? 'top_secret',
       );
       setReason('');
       setNotes('');
       setValidationError(null);
     }
-  }, [open, record]);
+  }, [open, record?.id, record?.classification]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

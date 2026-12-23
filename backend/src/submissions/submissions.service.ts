@@ -32,8 +32,9 @@ import {
   isClassificationAtLeast,
   stricterClassification,
 } from '../security-classification.rules';
-import { DocumentStorageService, StoredDocumentFile } from '../storage/document-storage.service';
-import { ValidatedUpload } from '../storage/document-file-validation';
+import { DocumentStorageService } from '../storage/document-storage.service';
+import type { StoredDocumentFile } from '../storage/document-storage.service';
+import type { ValidatedUpload } from '../storage/document-file-validation';
 import { computeStorageKeyHash } from '../documents/storage-key-hash.util';
 import { isHistoricalSubmission } from './submission-history.rules';
 import { SubmissionStatus, SubmissionType } from './submission.enums';
@@ -1447,7 +1448,7 @@ export class SubmissionsService {
       mime_type: sourceVersion.mime_type,
       original_filename: sourceVersion.original_filename,
     });
-    const extension = path.extname(sourceVersion.original_filename).replace(/^\\./, '').toLowerCase();
+    const extension = path.extname(sourceVersion.original_filename).replace(/^\./, '').toLowerCase();
     if (!extension) {
       throw new ConflictException('The source Document filename has no valid extension.');
     }

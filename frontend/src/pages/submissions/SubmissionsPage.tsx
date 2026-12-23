@@ -710,7 +710,8 @@ function SubmissionDetailDialog({
   }
 
   return (
-    <Modal
+    <>
+      <Modal
       open
       onClose={onClose}
       wide
@@ -726,13 +727,28 @@ function SubmissionDetailDialog({
           </button>
           {isClassificationRequest && isAssistantSecretary && record.status === 'in_review' ? (
             <>
-              <button type="button" className="button button-secondary" onClick={() => setDecisionAction('return')}>
+              <button type="button" className="button button-secondary" onClick={() => {
+                  setDecisionReason('');
+                  setDecisionNotes('');
+                  setDecisionValidationError(null);
+                  setDecisionAction('return');
+                }}>
                 {t('ပြင်ဆင်ရန် ပြန်ပို့မည်')}
               </button>
-              <button type="button" className="button button-danger" onClick={() => setDecisionAction('reject')}>
+              <button type="button" className="button button-danger" onClick={() => {
+                  setDecisionReason('');
+                  setDecisionNotes('');
+                  setDecisionValidationError(null);
+                  setDecisionAction('reject');
+                }}>
                 {t('ပယ်ချရန်')}
               </button>
-              <button type="button" className="button button-primary" onClick={() => setDecisionAction('approve')}>
+              <button type="button" className="button button-primary" onClick={() => {
+                  setDecisionReason('');
+                  setDecisionNotes('');
+                  setDecisionValidationError(null);
+                  setDecisionAction('approve');
+                }}>
                 {t('အတည်ပြုရန်')}
               </button>
             </>
@@ -1065,6 +1081,7 @@ function SubmissionDetailDialog({
           </Field>
         </form>
       </Modal>
+    </>
   );
 }
 
