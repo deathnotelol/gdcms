@@ -204,7 +204,7 @@ export class SubmissionsService {
         section_id: query.section_id,
         assignee_id: query.assignee_id,
         created_by: query.created_by,
-        classification: query.classification,
+        classification: undefined,
       },
       {
         alias: 'submission',
@@ -212,6 +212,18 @@ export class SubmissionsService {
         allowExecutiveTopSecretAcrossDepartments: true,
       },
     );
+
+    if (query.classification !== undefined) {
+      this.access.assertViewClassification(
+        scope,
+        query.classification,
+        query.department_id ?? scope.departmentId,
+      );
+      qb.andWhere(
+        '(submission.classification = :filterClassification OR submission.requested_classification = :filterClassification)',
+        { filterClassification: query.classification },
+      );
+    }
 
     if (query.status !== undefined) {
       qb.andWhere('submission.status = :filterStatus', {
