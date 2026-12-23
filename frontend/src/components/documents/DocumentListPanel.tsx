@@ -10,6 +10,7 @@ import {
 import { useDocumentOptions } from '../../hooks/useDocumentOptions';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import { COPY, t } from '../../lib/i18n';
+import { displayOriginalFilename } from '../../lib/displayOriginalFilename';
 import { formatUtcDateTime } from '../../lib/date';
 import {
   canDownloadStep6,
@@ -132,7 +133,7 @@ export function DocumentListPanel({
     if (!id) return COPY.none;
     return (
       options.letters.find((item) => item.id === id)?.label ??
-      t('Incoming Letter မှတ်တမ်း')
+      t('အဝင်စာမှတ်တမ်း')
     );
   }
 
@@ -179,7 +180,7 @@ export function DocumentListPanel({
           primary={row.current_version ? `v${row.current_version.version_number}` : '—'}
           secondary={
             row.current_version
-              ? `${row.current_version.original_filename} · ${formatFileSize(row.current_version.file_size)}`
+              ? `${displayOriginalFilename(row.current_version.original_filename)} · ${formatFileSize(row.current_version.file_size)}`
               : departmentLabel(row.department, row.department_id)
           }
         />
@@ -217,7 +218,7 @@ export function DocumentListPanel({
               disabled={!canPreview}
               title={!canPreview ? t('ဤဖိုင်အမျိုးအစား သို့မဟုတ် Classification အတွက် Preview မရနိုင်ပါ။') : undefined}
             >
-              {t('Preview')}
+              {t('ကြိုတင်ကြည့်ရှုရန်')}
             </button>
             <button
               type="button"
@@ -226,7 +227,7 @@ export function DocumentListPanel({
               disabled={!canDownload}
               title={!canDownload ? t('ဤ Role သို့မဟုတ် Classification အတွက် download ခွင့်မရှိပါ။') : undefined}
             >
-              {t('Download')}
+              {t('ဖိုင်ရယူရန်')}
             </button>
           </div>
         );
