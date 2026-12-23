@@ -184,11 +184,6 @@ export interface DocumentFilePayload {
 
 type FileAccessMode = 'download' | 'preview';
 
-interface ClassificationParents {
-  caseFile: CaseFile;
-  parentCase: Case;
-}
-
 interface DocumentTarget {
   departmentId: number;
   sectionId: number | null;
@@ -405,11 +400,6 @@ export class DocumentsService {
       await this.ensureStorageKeyAvailable(manager, input.storageKey);
       const target = await this.resolveDocumentTarget(manager, scope, input);
       this.assertTargetInScope(scope, target);
-      this.assertDocumentClassification(
-        target,
-        input.classification,
-        'Document classification',
-      );
       this.assertVersionClassification(
         input.classification,
         input.classification,
@@ -503,12 +493,6 @@ export class DocumentsService {
         throw new BadRequestException('A new Document version must keep the current Document classification. Use the classification-request workflow to increase it.');
       }
       this.assertVersionClassification(document.classification, classification);
-      await this.assertStoredDocumentClassification(
-        manager,
-        document.case_file_id,
-        classification,
-        'Document version classification',
-      );
       this.access.assertViewClassification(
         scope,
         classification,
@@ -607,11 +591,6 @@ export class DocumentsService {
       );
 
       this.assertTargetInScope(scope, target);
-      this.assertDocumentClassification(
-        target,
-        input.classification,
-        'Document classification',
-      );
       this.access.assertViewClassification(
         scope,
         input.classification,
@@ -648,12 +627,6 @@ export class DocumentsService {
         throw new BadRequestException('A new Document version must keep the current Document classification. Use the classification-request workflow to increase it.');
       }
       this.assertVersionClassification(document.classification, classification);
-      await this.assertStoredDocumentClassification(
-        manager,
-        document.case_file_id,
-        classification,
-        'Document version classification',
-      );
       this.access.assertViewClassification(
         scope,
         classification,
@@ -985,43 +958,6 @@ export class DocumentsService {
       const classificationChanged =
         input.classification !== undefined &&
         input.classification !== document.classification;
-      if (classificationChanged) {
-        throw new BadRequestException('Document classification changes must be requested by an Officer or Staff member and approved by the mapped Assistant Secretary.');
-      }
-
-      if (classificationChanged) {
-        this.access.validateReason(
-          input.reason ?? '',
-          'A reason is required when changing classification.',
-        );
-        const newClassification = input.classification as SecurityClassification;
-        assertClassificationAtLeast(
-          document.classification,
-          newClassification,
-          'Document classification',
-        );
-        await this.assertStoredDocumentClassification(
-          manager,
-          document.case_file_id,
-          newClassification,
-          'Document classification',
-        );
-        this.access.assertViewClassification(
-          scope,
-          newClassification,
-          document.department_id,
-        );
-
-        const currentVersion = document.current_version_id
-          ? await this.getVersionById(manager, document.current_version_id)
-          : await this.getLatestVersion(manager, document.id);
-
-        assertClassificationAtLeast(
-          newClassification,
-          currentVersion.classification,
-          'Document classification vs current version',
-        );
-      }
 
       const oldValues = this.documentSnapshot(document);
 
@@ -1359,24 +1295,6 @@ export class DocumentsService {
     }
   }
 
-  /** Case -> Case File -> Document downward classification inheritance. */
-  private assertDocumentClassification(
-    target: DocumentTarget,
-    classification: SecurityClassification,
-    label: string,
-  ): void {
-    assertClassificationAtLeast(
-      target.parentCase.classification,
-      classification,
-      `${label} (Case)`,
-    );
-    assertClassificationAtLeast(
-      target.caseFile.classification,
-      classification,
-      `${label} (Case File)`,
-    );
-  }
-
   /** Document -> DocumentVersion downward classification inheritance. */
   private assertVersionClassification(
     documentClassification: SecurityClassification,
@@ -1386,38 +1304,6 @@ export class DocumentsService {
       documentClassification,
       versionClassification,
       'Document version classification',
-    );
-  }
-
-  /** Re-check inheritance from stored parents for legacy/existing documents. */
-  private async assertStoredDocumentClassification(
-    manager: EntityManager,
-    caseFileId: number | null,
-    classification: SecurityClassification,
-    label: string,
-  ): Promise<void> {
-    if (caseFileId === null) {
-      return;
-    }
-
-    const caseFile = await this.access.getCaseFileForDocumentLinking(
-      manager,
-      caseFileId,
-    );
-    const parentCase = await this.access.getCaseForDocumentLinking(
-      manager,
-      caseFile.case_id,
-    );
-
-    assertClassificationAtLeast(
-      parentCase.classification,
-      classification,
-      `${label} (Case)`,
-    );
-    assertClassificationAtLeast(
-      caseFile.classification,
-      classification,
-      `${label} (Case File)`,
     );
   }
 
@@ -1485,7 +1371,6 @@ export class DocumentsService {
         department_id: parentCase.department_id,
         section_id: parentCase.section_id,
         assigned_to_id: parentCase.assigned_to_id,
-        classification: parentCase.classification,
         created_by: parentCase.created_by,
       },
       scope,
@@ -1495,7 +1380,6 @@ export class DocumentsService {
         department_id: parentCase.department_id,
         section_id: parentCase.section_id,
         assigned_to_id: parentCase.assigned_to_id,
-        classification: caseFile.classification,
         created_by: caseFile.created_by,
       },
       scope,
