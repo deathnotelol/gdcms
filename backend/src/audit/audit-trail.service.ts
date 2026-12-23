@@ -126,6 +126,7 @@ export class AuditTrailService {
       .createQueryBuilder('log')
       .leftJoinAndSelect('log.user', 'actor')
       .leftJoinAndSelect('actor.role', 'actorRole')
+      .leftJoinAndSelect('actor.department', 'actorDepartment')
       .select([
       'log.id',
       'log.user_id',
@@ -146,6 +147,9 @@ export class AuditTrailService {
       'actor.roleId',
       'actorRole.id',
       'actorRole.code',
+      'actorDepartment.id',
+      'actorDepartment.name',
+      'actorDepartment.code',
     ]);
   }
 }
