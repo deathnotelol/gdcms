@@ -218,6 +218,7 @@ describe('BD-5 document linking Case status policy', () => {
       validateNotes: jest.fn(),
       resolveScope: jest.fn().mockResolvedValue(makeScope()),
       assertOperational: jest.fn(),
+      assertDescription: jest.fn(),
       assertWriteScope: jest.fn(),
     };
     const service = makeDocumentsService(access);
