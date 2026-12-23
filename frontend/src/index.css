@@ -7549,3 +7549,57 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.audit-detail-workspace { gap: 1rem; }
+.audit-detail-overview,
+.audit-detail-section,
+.audit-detail-changes,
+.audit-detail-technical {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--surface, #fff);
+}
+.audit-detail-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.audit-detail-heading h3,
+.audit-detail-section h3 {
+  margin: 0.2rem 0 0;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.audit-detail-overview .module-grid > div,
+.audit-detail-facts > div {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.audit-detail-facts {
+  margin-top: 0.9rem;
+}
+.audit-detail-facts strong {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.audit-detail-changes summary,
+.audit-detail-technical summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 650;
+}
+.audit-detail-changes .module-grid,
+.audit-detail-technical .module-grid {
+  margin-top: 0.8rem;
+}
+.audit-detail-changes p,
+.audit-detail-technical p {
+  overflow-wrap: anywhere;
+  margin: 0.35rem 0;
+}
