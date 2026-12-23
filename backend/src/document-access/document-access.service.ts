@@ -300,6 +300,10 @@ export class DocumentAccessService {
       return false;
     }
 
+    if (scope.roleCode === EXECUTIVE_OFFICER) {
+      return true;
+    }
+
     if (scope.roleCode === ASSISTANT_SECRETARY) {
       return (
         !!scope.mappedDepartmentId &&
@@ -307,7 +311,10 @@ export class DocumentAccessService {
       );
     }
 
-    return true;
+    // Top Secret is restricted to Executive Officers and the mapped
+    // Assistant Secretary. Officers, Staff, administrators, and any
+    // unrecognized role must be denied by default.
+    return false;
   }
 
   /** View/metadata access check; download has a separate, stricter check. */
@@ -329,7 +336,7 @@ export class DocumentAccessService {
     }
 
     throw new ForbiddenException(
-      'Assistant Secretaries may access top_secret resources only in their active mapped Department.',
+      'Your role is not permitted to view top_secret resources.',
     );
   }
 
@@ -484,6 +491,12 @@ export class DocumentAccessService {
         qb.andWhere(`${departmentColumn} = :scopeDepartmentId`, {
           scopeDepartmentId: scope.departmentId,
         });
+        qb.andWhere(
+          `${classificationColumn} <> :excludedTopSecretClassification`,
+          {
+            excludedTopSecretClassification: SecurityClassification.TOP_SECRET,
+          },
+        );
       }
 
       if (SECTION_SCOPED_ROLES.includes(scope.roleCode)) {

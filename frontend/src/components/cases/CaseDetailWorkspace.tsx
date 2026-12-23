@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import {
   DataTable,
@@ -123,7 +123,14 @@ export function CaseDetailWorkspace({
   onChanged?: () => void;
   onRecordChange?: (record: CaseRecord | null) => void;
 }) {
-  const [tab, setTab] = useState<CaseTab>('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const initialTab: CaseTab =
+    variant === 'page' &&
+    (requestedTab === 'files' || requestedTab === 'history')
+      ? requestedTab
+      : 'overview';
+  const [tab, setTab] = useState<CaseTab>(initialTab);
   const [editOpen, setEditOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [unassignOpen, setUnassignOpen] = useState(false);
@@ -167,8 +174,8 @@ export function CaseDetailWorkspace({
   });
 
   useEffect(() => {
-    setTab('overview');
-  }, [caseId]);
+    setTab(initialTab);
+  }, [caseId, initialTab, variant]);
 
   useEffect(() => {
     onRecordChange?.(record);
@@ -226,6 +233,30 @@ export function CaseDetailWorkspace({
   const canStatus = manager && transitionTargets(record.status).length > 0;
   const canCreateFile =
     canCreateCaseFiles(roleCode) && canMutateCaseFileUnderCase(record.status);
+
+  function changeTab(nextValue: string) {
+    if (
+      nextValue !== 'overview' &&
+      nextValue !== 'history' &&
+      nextValue !== 'files'
+    ) {
+      return;
+    }
+
+    const nextTab = nextValue as CaseTab;
+    setTab(nextTab);
+    if (variant !== 'page') {
+      return;
+    }
+
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextTab === 'overview') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', nextTab);
+    }
+    setSearchParams(nextParams, { replace: true });
+  }
 
   function patchQuery(
     setter: (updater: (current: ToolbarQuery) => ToolbarQuery) => void,
@@ -359,12 +390,19 @@ export function CaseDetailWorkspace({
           {
             id: 'files',
             label: t('အမှုဖိုင်များ ({p0})', {
-              p0: files.pagination.total,
+              p0:
+                !files.hasLoaded && tab === 'files'
+                  ? t('မှတ်တမ်းတင်နေသည်')
+                  : files.hasLoaded
+                    ? files.loading
+                      ? t('မှတ်တမ်းတင်နေသည်')
+                      : files.pagination.total
+                    : '—',
             }),
           },
         ]}
         active={tab}
-        onChange={setTab}
+        onChange={changeTab}
         ariaLabel={t('အမှု အသေးစိတ် ကဏ္ဍများ')}
       />
 
@@ -749,12 +787,15 @@ export function CaseDetailWorkspace({
               </Field>
             </div>
 
-            <HistoryToolbar
-              query={filesQuery}
-              onChange={patchQuery(setFilesQuery)}
-              onReset={() => setFilesQuery(CASE_DETAIL_DEFAULT_QUERY)}
-              onReload={files.reload}
-            />
+            <details className="case-related-advanced-filters">
+              <summary>{t('အဆင့်မြင့် စစ်ထုတ်မှုများ')}</summary>
+              <HistoryToolbar
+                query={filesQuery}
+                onChange={patchQuery(setFilesQuery)}
+                onReset={() => setFilesQuery(CASE_DETAIL_DEFAULT_QUERY)}
+                onReload={files.reload}
+              />
+            </details>
             {files.error ? (
               <ErrorNotice
                 error={files.error}

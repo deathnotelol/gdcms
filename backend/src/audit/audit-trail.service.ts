@@ -4,6 +4,8 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { DocumentAccessService, Step6Actor, Step6Scope } from '../document-access/document-access.service';
 import { User } from '../users/user.entity';
+import { UserDepartmentAssignment } from '../user-department-assignments/user-department-assignment.entity/user-department-assignment.entity';
+import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
 
 import { applyAuditClassificationPolicy, redactSensitive } from './audit-redaction.util';
 import { AuditLog } from './audit-log.entity/audit-log.entity';
@@ -57,6 +59,7 @@ export class AuditTrailService {
     const total = visibleRows.length;
     const start = (page - 1) * limit;
     const items = visibleRows.slice(start, start + limit);
+    await this.attachActorAssignmentContext(items);
 
     return {
       data: items.map((row) => toSafeAuditLog(redactSensitive(row) as AuditLog)),
@@ -83,7 +86,69 @@ export class AuditTrailService {
     if (!visible.length) {
       throw new ForbiddenException('Audit record is not available under your classification access.');
     }
+    await this.attachActorAssignmentContext(visible);
     return toSafeAuditLog(redactSensitive(visible[0]) as AuditLog);
+  }
+
+
+
+  private async attachActorAssignmentContext(rows: AuditLog[]): Promise<void> {
+    const userIds = [...new Set(rows.map((row) => row.user_id).filter(
+      (id): id is number => id !== null && id !== undefined,
+    ))];
+    if (!userIds.length || !rows.length) return;
+
+    const eventDates = rows.map((row) => new Date(row.created_at).getTime()).filter(Number.isFinite);
+    if (!eventDates.length) return;
+    const earliestEvent = new Date(Math.min(...eventDates));
+    const latestEvent = new Date(Math.max(...eventDates));
+
+    const [departments, sections] = await Promise.all([
+      this.auditLogRepository.manager
+        .getRepository(UserDepartmentAssignment)
+        .createQueryBuilder('assignment')
+        .innerJoin('assignment.department', 'department')
+        .select('assignment.user_id', 'user_id')
+        .addSelect('assignment.start_date', 'start_date')
+        .addSelect('assignment.end_date', 'end_date')
+        .addSelect('department.name', 'department_name')
+        .where('assignment.user_id IN (:...userIds)', { userIds })
+        .andWhere('assignment.start_date <= :latestEvent', { latestEvent })
+        .andWhere('(assignment.end_date IS NULL OR assignment.end_date > :earliestEvent)', { earliestEvent })
+        .getRawMany<{ user_id: number; start_date: Date | string; end_date: Date | string | null; department_name: string }>(),
+      this.auditLogRepository.manager
+        .getRepository(UserSectionAssignment)
+        .createQueryBuilder('assignment')
+        .innerJoin('assignment.section', 'section')
+        .select('assignment.user_id', 'user_id')
+        .addSelect('assignment.start_date', 'start_date')
+        .addSelect('assignment.end_date', 'end_date')
+        .addSelect('section.name', 'section_name')
+        .where('assignment.user_id IN (:...userIds)', { userIds })
+        .andWhere('assignment.start_date <= :latestEvent', { latestEvent })
+        .andWhere('(assignment.end_date IS NULL OR assignment.end_date > :earliestEvent)', { earliestEvent })
+        .getRawMany<{ user_id: number; start_date: Date | string; end_date: Date | string | null; section_name: string }>(),
+    ]);
+
+    const isEffectiveAt = (assignment: { start_date: Date | string; end_date: Date | string | null }, at: Date) => {
+      const start = new Date(assignment.start_date).getTime();
+      const end = assignment.end_date ? new Date(assignment.end_date).getTime() : null;
+      const time = at.getTime();
+      return start <= time && (end === null || end > time);
+    };
+
+    for (const row of rows) {
+      if (!row.user || !row.user_id) continue;
+      const eventAt = new Date(row.created_at);
+      const department = departments
+        .filter((item) => Number(item.user_id) === row.user_id && isEffectiveAt(item, eventAt))
+        .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime())[0];
+      const section = sections
+        .filter((item) => Number(item.user_id) === row.user_id && isEffectiveAt(item, eventAt))
+        .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime())[0];
+      (row.user as any).auditDepartmentName = department?.department_name ?? null;
+      (row.user as any).auditSectionName = section?.section_name ?? null;
+    }
   }
 
   private assertAuditReader(scope: Step6Scope): void {
@@ -122,7 +187,12 @@ export class AuditTrailService {
   }
 
   private buildAuditQuery(): SelectQueryBuilder<AuditLog> {
-    return this.auditLogRepository.createQueryBuilder('log').select([
+    return this.auditLogRepository
+      .createQueryBuilder('log')
+      .leftJoinAndSelect('log.user', 'actor')
+      .leftJoinAndSelect('actor.role', 'actorRole')
+      .leftJoinAndSelect('actor.department', 'actorDepartment')
+      .select([
       'log.id',
       'log.user_id',
       'log.action',
@@ -134,6 +204,17 @@ export class AuditTrailService {
       'log.ip_address',
       'log.user_agent',
       'log.created_at',
+      'actor.id',
+      'actor.username',
+      'actor.fullName',
+      'actor.email',
+      'actor.departmentId',
+      'actor.roleId',
+      'actorRole.id',
+      'actorRole.code',
+      'actorDepartment.id',
+      'actorDepartment.name',
+      'actorDepartment.code',
     ]);
   }
 }

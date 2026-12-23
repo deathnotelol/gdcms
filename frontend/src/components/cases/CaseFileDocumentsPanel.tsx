@@ -110,7 +110,7 @@ export function CaseFileDocumentsPanel({
     {
       key: 'actions',
       header: COPY.actions,
-      dataLabel: '',
+      dataLabel: COPY.actions,
       align: 'right',
       width: '14%',
       render: (row) => {
@@ -174,27 +174,11 @@ export function CaseFileDocumentsPanel({
       {list.loading ? <TableSkeleton rows={3} columns={4} /> : null}
       {!list.loading && !list.error ? (
         <>
-          {canAddDocuments && list.data.length === 0 ? (
-            <div className="case-documents-empty-action">
-              <div>
-                <strong>{t('Document များ ထည့်သွင်းရန်')}</strong>
-                <p>
-                  {t('Document အသစ် အပ်လုဒ်လုပ်ပြီးနောက် ဤနေရာတွင် ပြသပါမည်။')}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={onAddDocuments}
-              >
-                {t('Document များ ထည့်သွင်းရန်')}
-              </button>
-            </div>
-          ) : null}
           <DataTable
             columns={columns}
             data={list.data}
             rowKey={(row) => row.id}
+            variant="workspace"
             emptyTitle={t('ဤအမှုဖိုင်တွင် Document မရှိသေးပါ')}
             emptyDescription={t('Document အသစ် အပ်လုဒ်လုပ်ပြီးနောက် ဤနေရာတွင် ပြသပါမည်။')}
           />

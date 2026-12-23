@@ -158,7 +158,7 @@ export function DocumentFilters({
     ),
     filterChip(
       'incoming_letter_id',
-      t('Incoming Letter'),
+      t('အဝင်စာ'),
       selectedLetter?.label ?? filters.incoming_letter_id,
       () => onChange({ incoming_letter_id: '', page: 1 }),
     ),
@@ -309,7 +309,7 @@ export function DocumentFilters({
               />
             </Field>
             <Field
-              label={t('Incoming Letter')}
+              label={t('အဝင်စာ')}
               htmlFor="doc-filter-letter"
             >
               <SearchableSelect
@@ -322,7 +322,7 @@ export function DocumentFilters({
                   })
                 }
                 options={letterOptions}
-                placeholder={t('Incoming Letter အားလုံး')}
+                placeholder={t('အဝင်စာအားလုံး')}
                 disabled={options.loading}
               />
             </Field>

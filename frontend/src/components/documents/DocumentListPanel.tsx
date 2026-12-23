@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import {
   DataTable,
@@ -10,6 +11,7 @@ import {
 import { useDocumentOptions } from '../../hooks/useDocumentOptions';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import { COPY, t } from '../../lib/i18n';
+import { displayOriginalFilename } from '../../lib/displayOriginalFilename';
 import { formatUtcDateTime } from '../../lib/date';
 import {
   canDownloadStep6,
@@ -26,7 +28,14 @@ import {
   normalizeDocumentListQuery,
 } from '../../services/documentsApi';
 import type { QueryParams } from '../../types/api';
-import type { DocumentListQuery, DocumentRecord } from '../../types/documents';
+import {
+  DOCUMENT_STATUSES,
+  SECURITY_CLASSIFICATIONS,
+  type DocumentListQuery,
+  type DocumentRecord,
+  type DocumentStatus,
+  type SecurityClassification,
+} from '../../types/documents';
 import { DocumentFilters } from './DocumentFilters';
 import {
   ClassificationBadge,
@@ -57,14 +66,83 @@ const DEFAULT_FILTERS: DocumentListQuery = {
   limit: 20,
 };
 
+function restoreDocumentListFilters(locationState: unknown): DocumentListQuery {
+  const state =
+    locationState && typeof locationState === 'object' && !Array.isArray(locationState)
+      ? (locationState as Record<string, unknown>)
+      : {};
+  const saved = state.documentListFilters;
+  const values =
+    saved && typeof saved === 'object' && !Array.isArray(saved)
+      ? (saved as Record<string, unknown>)
+      : {};
+
+  const textValue = (key: string) =>
+    typeof values[key] === 'string' ? (values[key] as string) : '';
+  const enumValue = <T extends string>(
+    value: unknown,
+    allowed: readonly T[],
+  ): T | '' =>
+    typeof value === 'string' && allowed.includes(value as T)
+      ? (value as T)
+      : '';
+  const numericValue = (value: unknown): number | '' => {
+    if (typeof value === 'number') {
+      return Number.isSafeInteger(value) && value > 0 ? value : '';
+    }
+    if (typeof value === 'string' && /^\d+$/.test(value)) {
+      const parsed = Number(value);
+      return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : '';
+    }
+    return '';
+  };
+  const pageValue = values.page;
+  const limitValue = values.limit;
+
+  return {
+    ...DEFAULT_FILTERS,
+    case_number: textValue('case_number'),
+    case_file_number: textValue('case_file_number'),
+    title: textValue('title'),
+    original_filename: textValue('original_filename'),
+    status: enumValue<DocumentStatus>(values.status, DOCUMENT_STATUSES),
+    classification: enumValue<SecurityClassification>(
+      values.classification,
+      SECURITY_CLASSIFICATIONS,
+    ),
+    incoming_letter_id: numericValue(values.incoming_letter_id),
+    case_id: numericValue(values.case_id),
+    case_file_id: numericValue(values.case_file_id),
+    fromDate: textValue('fromDate'),
+    toDate: textValue('toDate'),
+    page:
+      typeof pageValue === 'number' && Number.isInteger(pageValue) && pageValue > 0
+        ? pageValue
+        : DEFAULT_FILTERS.page,
+    limit:
+      typeof limitValue === 'number' &&
+      Number.isInteger(limitValue) &&
+      limitValue > 0 &&
+      limitValue <= 100
+        ? limitValue
+        : DEFAULT_FILTERS.limit,
+  };
+}
+
 export function DocumentListPanel({
   roleCode,
   reloadSignal,
+  mode = 'documents',
 }: {
   roleCode: string | null | undefined;
   reloadSignal: number;
+  mode?: 'documents' | 'search';
 }) {
-  const [filters, setFilters] = useState<DocumentListQuery>(DEFAULT_FILTERS);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [filters, setFilters] = useState<DocumentListQuery>(() =>
+    restoreDocumentListFilters(location.state),
+  );
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
   const [downloading, setDownloading] = useState<DocumentRecord | null>(null);
@@ -119,8 +197,34 @@ export function DocumentListPanel({
     }
   }, [reloadSignal, list.reload]);
 
+  function applyFilters(nextFilters: DocumentListQuery) {
+    setFilters(nextFilters);
+
+    const currentState =
+      location.state &&
+      typeof location.state === 'object' &&
+      !Array.isArray(location.state)
+        ? (location.state as Record<string, unknown>)
+        : {};
+
+    navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+      },
+      {
+        replace: true,
+        state: {
+          ...currentState,
+          documentListFilters: nextFilters,
+        },
+      },
+    );
+  }
+
   function patchFilters(patch: Partial<DocumentListQuery>) {
-    setFilters((current) => ({ ...current, ...patch }));
+    applyFilters({ ...filters, ...patch });
   }
 
   function refreshAll() {
@@ -132,7 +236,7 @@ export function DocumentListPanel({
     if (!id) return COPY.none;
     return (
       options.letters.find((item) => item.id === id)?.label ??
-      t('Incoming Letter မှတ်တမ်း')
+      t('အဝင်စာမှတ်တမ်း')
     );
   }
 
@@ -140,6 +244,8 @@ export function DocumentListPanel({
     {
       key: 'document',
       header: t('စာရွက်စာတမ်း'),
+      width: '17%',
+      dataLabel: t('စာရွက်စာတမ်း'),
       render: (row) => (
         <Step6CellStack
           primary={
@@ -154,6 +260,8 @@ export function DocumentListPanel({
     {
       key: 'classification',
       header: t('အမျိုးအစားခွဲခြားမှု / အခြေအနေ'),
+      width: '12%',
+      dataLabel: t('အမျိုးအစားခွဲခြားမှု / အခြေအနေ'),
       render: (row) => (
         <Step6CellStack
           primary={<ClassificationBadge classification={row.classification} />}
@@ -164,22 +272,33 @@ export function DocumentListPanel({
     {
       key: 'scope',
       header: t('အမှု / အမှုဖိုင် / အဝင်စာ'),
+      width: '28%',
+      dataLabel: t('အမှု / အမှုဖိုင် / အဝင်စာ'),
       render: (row) => (
-        <Step6CellStack
-          primary={caseLabel(row.case, row.case_id)}
-          secondary={`${caseFileLabel(row.case_file, row.case_file_id)} · ${letterLabel(row.incoming_letter_id)}`}
-        />
+        <div className="cell-stack archive-scope-cell">
+          <strong>{caseLabel(row.case, row.case_id)}</strong>
+          <span className="cell-muted">
+            {t('အမှုဖိုင်')}: {caseFileLabel(row.case_file, row.case_file_id)}
+          </span>
+          {row.incoming_letter_id ? (
+            <span className="cell-muted">
+              {t('အဝင်စာ')}: {letterLabel(row.incoming_letter_id)}
+            </span>
+          ) : null}
+        </div>
       ),
     },
     {
       key: 'version',
       header: t('ဗားရှင်း'),
+      width: '15%',
+      dataLabel: t('ဗားရှင်း'),
       render: (row) => (
         <Step6CellStack
           primary={row.current_version ? `v${row.current_version.version_number}` : '—'}
           secondary={
             row.current_version
-              ? `${row.current_version.original_filename} · ${formatFileSize(row.current_version.file_size)}`
+              ? `${displayOriginalFilename(row.current_version.original_filename)} · ${formatFileSize(row.current_version.file_size)}`
               : departmentLabel(row.department, row.department_id)
           }
         />
@@ -188,6 +307,8 @@ export function DocumentListPanel({
     {
       key: 'created',
       header: t('ဖန်တီးချိန် (MMT)'),
+      width: '15%',
+      dataLabel: t('ဖန်တီးချိန် (MMT)'),
       render: (row) => (
         <Step6CellStack
           primary={formatUtcDateTime(row.created_at)}
@@ -198,6 +319,8 @@ export function DocumentListPanel({
     {
       key: 'actions',
       header: COPY.actions,
+      width: '13%',
+      dataLabel: COPY.actions,
       align: 'right',
       render: (row) => {
         const canDownload = canDownloadStep6(roleCode, row.classification);
@@ -206,7 +329,7 @@ export function DocumentListPanel({
           canPreviewStep6(roleCode, row.classification) &&
           isPreviewableMime(row.current_version.mime_type);
         return (
-          <div className="record-actions record-actions-right">
+          <div className="record-actions record-actions-right archive-result-actions">
             <button type="button" className="button button-ghost button-small" onClick={() => setSelectedId(row.id)}>
               {COPY.view}
             </button>
@@ -217,7 +340,7 @@ export function DocumentListPanel({
               disabled={!canPreview}
               title={!canPreview ? t('ဤဖိုင်အမျိုးအစား သို့မဟုတ် Classification အတွက် Preview မရနိုင်ပါ။') : undefined}
             >
-              {t('Preview')}
+              {t('ကြိုတင်ကြည့်ရှုရန်')}
             </button>
             <button
               type="button"
@@ -226,7 +349,7 @@ export function DocumentListPanel({
               disabled={!canDownload}
               title={!canDownload ? t('ဤ Role သို့မဟုတ် Classification အတွက် download ခွင့်မရှိပါ။') : undefined}
             >
-              {t('Download')}
+              {t('ဖိုင်ရယူရန်')}
             </button>
           </div>
         );
@@ -240,19 +363,25 @@ export function DocumentListPanel({
         filters={filters}
         options={options}
         onChange={patchFilters}
-        onReset={() => setFilters(DEFAULT_FILTERS)}
+        onReset={() => applyFilters(DEFAULT_FILTERS)}
         onReload={list.reload}
       />
       <Step6ScopeNotice roleCode={roleCode} />
-      <p className="case-helper-text">
-        {t('အမှုနံပါတ်၊ အမှုဖိုင်နံပါတ်၊ ခေါင်းစဉ်နှင့် မူရင်းဖိုင်အမည် ရှာဖွေမှုများကို ဆာဗာတွင် စစ်ထုတ်ပါသည်။ ရလဒ်များသည် ခွင့်ပြုထားသော Scope အတွင်းသာ ဖြစ်ပါသည်။')}
-      </p>
+      {mode === 'documents' ? (
+        <p className="case-helper-text">
+          {t('အမှုနံပါတ်၊ အမှုဖိုင်နံပါတ်၊ ခေါင်းစဉ်နှင့် မူရင်းဖိုင်အမည် ရှာဖွေမှုများကို ဆာဗာတွင် စစ်ထုတ်ပါသည်။ ရလဒ်များသည် ခွင့်ပြုထားသော Scope အတွင်းသာ ဖြစ်ပါသည်။')}
+        </p>
+      ) : null}
 
       <section className="card case-card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">{t('စာရွက်စာတမ်းများ')}</h2>
-            <p className="card-subtitle">{t('မပြောင်းလဲနိုင်သော Version များပါဝင်သော Document မှတ်တမ်းများ။ ဖိုင် bytes ကို backend မှတစ်ဆင့်သာ ရယူပါသည်။')}</p>
+            <h2 className="card-title">
+              {mode === 'search' ? t('ရှာဖွေမှု ရလဒ်များ') : t('စာရွက်စာတမ်းများ')}
+            </h2>
+            {mode === 'documents' ? (
+              <p className="card-subtitle">{t('မပြောင်းလဲနိုင်သော Version များပါဝင်သော Document မှတ်တမ်းများ။ ဖိုင် bytes ကို backend မှတစ်ဆင့်သာ ရယူပါသည်။')}</p>
+            ) : null}
           </div>
         </div>
         <div className="card-body case-card-body">
@@ -263,6 +392,7 @@ export function DocumentListPanel({
               columns={columns}
               data={list.data}
               rowKey={(row) => row.id}
+              variant="workspace"
               emptyTitle={t('Document မတွေ့ပါ')}
               emptyDescription={t('စစ်ထုတ်မှုများကို ပြင်ဆင်ပြီး ထပ်မံကြည့်ရှုပါ။')}
             />

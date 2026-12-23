@@ -15,6 +15,7 @@ import { getErrorMessage } from '../../lib/api';
 import { classificationLabel } from '../../lib/step6';
 import { formatUtcDateTime } from '../../lib/date';
 import { COPY, t } from '../../lib/i18n';
+import { displayOriginalFilename } from '../../lib/displayOriginalFilename';
 import {
   canDownloadStep6,
   canPerformRoutineStep6,
@@ -196,7 +197,7 @@ export function DocumentDetailDialog({
       header: t('မူရင်းဖိုင်'),
       render: (row) => (
         <span className="cell-stack">
-          <span>{row.original_filename}</span>
+          <span>{displayOriginalFilename(row.original_filename)}</span>
           <span className="cell-muted">
             {t('ဖိုင်အရွယ်အစား')}: {formatFileSize(row.file_size)}
           </span>
@@ -238,7 +239,7 @@ export function DocumentDetailDialog({
               !isPreviewableMime(row.mime_type)
             }
           >
-            {t('Preview')}
+            {t('ကြိုတင်ကြည့်ရှုရန်')}
           </button>
           <button
             type="button"
@@ -246,7 +247,7 @@ export function DocumentDetailDialog({
             onClick={() => openDownload(row.id)}
             disabled={!canDownloadStep6(roleCode, row.classification)}
           >
-            {t('Download')}
+            {t('ဖိုင်ရယူရန်')}
           </button>
         </div>
       ),
@@ -294,7 +295,7 @@ export function DocumentDetailDialog({
                       : undefined
                   }
                 >
-                  {t('Preview')}
+                  {t('ကြိုတင်ကြည့်ရှုရန်')}
                 </button>
                 {canRequestClassification ? (
                   <button
@@ -351,7 +352,7 @@ export function DocumentDetailDialog({
                       : undefined
                   }
                 >
-                  {t('Download')}
+                  {t('ဖိုင်ရယူရန်')}
                 </button>
               </div>
             </div>
@@ -370,11 +371,11 @@ export function DocumentDetailDialog({
                   { label: t('ဌာနခွဲ'), value: sectionLabel(record.section, record.section_id) },
                   { label: t('အမှု'), value: caseLabel(record.case, record.case_id) },
                   { label: t('အမှုဖိုင်'), value: caseFileLabel(record.case_file, record.case_file_id) },
-                  { label: 'Incoming Letter', value: letterLabel },
+                  { label: t('အဝင်စာ'), value: letterLabel },
                   {
                     label: t('လက်ရှိ Version'),
                     value: currentVersion
-                      ? `v${currentVersion.version_number} · ${currentVersion.original_filename}`
+                      ? `v${currentVersion.version_number} · ${displayOriginalFilename(currentVersion.original_filename)}`
                       : COPY.none,
                   },
                   { label: t('ဖန်တီးသူ'), value: <SafeStep6UserCell user={record.creator} /> },

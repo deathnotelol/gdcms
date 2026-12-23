@@ -70,6 +70,7 @@ import {
 const AUDIT_ENTITY_TYPE = 'document';
 const VERSION_AUDIT_ENTITY_TYPE = 'document_version';
 const SYSTEM_ADMINISTRATOR = 'system_administrator';
+const EXECUTIVE_OFFICER = 'executive_officer';
 const ASSISTANT_SECRETARY = 'assistant_secretary';
 const OFFICER = 'officer';
 const STAFF = 'staff';
@@ -1201,7 +1202,15 @@ export class DocumentsService {
       return;
     }
 
+    if (scope.roleCode === EXECUTIVE_OFFICER) {
+      return;
+    }
+
     if (scope.roleCode !== ASSISTANT_SECRETARY || !scope.mappedDepartmentId) {
+      qb.andWhere(
+        `${alias}.classification <> :excludedVersionClassification`,
+        excludeTopSecret,
+      );
       return;
     }
 
