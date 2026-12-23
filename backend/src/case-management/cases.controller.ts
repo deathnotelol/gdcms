@@ -49,7 +49,6 @@ export class CasesController {
         description: dto.description,
         priority: dto.priority,
         caseTypeId: dto.case_type_id,
-        classification: dto.classification,
         departmentId: dto.department_id,
         sectionId: dto.section_id,
         assigneeId: dto.assignee_id,
