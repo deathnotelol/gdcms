@@ -726,7 +726,7 @@ function SubmissionDetailDialog({
           >
             {COPY.close}
           </button>
-          {isClassificationRequest && isAssistantSecretary && record.status === 'in_review' ? (
+          {isClassificationRequest && isAssistantSecretary && record?.status === 'in_review' ? (
             <>
               <button type="button" className="button button-secondary" onClick={() => {
                   setDecisionReason('');
