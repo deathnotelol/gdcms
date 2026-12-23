@@ -1,6 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
-import { SecurityClassification } from '../security-classification.enum';
 
 import { CasePriority, CaseStatus } from './case-management.enums';
 import { CaseManagementService } from './case-management.service';
@@ -67,7 +66,6 @@ function makeCase(overrides: Partial<Case> = {}): Case {
     numbering_year: 2026,
     sequence_no: 1,
     case_type_id: 3,
-    classification: SecurityClassification.INTERNAL,
     title: 'Reassignment fixture',
     description: null,
     status: CaseStatus.OPEN,
