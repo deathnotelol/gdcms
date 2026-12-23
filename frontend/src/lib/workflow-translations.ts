@@ -31,6 +31,7 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'မိဘအမှု အသေးစိတ်ကို ကြည့်ရန်': 'View parent Case details',
   'စာရွက်စာတမ်း မော်ကွန်း': 'Document Archive',
   'PDF ကြည့်ရှုရန်': 'PDF Viewer',
+  'PDF ကို Browser အသစ်တွင် ဖွင့်ရန်': 'Open PDF in Browser',
   'ဖန်သားပြင်အပြည့်ဖြင့် ကြည့်ရန်': 'View full screen',
   'ပုံမှန်အရွယ်သို့ ပြန်ရန်': 'Exit full screen',
   'PDF စာရွက်စာတမ်း ဖတ်ရှုရန်': 'Read PDF document',
