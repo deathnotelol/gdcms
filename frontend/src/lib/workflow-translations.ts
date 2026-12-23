@@ -905,4 +905,11 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'ပယ်ချရန်': 'Reject',
   'ပြန်ပို့ရန်': 'Return',
 
+  // Case list scope notes
+  'ခွင့်ပြုထားသော ဌာနများရှိ အမှုမှတ်တမ်းများကို ကြည့်ရှုနိုင်ပါသည်။': 'You can view Case records in the Departments available to you.',
+  'ကြည့်ရှုခွင့်ရှိသော အမှုမှတ်တမ်းများကို ကြည့်ရှုနိုင်ပါသည်။': 'You can view the Case records available to you.',
+  'မိမိတာဝန်ယူထားသော ဌာနအတွင်းရှိ အမှုမှတ်တမ်းများကို ကြည့်ရှုနိုင်ပါသည်။': 'You can view Case records in your assigned Department.',
+  'မိမိဌာန၏ တာဝန်ကျ Section အတွင်းရှိ သို့မဟုတ် မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။': 'You can view Cases in your assigned Section or Cases assigned to you.',
+  'မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။': 'You can view Cases assigned to you.',
+  'ဝင်ရောက်ခွင့်နှင့် လုပ်ငန်းစဉ်စည်းမျဉ်းများအလိုက် အမှုများကို ဆာဗာက စစ်ထုတ်ပြသပါသည်။': 'Cases are filtered according to your access and workflow rules.',
 };
