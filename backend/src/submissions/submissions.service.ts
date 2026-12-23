@@ -29,7 +29,6 @@ import { SecurityClassification } from '../security-classification.enum';
 import {
   classificationRank,
   isClassificationAtLeast,
-  stricterClassification,
 } from '../security-classification.rules';
 import { DocumentStorageService } from '../storage/document-storage.service';
 import type { StoredDocumentFile } from '../storage/document-storage.service';
@@ -477,12 +476,9 @@ export class SubmissionsService {
 
       if (document.case_file_id !== null) {
         const caseFile = await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id);
-        assertClassificationAtLeast(caseFile.classification, input.requestedClassification, 'The requested classification must cover the linked Case File classification.');
-        const parentCase = await this.access.getCaseForDocumentLinking(manager, caseFile.case_id);
-        assertClassificationAtLeast(parentCase.classification, input.requestedClassification, 'The requested classification must cover the linked Case classification.');
+        await this.access.getCaseForDocumentLinking(manager, caseFile.case_id);
       } else if (document.case_id !== null) {
-        const parentCase = await this.access.getCaseForDocumentLinking(manager, document.case_id);
-        assertClassificationAtLeast(parentCase.classification, input.requestedClassification, 'The requested classification must cover the linked Case classification.');
+        await this.access.getCaseForDocumentLinking(manager, document.case_id);
       }
 
       const duplicate = await manager.getRepository(Submission)
@@ -1436,12 +1432,9 @@ export class SubmissionsService {
 
     if (document.case_file_id !== null) {
       const caseFile = await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id);
-      assertClassificationAtLeast(caseFile.classification, requestedClassification, 'The requested classification must cover the linked Case File classification.');
-      const parentCase = await this.access.getCaseForDocumentLinking(manager, caseFile.case_id);
-      assertClassificationAtLeast(parentCase.classification, requestedClassification, 'The requested classification must cover the linked Case classification.');
+      await this.access.getCaseForDocumentLinking(manager, caseFile.case_id);
     } else if (document.case_id !== null) {
-      const parentCase = await this.access.getCaseForDocumentLinking(manager, document.case_id);
-      assertClassificationAtLeast(parentCase.classification, requestedClassification, 'The requested classification must cover the linked Case classification.');
+      await this.access.getCaseForDocumentLinking(manager, document.case_id);
     }
 
     const sourceVersion = await manager.getRepository(DocumentVersion)
@@ -1640,15 +1633,8 @@ export class SubmissionsService {
       }
 
       const caseRecord = await this.access.getActiveCase(manager, caseId);
-      if (input.classification === undefined) {
-        classification = caseRecord.classification;
-      } else {
-        assertClassificationAtLeast(
-          caseRecord.classification,
-          classification,
-          'The submission classification must cover the linked Case classification.',
-        );
-      }
+      // A Case is an organizational container; linked Submissions carry
+      // their own classification and default to INTERNAL when unspecified.
     } else if (input.submissionType === SubmissionType.CASE_FILE) {
       if (!caseFileId) {
         throw new BadRequestException(
@@ -1670,23 +1656,8 @@ export class SubmissionsService {
       caseId = caseFile.case_id;
 
       const caseRecord = await this.access.getActiveCase(manager, caseId);
-      if (input.classification === undefined) {
-        classification = stricterClassification(
-          caseFile.classification,
-          caseRecord.classification,
-        );
-      } else {
-        assertClassificationAtLeast(
-          caseFile.classification,
-          classification,
-          'The submission classification must cover the linked Case File classification.',
-        );
-        assertClassificationAtLeast(
-          caseRecord.classification,
-          classification,
-          'The submission classification must cover the linked Case classification.',
-        );
-      }
+      // Case and Case File are containers; the Submission's own
+      // classification remains independent of both parent records.
     } else if (input.submissionType === SubmissionType.DOCUMENT) {
       if (!documentId) {
         throw new BadRequestException(
@@ -1750,24 +1721,11 @@ export class SubmissionsService {
       }
 
       if (caseId !== null) {
-        const linkedCase = await this.access.getActiveCase(manager, caseId);
-        assertClassificationAtLeast(
-          linkedCase.classification,
-          classification,
-          'The submission classification must cover the linked Case classification.',
-        );
+        await this.access.getActiveCase(manager, caseId);
       }
 
       if (caseFileId !== null) {
-        const linkedCaseFile = await this.access.getActiveCaseFile(
-          manager,
-          caseFileId,
-        );
-        assertClassificationAtLeast(
-          linkedCaseFile.classification,
-          classification,
-          'The submission classification must cover the linked Case File classification.',
-        );
+        await this.access.getActiveCaseFile(manager, caseFileId);
       }
     } else {
       if (caseId !== null || caseFileId !== null || documentId !== null) {
