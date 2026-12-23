@@ -1,7 +1,6 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import { CaseStatus } from '../case-management/case-management.enums';
-import { SecurityClassification } from '../security-classification.enum';
 import { DocumentAccessService } from '../document-access/document-access.service';
 
 import { DocumentsService } from './documents.service';
@@ -20,7 +19,6 @@ function makeCase(status: CaseStatus, overrides: Record<string, any> = {}) {
     department_id: 1,
     section_id: 2,
     assigned_to_id: 7,
-    classification: SecurityClassification.INTERNAL,
     created_by: 7,
     status,
     ...overrides,
@@ -215,7 +213,7 @@ describe('BD-5 document linking Case status policy', () => {
     expect(access.validateRoutingTarget).not.toHaveBeenCalled();
   });
 
-  it('still rejects cross-Department and unauthorized classification parents', async () => {
+  it('enforces organizational scope for unclassified containers', async () => {
     const realAccess = makeAccess();
 
     expect(() =>
@@ -224,7 +222,6 @@ describe('BD-5 document linking Case status policy', () => {
           department_id: 2,
           section_id: 2,
           assigned_to_id: 7,
-          classification: SecurityClassification.INTERNAL,
           created_by: 7,
         },
         makeScope(),
@@ -237,7 +234,6 @@ describe('BD-5 document linking Case status policy', () => {
           department_id: 1,
           section_id: 2,
           assigned_to_id: 7,
-          classification: SecurityClassification.TOP_SECRET,
           created_by: 7,
         },
         makeScope({
@@ -246,6 +242,6 @@ describe('BD-5 document linking Case status policy', () => {
           departmentId: null,
         }),
       ),
-    ).toThrow(ForbiddenException);
+    ).not.toThrow();
   });
 });
