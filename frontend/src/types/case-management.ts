@@ -6,7 +6,6 @@
  * projections are camelCase. Unknown body/query fields are rejected by the
  * backend ValidationPipe, so these interfaces stay exact.
  */
-import type { SecurityClassification } from './documents';
 
 export const CASE_FILE_STATUSES = [
   'draft',
@@ -112,7 +111,6 @@ export interface SafeCaseSummary {
   section_id: number | null;
   case_type_id: number | null;
   case_type: SafeCaseTypeSummary | null;
-  classification: SecurityClassification;
   numbering_year: number;
   sequence_no: number;
 }
@@ -171,7 +169,6 @@ export interface CaseRecord {
   sequence_no: number;
   case_type_id: number | null;
   case_type: SafeCaseTypeSummary | null;
-  classification: SecurityClassification;
   title: string;
   description: string | null;
   status: CaseStatus;
@@ -234,7 +231,6 @@ export interface CaseFileRecord {
   description: string | null;
   due_date: string | null;
   due_date_notes: string | null;
-  classification: SecurityClassification;
   status: CaseFileStatus;
   created_by: number;
   creator: SafeCaseUser | null;
@@ -259,7 +255,6 @@ export interface CreateCaseBody {
   description?: string;
   priority?: CasePriority;
   case_type_id: number;
-  classification?: SecurityClassification;
   department_id?: number;
   section_id?: number;
   assignee_id?: number;
@@ -322,7 +317,6 @@ export interface CreateCaseFileBody {
   description?: string;
   due_date?: string;
   due_date_notes?: string;
-  classification?: SecurityClassification;
   notes?: string;
 }
 
@@ -331,7 +325,6 @@ export interface UpdateCaseFileBody {
   description?: string;
   due_date?: string | null;
   due_date_notes?: string;
-  classification?: SecurityClassification;
   notes?: string;
 }
 
@@ -351,7 +344,6 @@ export interface CaseListQuery {
   status?: CaseStatus | '';
   priority?: CasePriority | '';
   case_type_id?: number | '';
-  classification?: SecurityClassification | '';
   numbering_year?: number | '';
   sequence_no?: number | '';
   department_id?: number | '';
@@ -371,7 +363,6 @@ export interface CaseFileListQuery {
   section_id?: number | '';
   created_by?: number | '';
   status?: CaseFileStatus | '';
-  classification?: SecurityClassification | '';
   fromDate?: string;
   toDate?: string;
   page: number;
