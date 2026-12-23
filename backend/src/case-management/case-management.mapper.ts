@@ -103,7 +103,6 @@ function toSafeCaseSummary(value: any): SafeCaseSummaryDto | null {
     department_id: value.department_id,
     section_id: value.section_id ?? null,
     case_type_id: value.case_type_id ?? null,
-    classification: value.classification,
     numbering_year: value.numbering_year,
     sequence_no: value.sequence_no,
   };
@@ -211,7 +210,6 @@ export function toCaseResponse(
     sequence_no: value.sequence_no,
     case_type_id: value.case_type_id ?? null,
     case_type: toSafeCaseType((value as any).caseType),
-    classification: value.classification,
     title: value.title,
     description: value.description ?? null,
     status: value.status,
@@ -254,7 +252,6 @@ export function toCaseFileResponse(
     description: value.description ?? null,
     due_date: value.due_date ?? null,
     due_date_notes: value.due_date_notes ?? null,
-    classification: value.classification,
     status: value.status,
     created_by: value.created_by,
     creator: toSafeCaseUser((value as any).creator),
