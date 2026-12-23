@@ -126,7 +126,8 @@ export function CaseDetailWorkspace({
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const initialTab: CaseTab =
-    requestedTab === 'files' || requestedTab === 'history'
+    variant === 'page' &&
+    (requestedTab === 'files' || requestedTab === 'history')
       ? requestedTab
       : 'overview';
   const [tab, setTab] = useState<CaseTab>(initialTab);
@@ -174,7 +175,7 @@ export function CaseDetailWorkspace({
 
   useEffect(() => {
     setTab(initialTab);
-  }, [caseId, initialTab]);
+  }, [caseId, initialTab, variant]);
 
   useEffect(() => {
     onRecordChange?.(record);
@@ -244,6 +245,9 @@ export function CaseDetailWorkspace({
 
     const nextTab = nextValue as CaseTab;
     setTab(nextTab);
+    if (variant !== 'page') {
+      return;
+    }
 
     const nextParams = new URLSearchParams(searchParams);
     if (nextTab === 'overview') {
