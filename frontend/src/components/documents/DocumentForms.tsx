@@ -1126,13 +1126,13 @@ export function PreviewDocumentDialog({
             <section
               ref={pdfViewerRef}
               className="pdf-viewer-shell"
-              aria-label={t('PDF Viewer')}
+              aria-label={t('PDF ကြည့်ရှုရန်')}
             >
               <div className="pdf-viewer-toolbar">
                 <div className="pdf-viewer-title">
                   <span className="badge badge-info">PDF</span>
                   <div>
-                    <strong>{t('PDF Viewer')}</strong>
+                    <strong>{t('PDF ကြည့်ရှုရန်')}</strong>
                     <span>{displayOriginalFilename(preview.filename)}</span>
                   </div>
                 </div>
@@ -1152,7 +1152,7 @@ export function PreviewDocumentDialog({
                 </button>
               </div>
               {viewerError ? (
-                <Alert variant="warning" title={t('PDF Viewer')}>
+                <Alert variant="warning" title={t('PDF ကြည့်ရှုရန်')}>
                   {viewerError}
                 </Alert>
               ) : null}
