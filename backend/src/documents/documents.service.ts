@@ -513,9 +513,6 @@ export class DocumentsService {
 
       await this.ensureStorageKeyAvailable(manager, input.storageKey);
 
-      const oldValues = this.documentSnapshot(document);
-      const classificationChanged = classification !== document.classification;
-
       const version = await this.insertVersion(
         manager,
         document.id,
@@ -542,21 +539,6 @@ export class DocumentsService {
         },
         manager,
       );
-
-      if (classificationChanged) {
-        await this.auditService.create(
-          {
-            user_id: scope.user.id,
-            action: 'DOCUMENT_CLASSIFICATION_CHANGED',
-            entity_type: AUDIT_ENTITY_TYPE,
-            entity_id: saved.id,
-            description: `Document classification changed from ${oldValues.classification} to ${saved.classification}.`,
-            old_values: oldValues,
-            new_values: this.documentSnapshot(saved),
-          },
-          manager,
-        );
-      }
 
       return this.loadDetail(manager, scope, saved.id);
     });
@@ -955,9 +937,14 @@ export class DocumentsService {
       this.access.assertWriteScope(this.documentScopeResource(document), scope);
       this.assertDocumentMutable(document);
 
-      const classificationChanged =
+      if (
         input.classification !== undefined &&
-        input.classification !== document.classification;
+        input.classification !== document.classification
+      ) {
+        throw new BadRequestException(
+          'Document classification can only be changed through the Assistant Secretary approval workflow.',
+        );
+      }
 
       const oldValues = this.documentSnapshot(document);
 
@@ -968,9 +955,6 @@ export class DocumentsService {
         document.description = this.access.normalizeDescription(
           input.description,
         );
-      }
-      if (input.classification !== undefined) {
-        document.classification = input.classification;
       }
       document.last_actor_id = scope.user.id;
 
@@ -988,21 +972,6 @@ export class DocumentsService {
         },
         manager,
       );
-
-      if (classificationChanged) {
-        await this.auditService.create(
-          {
-            user_id: scope.user.id,
-            action: 'DOCUMENT_CLASSIFICATION_CHANGED',
-            entity_type: AUDIT_ENTITY_TYPE,
-            entity_id: saved.id,
-            description: `Document classification changed from ${oldValues.classification} to ${saved.classification}.`,
-            old_values: oldValues,
-            new_values: this.documentSnapshot(saved),
-          },
-          manager,
-        );
-      }
 
       return this.loadDetail(manager, scope, saved.id);
     });
