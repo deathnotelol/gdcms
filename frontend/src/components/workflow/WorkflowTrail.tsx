@@ -5,7 +5,7 @@ import { t } from '../../lib/i18n';
 const STEP_DEFINITIONS = [
   { labelKey: 'အမှု', to: '/cases' },
   { labelKey: 'အမှုဖိုင်', to: '/case-files' },
-  { labelKey: 'စာရွက်စာတမ်း', to: '/archive' },
+  { labelKey: 'စာရွက်စာတမ်း', to: '/documents' },
 ] as const;
 
 export interface RecordContextCrumb {
