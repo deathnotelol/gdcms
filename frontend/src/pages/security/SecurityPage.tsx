@@ -462,7 +462,7 @@ export function SecurityPage() {
           <div className="card-header"><div><h2 className="card-title">{t('Audit Trail')}</h2><p className="card-subtitle">{t('ပြင်ဆင်မှုများနှင့် လုပ်ဆောင်မှုများ၏ Read-only မှတ်တမ်း။ Sensitive values များကို Backend မှ ဖယ်ရှား/ဖုံးကွယ်ထားသည်။')}</p></div></div>
           {loading ? <TableSkeleton rows={6} columns={6} /> : auditTrail?.data.length ? (
             <DataTableFrame><thead><tr><th>ID</th><th>{t('လုပ်ဆောင်ချက်')}</th><th>{t('အချက်အလက်အမျိုးအစား')}</th><th>{t('Record ID')}</th><th>{t('လုပ်ဆောင်သူ')}</th><th>{t('ဖော်ပြချက်')}</th><th>{t('ရက်စွဲ')}</th><th>{t('အသေးစိတ်')}</th></tr></thead>
-              <tbody>{auditTrail.data.map((item) => <tr key={item.id}><td>{item.id}</td><td><strong>{item.action}</strong></td><td>{item.entity_type}</td><td>{item.entity_id ?? '—'}</td><td>{item.actor ? <><strong>{item.actor.fullName}</strong><div className="cell-muted">@{item.actor.username} · {item.actor.departmentName ?? t('ဌာန မသတ်မှတ်ထားပါ')}</div><div className="cell-muted">{item.actor.roleCode ?? '—'}</div></> : t('System / မသိရှိပါ')}</td><td>{item.description ?? '—'}</td><td>{formatUtcDateTime(item.created_at)}</td><td><button type="button" className="button button-secondary" onClick={() => openAuditDetail(item.id)}>{t('ကြည့်ရန်')}</button></td></tr>)}</tbody>
+              <tbody>{auditTrail.data.map((item) => <tr key={item.id}><td>{item.id}</td><td><strong>{item.action}</strong></td><td>{item.entity_type}</td><td>{item.entity_id ?? '—'}</td><td>{item.actor ? <><strong>{item.actor.fullName}</strong><div className="cell-muted">@{item.actor.username}</div><div className="cell-muted">{item.actor.departmentName ?? t('ဌာန မသတ်မှတ်ထားပါ')} · {item.actor.sectionName ?? t('Section မသတ်မှတ်ထားပါ')}</div><div className="cell-muted">{item.actor.roleCode ?? '—'}</div></> : t('System / မသိရှိပါ')}</td><td>{item.description ?? '—'}</td><td>{formatUtcDateTime(item.created_at)}</td><td><button type="button" className="button button-secondary" onClick={() => openAuditDetail(item.id)}>{t('ကြည့်ရန်')}</button></td></tr>)}</tbody>
             </DataTableFrame>
           ) : <EmptyState title={t('Audit မှတ်တမ်း မရှိသေးပါ')} description={t('ရွေးချယ်ထားသော ရက်စွဲနှင့် Scope အတွင်း မှတ်တမ်း မတွေ့ပါ။')} />}
           <Pagination pagination={pagination} onPageChange={setPage} />
@@ -531,6 +531,7 @@ export function SecurityPage() {
               <div className="module-grid">
                 <div><strong>{t('လုပ်ဆောင်သူ')}</strong><div>{auditDetail.actor?.fullName ?? t('System / မသိရှိပါ')}</div><div className="cell-muted">{auditDetail.actor ? '@' + auditDetail.actor.username : '—'}</div></div>
                 <div><strong>{t('ဌာန')}</strong><div>{auditDetail.actor?.departmentName ?? t('ဌာန မသတ်မှတ်ထားပါ')}</div></div>
+                <div><strong>{t('Section')}</strong><div>{auditDetail.actor?.sectionName ?? t('Section မသတ်မှတ်ထားပါ')}</div></div>
                 <div><strong>{t('ရာထူး')}</strong><div>{auditDetail.actor?.roleCode ?? '—'}</div></div>
                 <div><strong>{t('Record')}</strong><div>{auditDetail.entity_type} · {auditDetail.entity_id ?? '—'}</div></div>
                 <div><strong>{t('ရက်စွဲ')}</strong><div>{formatUtcDateTime(auditDetail.created_at)}</div></div>
@@ -559,7 +560,6 @@ export function SecurityPage() {
               <summary>{t('နည်းပညာဆိုင်ရာ အချက်အလက်')}</summary>
               <div className="module-grid">
                 <div><strong>{t('User Agent')}</strong><p>{auditDetail.user_agent ?? '—'}</p></div>
-                <div><strong>{t('User ID (internal reference)')}</strong><p>{auditDetail.user_id ?? '—'}</p></div>
               </div>
             </details>
           </div>
