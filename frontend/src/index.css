@@ -7303,3 +7303,148 @@ body {
 .case-related-advanced-filters .case-history-toolbar {
   margin-top: 0.25rem;
 }
+
+/* Document Search only: align the workspace with the shared GDCMS design system. */
+.archive-search-workspace {
+  width: 100%;
+  min-width: 0;
+}
+
+.archive-search-workspace > * {
+  min-width: 0;
+}
+
+.archive-search-workspace .page-header-workspace {
+  margin-bottom: var(--space-4);
+}
+
+.archive-search-workspace .workflow-trail {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.archive-search-workspace .document-list-workspace {
+  gap: var(--space-4);
+}
+
+.archive-search-workspace .document-list-workspace .filter-bar-workspace,
+.archive-search-workspace .document-list-workspace .advanced-filter-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.archive-search-workspace .document-list-workspace .filter-bar-workspace {
+  padding: var(--space-4);
+}
+
+.archive-search-workspace .document-list-workspace .filter-bar-workspace .filter-fields {
+  grid-template-columns: minmax(0, 1.45fr) minmax(18rem, 1fr);
+  gap: var(--space-3) var(--space-4);
+}
+
+.archive-search-workspace .document-list-workspace .document-search-fields {
+  gap: var(--space-3);
+}
+
+.archive-search-workspace .document-list-workspace .filter-quick-slot {
+  gap: var(--space-3);
+}
+
+.archive-search-workspace .document-list-workspace .document-search-fields .field input,
+.archive-search-workspace .document-list-workspace .advanced-filter-fields .field input,
+.archive-search-workspace .document-list-workspace .advanced-filter-fields .field select,
+.archive-search-workspace .document-list-workspace .filter-quick-slot .searchable-select-control,
+.archive-search-workspace .document-list-workspace .advanced-filter-fields .searchable-select-control {
+  min-height: var(--filter-control-height);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.archive-search-workspace .document-list-workspace .filter-quick-slot .searchable-select-input,
+.archive-search-workspace .document-list-workspace .advanced-filter-fields .searchable-select-input {
+  min-height: calc(var(--filter-control-height) - 2px);
+}
+
+.archive-search-workspace .document-list-workspace .document-search-fields .field input:focus-visible,
+.archive-search-workspace .document-list-workspace .advanced-filter-fields .field input:focus-visible,
+.archive-search-workspace .document-list-workspace .advanced-filter-fields .field select:focus-visible,
+.archive-search-workspace .document-list-workspace .filter-quick-slot .searchable-select-control:focus-within,
+.archive-search-workspace .document-list-workspace .advanced-filter-fields .searchable-select-control:focus-within {
+  border-color: var(--brand-500);
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.archive-search-workspace .document-list-workspace .document-search-fields .field label,
+.archive-search-workspace .document-list-workspace .advanced-filter-fields .field label {
+  color: var(--muted-strong);
+  font-size: var(--text-label);
+  font-weight: 650;
+}
+
+.archive-search-workspace .document-list-workspace .filter-bar-workspace .filter-actions {
+  gap: var(--space-2);
+}
+
+.archive-search-workspace .document-list-workspace .advanced-filter-panel {
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+}
+
+.archive-search-workspace .document-list-workspace .advanced-filter-actions {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top-color: var(--line);
+}
+
+.archive-search-workspace .document-list-workspace .card.case-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xs);
+}
+
+.archive-search-workspace .document-list-workspace .card.case-card .card-header {
+  background: var(--surface-subtle);
+  border-bottom-color: var(--line);
+}
+
+.archive-search-workspace .document-list-workspace .card.case-card .pagination {
+  border-top: 1px solid var(--line);
+  background: var(--surface-subtle);
+}
+
+.archive-search-workspace .case-page-footer {
+  margin-top: var(--space-2);
+  color: var(--muted);
+}
+
+@media (max-width: 1100px) {
+  .archive-search-workspace .document-list-workspace .filter-bar-workspace .filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .archive-search-workspace .document-list-workspace .document-search-fields,
+  .archive-search-workspace .document-list-workspace .advanced-filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .archive-search-workspace .document-list-workspace .filter-bar-workspace,
+  .archive-search-workspace .document-list-workspace .advanced-filter-panel {
+    padding: var(--space-3);
+  }
+
+  .archive-search-workspace .document-list-workspace .document-search-fields,
+  .archive-search-workspace .document-list-workspace .filter-quick-slot,
+  .archive-search-workspace .document-list-workspace .advanced-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
