@@ -45,11 +45,16 @@ export interface SecurityRuleRow {
 export interface AuditTrailRow {
   id: number;
   user_id: number | null;
+  actor: { id: number; username: string; fullName: string; roleCode: string | null; departmentId: number | null } | null;
   action: string;
   entity_type: string;
   entity_id: number | null;
   description: string | null;
   created_at: string;
+  old_values?: Record<string, unknown> | null;
+  new_values?: Record<string, unknown> | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
 }
 
 export interface AuditExportRow {
@@ -88,6 +93,9 @@ export const securityApi = {
   },
   auditTrail(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<AuditTrailRow>>('/audit-trail', { query: { ...query }, signal });
+  },
+  auditTrailDetail(id: number, signal?: AbortSignal) {
+    return apiRequest<AuditTrailRow>(`/audit-trail/${id}`, { signal });
   },
   rules(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<SecurityRuleRow>>('/security-event-rules', { query: { ...query }, signal });
