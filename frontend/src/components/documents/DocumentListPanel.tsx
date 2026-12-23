@@ -244,6 +244,8 @@ export function DocumentListPanel({
     {
       key: 'document',
       header: t('စာရွက်စာတမ်း'),
+      width: '17%',
+      dataLabel: t('စာရွက်စာတမ်း'),
       render: (row) => (
         <Step6CellStack
           primary={
@@ -258,6 +260,8 @@ export function DocumentListPanel({
     {
       key: 'classification',
       header: t('အမျိုးအစားခွဲခြားမှု / အခြေအနေ'),
+      width: '12%',
+      dataLabel: t('အမျိုးအစားခွဲခြားမှု / အခြေအနေ'),
       render: (row) => (
         <Step6CellStack
           primary={<ClassificationBadge classification={row.classification} />}
@@ -268,16 +272,27 @@ export function DocumentListPanel({
     {
       key: 'scope',
       header: t('အမှု / အမှုဖိုင် / အဝင်စာ'),
+      width: '28%',
+      dataLabel: t('အမှု / အမှုဖိုင် / အဝင်စာ'),
       render: (row) => (
-        <Step6CellStack
-          primary={caseLabel(row.case, row.case_id)}
-          secondary={`${caseFileLabel(row.case_file, row.case_file_id)} · ${letterLabel(row.incoming_letter_id)}`}
-        />
+        <div className="cell-stack archive-scope-cell">
+          <strong>{caseLabel(row.case, row.case_id)}</strong>
+          <span className="cell-muted">
+            {t('အမှုဖိုင်')}: {caseFileLabel(row.case_file, row.case_file_id)}
+          </span>
+          {row.incoming_letter_id ? (
+            <span className="cell-muted">
+              {t('အဝင်စာ')}: {letterLabel(row.incoming_letter_id)}
+            </span>
+          ) : null}
+        </div>
       ),
     },
     {
       key: 'version',
       header: t('ဗားရှင်း'),
+      width: '15%',
+      dataLabel: t('ဗားရှင်း'),
       render: (row) => (
         <Step6CellStack
           primary={row.current_version ? `v${row.current_version.version_number}` : '—'}
@@ -292,6 +307,8 @@ export function DocumentListPanel({
     {
       key: 'created',
       header: t('ဖန်တီးချိန် (MMT)'),
+      width: '15%',
+      dataLabel: t('ဖန်တီးချိန် (MMT)'),
       render: (row) => (
         <Step6CellStack
           primary={formatUtcDateTime(row.created_at)}
@@ -302,6 +319,8 @@ export function DocumentListPanel({
     {
       key: 'actions',
       header: COPY.actions,
+      width: '13%',
+      dataLabel: COPY.actions,
       align: 'right',
       render: (row) => {
         const canDownload = canDownloadStep6(roleCode, row.classification);
@@ -310,7 +329,7 @@ export function DocumentListPanel({
           canPreviewStep6(roleCode, row.classification) &&
           isPreviewableMime(row.current_version.mime_type);
         return (
-          <div className="record-actions record-actions-right">
+          <div className="record-actions record-actions-right archive-result-actions">
             <button type="button" className="button button-ghost button-small" onClick={() => setSelectedId(row.id)}>
               {COPY.view}
             </button>
