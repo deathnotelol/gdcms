@@ -1184,7 +1184,7 @@ export class CaseManagementService {
       input.fileName === undefined &&
       input.description === undefined &&
       input.dueDate === undefined &&
-      input.dueDateNotes === undefined &&
+      input.dueDateNotes === undefined
     ) {
       throw new BadRequestException(
         'At least one Case File field is required.',
