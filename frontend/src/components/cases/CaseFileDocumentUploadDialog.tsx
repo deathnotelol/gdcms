@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -17,7 +16,7 @@ import {
   classificationLabel,
   generatedFileNumberLabel,
 } from '../../lib/case-management';
-import { formatFileSize, stricterClassification } from '../../lib/step6';
+import { formatFileSize } from '../../lib/step6';
 import { documentsApi } from '../../services/documentsApi';
 import { ACCEPTED_DOCUMENT_FILES } from '../documents/DocumentForms';
 import {
@@ -55,7 +54,7 @@ function titleFromFile(file: File): string {
  * existing-Case upload dialog and the single-submission Case File wizard.
  * The backend still performs every authorization, scope and storage check.
  */
-export function useCaseFileDocumentUpload(classification: SecurityClassification) {
+export function useCaseFileDocumentUpload() {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
@@ -63,13 +62,7 @@ export function useCaseFileDocumentUpload(classification: SecurityClassification
   const [error, setError] = useState<string | null>(null);
   const uploadInFlight = useRef(false);
 
-  const allowedClassifications = useMemo(
-    () =>
-      SECURITY_CLASSIFICATIONS.filter(
-        (value) => stricterClassification(classification, value) === value,
-      ),
-    [classification],
-  );
+  const allowedClassifications = SECURITY_CLASSIFICATIONS;
 
   const reset = useCallback(() => {
     if (uploadInFlight.current) {
@@ -94,13 +87,13 @@ export function useCaseFileDocumentUpload(classification: SecurityClassification
           key: `${Date.now()}-${index}-${file.name}-${file.size}-${Math.random()}`,
           file,
           title: titleFromFile(file),
-          classification,
+          classification: 'internal' as SecurityClassification,
           status: 'pending' as const,
         })),
       ]);
       setError(null);
     },
-    [classification],
+    [],
   );
 
   const patchItem = useCallback((key: string, patch: Partial<UploadItem>) => {
@@ -114,19 +107,6 @@ export function useCaseFileDocumentUpload(classification: SecurityClassification
       current.filter((item) => item.key !== key && item.status !== 'success'),
     );
   }, []);
-
-  const applyClassification = useCallback(
-    (value: SecurityClassification) => {
-      setItems((current) =>
-        current.map((item) =>
-          item.status === 'success'
-            ? item
-            : { ...item, classification: value },
-        ),
-      );
-    },
-    [],
-  );
 
   const pendingCount = items.filter(
     (item) => item.status === 'pending' || item.status === 'failed',
@@ -214,7 +194,6 @@ export function useCaseFileDocumentUpload(classification: SecurityClassification
     addFiles,
     patchItem,
     removeItem,
-    applyClassification,
     uploadDocuments,
     reset,
   };
@@ -406,7 +385,7 @@ export function CaseFileDocumentUploadDialog({
   onUploaded: () => void;
 }) {
   const toast = useToast();
-  const upload = useCaseFileDocumentUpload(caseFile?.classification ?? 'internal');
+  const upload = useCaseFileDocumentUpload();
   const submitInFlight = useRef(false);
 
   useEffect(() => {
@@ -501,8 +480,6 @@ export function CaseFileDocumentUploadDialog({
               </strong>
               {' · '}
               {caseFile.file_name}
-              {' · '}
-              {classificationLabel(caseFile.classification)}
             </>
           }
         />
