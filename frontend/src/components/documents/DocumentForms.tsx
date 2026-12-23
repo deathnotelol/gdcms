@@ -379,7 +379,9 @@ export function CreateDocumentClassificationRequestDialog({
   useEffect(() => {
     if (open && record) {
       const available = SECURITY_CLASSIFICATIONS.filter(
-        (value) => rank(value) > rank(record.classification),
+        (value) =>
+          securityClassificationRank(value) >
+          securityClassificationRank(record.classification),
       );
       setRequestedClassification(
         available.includes('top_secret')
