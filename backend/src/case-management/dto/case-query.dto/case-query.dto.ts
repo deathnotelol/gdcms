@@ -9,7 +9,6 @@ import {
 } from 'class-validator';
 
 import { CasePriority, CaseStatus } from '../../case-management.enums';
-import { SecurityClassification } from '../../../security-classification.enum';
 import { CaseHistoryQueryDto } from '../case-history-query.dto/case-history-query.dto';
 
 export class CaseQueryDto extends CaseHistoryQueryDto {
@@ -42,10 +41,6 @@ export class CaseQueryDto extends CaseHistoryQueryDto {
   @IsInt()
   @Min(1)
   case_type_id?: number;
-
-  @IsOptional()
-  @IsEnum(SecurityClassification)
-  classification?: SecurityClassification;
 
   @IsOptional()
   @Type(() => Number)
