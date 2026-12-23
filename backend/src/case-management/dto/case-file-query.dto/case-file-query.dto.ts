@@ -8,8 +8,6 @@ import {
   Min,
 } from 'class-validator';
 
-import { SecurityClassification } from '../../../security-classification.enum';
-import { normalizeClassification } from '../../../security-classification.rules';
 import { CaseFileStatus } from '../../case-management.enums';
 import { CaseHistoryQueryDto } from '../case-history-query.dto/case-history-query.dto';
 
@@ -39,11 +37,6 @@ export class CaseFileQueryDto extends CaseHistoryQueryDto {
   @IsOptional()
   @IsEnum(CaseFileStatus)
   status?: CaseFileStatus;
-
-  @IsOptional()
-  @Transform(({ value }) => normalizeClassification(value) ?? value)
-  @IsEnum(SecurityClassification)
-  classification?: SecurityClassification;
 
   @IsOptional()
   @Type(() => Number)
