@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+import * as path from 'path';
 import {
   BadRequestException,
   ConflictException,
@@ -21,12 +23,18 @@ import {
   Step6ScopedResource,
 } from '../document-access/document-access.service';
 import { Document } from '../documents/document.entity/document.entity';
-import { DocumentStatus } from '../documents/document.enums';
+import { DocumentVersion } from '../documents/document.entity/document-version.entity/document-version.entity';
+import { DocumentStatus, OcrStatus } from '../documents/document.enums';
 import { SecurityClassification } from '../security-classification.enum';
 import {
+  assertClassificationAtLeast,
+  classificationRank,
   isClassificationAtLeast,
   stricterClassification,
 } from '../security-classification.rules';
+import { DocumentStorageService, StoredDocumentFile } from '../storage/document-storage.service';
+import { ValidatedUpload } from '../storage/document-file-validation';
+import { computeStorageKeyHash } from '../documents/storage-key-hash.util';
 import { isHistoricalSubmission } from './submission-history.rules';
 import { SubmissionStatus, SubmissionType } from './submission.enums';
 import { Submission } from './submission.entity/submission.entity';
@@ -143,6 +151,13 @@ interface SubmissionDecisionInput {
   notes?: string;
 }
 
+interface CreateDocumentClassificationRequestInput {
+  documentId: number;
+  requestedClassification: SecurityClassification;
+  reason: string;
+  notes?: string;
+}
+
 interface SubmissionTarget {
   departmentId: number;
   sectionId: number | null;
@@ -167,6 +182,7 @@ export class SubmissionsService {
     private readonly access: DocumentAccessService,
     private readonly auditService: AuditService,
     private readonly dataSource: DataSource,
+    private readonly storage: DocumentStorageService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -405,6 +421,118 @@ export class SubmissionsService {
   // Mutations
   // ---------------------------------------------------------------------------
 
+  async createDocumentClassificationRequest(
+    input: CreateDocumentClassificationRequestInput,
+    actor: Step6Actor,
+  ): Promise<SubmissionResponseDto> {
+    this.access.validateReason(input.reason, 'A classification-change reason is required.');
+    this.access.validateNotes(input.notes);
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.access.resolveScope(actor, manager);
+      this.assertRoutineOperational(scope);
+      if (!SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
+        throw new ForbiddenException('Only Officers and Staff can request a Document classification change.');
+      }
+
+      const document = await manager.getRepository(Document)
+        .createQueryBuilder('document')
+        .setLock('pessimistic_write')
+        .where('document.id = :documentId', { documentId: input.documentId })
+        .getOne();
+      if (!document || document.status !== DocumentStatus.ACTIVE) {
+        throw new NotFoundException('Active Document not found.');
+      }
+      this.access.assertWriteScope({
+        department_id: document.department_id,
+        section_id: document.section_id,
+        assigned_to_id: document.created_by,
+        classification: document.classification,
+        created_by: document.created_by,
+      }, scope);
+
+      if (classificationRank(input.requestedClassification) <= classificationRank(document.classification)) {
+        throw new BadRequestException('The requested classification must be stricter than the current Document classification.');
+      }
+      this.access.assertViewClassification(scope, document.classification, document.department_id);
+
+      const currentVersion = document.current_version_id
+        ? await manager.getRepository(DocumentVersion).findOne({ where: { id: document.current_version_id, document_id: document.id } })
+        : await manager.getRepository(DocumentVersion).findOne({ where: { document_id: document.id }, order: { version_number: 'DESC' } });
+      if (!currentVersion) {
+        throw new ConflictException('The Document has no current version to classify.');
+      }
+      if (currentVersion.classification !== document.classification) {
+        throw new ConflictException('The Document and its current version have inconsistent classifications.');
+      }
+
+      if (document.case_file_id !== null) {
+        const caseFile = await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id);
+        assertClassificationAtLeast(caseFile.classification, input.requestedClassification, 'The requested classification must cover the linked Case File classification.');
+        const parentCase = await this.access.getCaseForDocumentLinking(manager, caseFile.case_id);
+        assertClassificationAtLeast(parentCase.classification, input.requestedClassification, 'The requested classification must cover the linked Case classification.');
+      } else if (document.case_id !== null) {
+        const parentCase = await this.access.getCaseForDocumentLinking(manager, document.case_id);
+        assertClassificationAtLeast(parentCase.classification, input.requestedClassification, 'The requested classification must cover the linked Case classification.');
+      }
+
+      const duplicate = await manager.getRepository(Submission)
+        .createQueryBuilder('submission')
+        .where('submission.document_id = :documentId', { documentId: document.id })
+        .andWhere('submission.requested_classification = :requestedClassification', { requestedClassification: input.requestedClassification })
+        .andWhere('submission.status IN (:...pendingStatuses)', { pendingStatuses: [SubmissionStatus.SUBMITTED, SubmissionStatus.IN_REVIEW] })
+        .getOne();
+      if (duplicate) {
+        throw new ConflictException('A classification-change request for this Document is already awaiting review.');
+      }
+
+      const now = new Date();
+      const submissionNumber = `DCR-${document.document_number}-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const submission = manager.create(Submission, {
+        submission_number: submissionNumber,
+        title: `Classification change — ${document.document_number}`,
+        description: null,
+        notes: this.access.normalizeNotes(input.notes),
+        submission_type: SubmissionType.DOCUMENT,
+        status: SubmissionStatus.IN_REVIEW,
+        classification: document.classification,
+        requested_classification: input.requestedClassification,
+        source_document_version_id: currentVersion.id,
+        case_id: document.case_id,
+        case_file_id: document.case_file_id,
+        document_id: document.id,
+        department_id: document.department_id,
+        section_id: document.section_id,
+        created_by: scope.user.id,
+        assigned_to_id: null,
+        reason: input.reason.trim(),
+        submitted_at: now,
+        in_review_at: now,
+        decided_at: null,
+        decision_reason: null,
+        decision_notes: null,
+        archived_by: null,
+        archived_at: null,
+        last_actor_id: scope.user.id,
+      });
+      const saved = await manager.save(Submission, submission);
+      saved.parent_submission_id = saved.id;
+      const rooted = await manager.save(Submission, saved);
+
+      await this.recordStatusChange(manager, rooted.id, null, SubmissionStatus.IN_REVIEW, scope.user.id, input.reason, input.notes);
+      await this.auditService.createCritical({
+        user_id: scope.user.id,
+        action: 'DOCUMENT_CLASSIFICATION_REQUESTED',
+        entity_type: AUDIT_ENTITY_TYPE,
+        entity_id: rooted.id,
+        description: `Document ${document.document_number} classification increase requested: ${document.classification} to ${input.requestedClassification}.`,
+        old_values: null,
+        new_values: this.submissionSnapshot(rooted),
+      }, manager);
+      return this.loadDetail(manager, scope, rooted.id);
+    });
+  }
+
   async create(
     input: CreateSubmissionInput,
     actor: Step6Actor,
@@ -532,6 +660,9 @@ export class SubmissionsService {
       );
       this.assertSubmissionNotHistorical(submission);
       this.assertSubmissionMutable(submission);
+      if (submission.requested_classification !== null && submission.requested_classification !== undefined) {
+        throw new ForbiddenException('Document classification requests cannot be edited directly. Submit a new request from the Document record.');
+      }
 
       const classificationChanged =
         input.classification !== undefined &&
@@ -713,6 +844,9 @@ export class SubmissionsService {
         throw new BadRequestException(
           'Only a returned submission can be resubmitted as a new version.',
         );
+      }
+      if (predecessor.requested_classification !== null && predecessor.requested_classification !== undefined) {
+        throw new BadRequestException('Returned Document classification requests must be submitted again from the current Document record.');
       }
 
       const isRequester =
@@ -898,6 +1032,9 @@ export class SubmissionsService {
         scope,
       );
       this.assertSubmissionNotHistorical(submission);
+      if (submission.requested_classification !== null && submission.requested_classification !== undefined) {
+        throw new ForbiddenException('Document classification requests are reviewed by the mapped Assistant Secretary and cannot be routed.');
+      }
 
       if (!ROUTABLE_STATUSES.includes(submission.status)) {
         throw new BadRequestException(
@@ -1074,7 +1211,8 @@ export class SubmissionsService {
 
       const isRequester =
         Number(submission.created_by) === Number(scope.user.id);
-      if (!isRequester && !DECISION_ROLES.includes(scope.roleCode)) {
+      const isClassificationReviewer = scope.roleCode === ASSISTANT_SECRETARY;
+      if (!isRequester && !(submission.requested_classification ? isClassificationReviewer : DECISION_ROLES.includes(scope.roleCode))) {
         throw new ForbiddenException(
           'Only the submitter or an authorized reviewer can cancel this submission.',
         );
@@ -1106,7 +1244,9 @@ export class SubmissionsService {
     this.access.validateReason(input.reason, 'A decision reason is required.');
     this.access.validateNotes(input.notes);
 
-    return this.dataSource.transaction(async (manager) => {
+    let storedFile: StoredDocumentFile | undefined;
+    try {
+      const result = await this.dataSource.transaction(async (manager) => {
       const scope = await this.access.resolveScope(actor, manager);
       this.assertRoutineOperational(scope);
       this.assertDecisionRole(scope);
@@ -1120,6 +1260,12 @@ export class SubmissionsService {
         scope,
       );
       this.assertSubmissionNotHistorical(submission);
+      const isClassificationRequest = submission.requested_classification !== null && submission.requested_classification !== undefined;
+      if (isClassificationRequest) {
+        this.assertClassificationRequestDecisionRole(scope);
+      } else {
+        this.assertDecisionRole(scope);
+      }
 
       if (
         submission.assigned_to_id !== null &&
@@ -1133,6 +1279,10 @@ export class SubmissionsService {
 
       this.assertTransition(submission.status, targetStatus);
 
+      if (isClassificationRequest && targetStatus === SubmissionStatus.APPROVED) {
+        storedFile = await this.applyDocumentClassificationApproval(manager, scope, submission, input);
+      }
+
       return this.applyDecision(
         manager,
         scope,
@@ -1142,7 +1292,17 @@ export class SubmissionsService {
         action,
         description,
       );
-    });
+      });
+      if (storedFile) {
+        await this.storage.commit(storedFile.storageKey).catch(() => undefined);
+      }
+      return result;
+    } catch (error) {
+      if (storedFile) {
+        await this.storage.rollback(storedFile).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   private async applyDecision(
@@ -1216,6 +1376,166 @@ export class SubmissionsService {
         'Only authorized Officers or Assistant Secretaries can decide submissions.',
       );
     }
+  }
+
+  private assertClassificationRequestDecisionRole(scope: Step6Scope): void {
+    if (scope.roleCode !== ASSISTANT_SECRETARY) {
+      throw new ForbiddenException('Only the mapped Assistant Secretary can approve or return a Document classification request.');
+    }
+  }
+
+  private async applyDocumentClassificationApproval(
+    manager: EntityManager,
+    scope: Step6Scope,
+    submission: Submission,
+    decision: SubmissionDecisionInput,
+  ): Promise<StoredDocumentFile> {
+    const requestedClassification = submission.requested_classification;
+    if (!requestedClassification || !submission.document_id || !submission.source_document_version_id) {
+      throw new ConflictException('The Document classification request is missing its immutable target snapshot.');
+    }
+
+    const document = await manager.getRepository(Document)
+      .createQueryBuilder('document')
+      .setLock('pessimistic_write')
+      .where('document.id = :documentId', { documentId: submission.document_id })
+      .getOne();
+    if (!document || document.status !== DocumentStatus.ACTIVE) {
+      throw new NotFoundException('The linked Document is no longer active.');
+    }
+    this.access.assertWriteScope({
+      department_id: document.department_id,
+      section_id: document.section_id,
+      assigned_to_id: document.created_by,
+      classification: document.classification,
+      created_by: document.created_by,
+    }, scope);
+    this.access.assertViewClassification(scope, requestedClassification, document.department_id);
+
+    if (document.classification !== submission.classification || Number(document.current_version_id) !== Number(submission.source_document_version_id)) {
+      throw new ConflictException('The Document changed after this request was submitted. Review the current Document and create a new request.');
+    }
+    if (classificationRank(requestedClassification) <= classificationRank(document.classification)) {
+      throw new ConflictException('The requested classification is no longer an increase over the current Document classification.');
+    }
+
+    if (document.case_file_id !== null) {
+      const caseFile = await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id);
+      assertClassificationAtLeast(caseFile.classification, requestedClassification, 'The requested classification must cover the linked Case File classification.');
+      const parentCase = await this.access.getCaseForDocumentLinking(manager, caseFile.case_id);
+      assertClassificationAtLeast(parentCase.classification, requestedClassification, 'The requested classification must cover the linked Case classification.');
+    } else if (document.case_id !== null) {
+      const parentCase = await this.access.getCaseForDocumentLinking(manager, document.case_id);
+      assertClassificationAtLeast(parentCase.classification, requestedClassification, 'The requested classification must cover the linked Case classification.');
+    }
+
+    const sourceVersion = await manager.getRepository(DocumentVersion)
+      .createQueryBuilder('version')
+      .setLock('pessimistic_write')
+      .where('version.id = :versionId', { versionId: submission.source_document_version_id })
+      .andWhere('version.document_id = :documentId', { documentId: document.id })
+      .getOne();
+    if (!sourceVersion || sourceVersion.classification !== document.classification) {
+      throw new ConflictException('The source Document version no longer matches the requested classification snapshot.');
+    }
+
+    const sourceFile = await this.storage.read({
+      storage_provider: sourceVersion.storage_provider,
+      storage_bucket: sourceVersion.storage_bucket,
+      storage_path: sourceVersion.storage_path,
+      storage_key: sourceVersion.storage_key,
+      sha256_checksum: sourceVersion.sha256_checksum,
+      mime_type: sourceVersion.mime_type,
+      original_filename: sourceVersion.original_filename,
+    });
+    const extension = path.extname(sourceVersion.original_filename).replace(/^\\./, '').toLowerCase();
+    if (!extension) {
+      throw new ConflictException('The source Document filename has no valid extension.');
+    }
+    const validatedUpload: ValidatedUpload = {
+      originalFilename: sourceVersion.original_filename,
+      extension,
+      mimeType: sourceVersion.mime_type,
+      size: sourceFile.buffer.length,
+      buffer: sourceFile.buffer,
+      previewable: sourceFile.previewable,
+    };
+    const stored = await this.storage.store(validatedUpload, 'version');
+
+    const lastVersion = await manager.getRepository(DocumentVersion)
+      .createQueryBuilder('version')
+      .setLock('pessimistic_write')
+      .where('version.document_id = :documentId', { documentId: document.id })
+      .orderBy('version.version_number', 'DESC')
+      .getOne();
+    const versionNumber = (lastVersion?.version_number ?? 0) + 1;
+    const newVersion = manager.create(DocumentVersion, {
+      document_id: document.id,
+      version_number: versionNumber,
+      classification: requestedClassification,
+      storage_provider: stored.storageProvider,
+      storage_bucket: stored.storageBucket,
+      storage_path: stored.storagePath,
+      storage_key: stored.storageKey,
+      storage_key_sha256: computeStorageKeyHash(stored.storageKey),
+      mime_type: stored.mimeType,
+      file_size: stored.fileSize,
+      sha256_checksum: stored.sha256Checksum,
+      original_filename: stored.originalFilename,
+      reason: decision.reason.trim().slice(0, 500),
+      notes: this.access.normalizeNotes(decision.notes),
+      ocr_status: sourceVersion.ocr_status ?? OcrStatus.NOT_REQUIRED,
+      ocr_extracted_text: sourceVersion.ocr_extracted_text ?? null,
+      ocr_completed_at: sourceVersion.ocr_completed_at ?? null,
+      ocr_error: sourceVersion.ocr_error ?? null,
+      is_source_of_truth: true,
+      uploaded_by: scope.user.id,
+    });
+    const savedVersion = await manager.save(DocumentVersion, newVersion);
+
+    const oldDocument = {
+      document_id: document.id,
+      document_number: document.document_number,
+      classification: document.classification,
+      current_version_id: document.current_version_id,
+    };
+    document.classification = requestedClassification;
+    document.current_version_id = savedVersion.id;
+    document.last_actor_id = scope.user.id;
+    await manager.save(Document, document);
+
+    await this.auditService.createCritical({
+      user_id: scope.user.id,
+      action: 'DOCUMENT_VERSION_CREATED',
+      entity_type: 'document_version',
+      entity_id: savedVersion.id,
+      description: `Document version ${versionNumber} created after approved classification increase.`,
+      old_values: null,
+      new_values: {
+        document_id: document.id,
+        version_id: savedVersion.id,
+        version_number: versionNumber,
+        classification: savedVersion.classification,
+        original_filename: savedVersion.original_filename,
+        uploaded_by: savedVersion.uploaded_by,
+        source_document_version_id: sourceVersion.id,
+      },
+    }, manager);
+    await this.auditService.createCritical({
+      user_id: scope.user.id,
+      action: 'DOCUMENT_CLASSIFICATION_CHANGED',
+      entity_type: 'document',
+      entity_id: document.id,
+      description: `Document classification changed from ${oldDocument.classification} to ${requestedClassification} after Assistant Secretary approval.`,
+      old_values: oldDocument,
+      new_values: {
+        document_id: document.id,
+        document_number: document.document_number,
+        classification: requestedClassification,
+        current_version_id: savedVersion.id,
+      },
+    }, manager);
+    return stored;
   }
 
   private assertTransition(from: SubmissionStatus, to: SubmissionStatus): void {
@@ -1746,6 +2066,8 @@ export class SubmissionsService {
       case_id: submission.case_id ?? null,
       case_file_id: submission.case_file_id ?? null,
       document_id: submission.document_id ?? null,
+      requested_classification: submission.requested_classification ?? null,
+      source_document_version_id: submission.source_document_version_id ?? null,
       parent_submission_id: submission.parent_submission_id ?? null,
       supersedes_submission_id: submission.supersedes_submission_id ?? null,
       sequence_no: submission.sequence_no ?? 1,
