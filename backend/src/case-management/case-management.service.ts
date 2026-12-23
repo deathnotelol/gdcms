@@ -21,11 +21,6 @@ import { AssistantSecretaryMapping } from '../assistant-secretary-mappings/assis
 import { UserDepartmentAssignment } from '../user-department-assignments/user-department-assignment.entity/user-department-assignment.entity';
 import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
 import { CaseTypesService } from '../case-types/case-types.service';
-import { SecurityClassification } from '../security-classification.enum';
-import {
-  assertClassificationAtLeast,
-  isTopSecretClassification,
-} from '../security-classification.rules';
 import {
   buildEscapedLikePattern,
   LIKE_ESCAPE_CLAUSE,
@@ -154,7 +149,6 @@ interface CreateCaseInput {
   description?: string;
   priority?: CasePriority;
   caseTypeId: number;
-  classification?: SecurityClassification;
   departmentId?: number;
   sectionId?: number;
   assigneeId?: number;
@@ -169,7 +163,6 @@ interface UpdateCaseInput {
   description?: string;
   priority?: CasePriority;
   caseTypeId?: number;
-  classification?: SecurityClassification;
   dueDate?: string | null;
   dueDateNotes?: string;
   notes?: string;
@@ -206,7 +199,6 @@ interface CreateCaseFileInput {
   dueDate?: string;
   /** Bounded note describing the current due date. */
   dueDateNotes?: string;
-  classification?: SecurityClassification;
   notes?: string;
 }
 
@@ -216,7 +208,6 @@ interface UpdateCaseFileInput {
   description?: string;
   dueDate?: string | null;
   dueDateNotes?: string;
-  classification?: SecurityClassification;
   notes?: string;
 }
 
@@ -598,15 +589,11 @@ export class CaseManagementService {
       );
 
       const dueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
-      const classification =
-        input.classification ?? SecurityClassification.INTERNAL;
-
       const caseRecord = manager.create(Case, {
         case_number: numbering.case_number,
         numbering_year: numbering.numbering_year,
         sequence_no: numbering.sequence_no,
         case_type_id: input.caseTypeId,
-        classification,
         title: input.title.trim(),
         description: this.normalizeDescription(input.description),
         status: CaseStatus.OPEN,
@@ -694,21 +681,6 @@ export class CaseManagementService {
         );
       }
 
-      if (classification !== SecurityClassification.INTERNAL) {
-        await this.auditService.createCritical(
-          {
-            user_id: scope.user.id,
-            action: 'CLASSIFICATION_CHANGED',
-            entity_type: CASE_AUDIT_ENTITY,
-            entity_id: saved.id,
-            description: 'Case classification set at creation.',
-            old_values: { classification: SecurityClassification.INTERNAL },
-            new_values: { classification },
-          },
-          manager,
-        );
-      }
-
       await this.auditService.create(
         {
           user_id: scope.user.id,
@@ -740,7 +712,6 @@ export class CaseManagementService {
       input.description === undefined &&
       input.priority === undefined &&
       input.caseTypeId === undefined &&
-      input.classification === undefined &&
       input.dueDate === undefined &&
       input.dueDateNotes === undefined
     ) {
@@ -762,7 +733,6 @@ export class CaseManagementService {
 
       const oldValues = this.caseSnapshot(caseRecord);
       const oldCaseTypeId = caseRecord.case_type_id ?? null;
-      const oldClassification = caseRecord.classification;
       const oldDueDate = caseRecord.due_date;
       const oldDueDateNotes = this.normalizeNotes(caseRecord.due_date_notes);
 
@@ -800,15 +770,6 @@ export class CaseManagementService {
         caseRecord.due_date_notes = this.normalizeNotes(input.dueDateNotes);
       }
 
-      if (input.classification !== undefined) {
-        await this.assertCaseClassificationCoversFiles(
-          manager,
-          caseId,
-          input.classification,
-        );
-        caseRecord.classification = input.classification;
-      }
-
       const saved = await manager.save(Case, caseRecord);
 
       if (Number(oldCaseTypeId ?? 0) !== Number(saved.case_type_id ?? 0)) {
@@ -823,21 +784,6 @@ export class CaseManagementService {
             }.`,
             old_values: { case_type_id: oldCaseTypeId },
             new_values: { case_type_id: saved.case_type_id ?? null },
-          },
-          manager,
-        );
-      }
-
-      if (oldClassification !== saved.classification) {
-        await this.auditService.createCritical(
-          {
-            user_id: scope.user.id,
-            action: 'CLASSIFICATION_CHANGED',
-            entity_type: CASE_AUDIT_ENTITY,
-            entity_id: saved.id,
-            description: `Case classification changed from ${oldClassification} to ${saved.classification}.`,
-            old_values: { classification: oldClassification },
-            new_values: { classification: saved.classification },
           },
           manager,
         );
@@ -1149,15 +1095,6 @@ export class CaseManagementService {
         caseRecord.sequence_no,
       );
       const dueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
-      const parentClassification =
-        caseRecord.classification ?? SecurityClassification.INTERNAL;
-      const classification = input.classification ?? parentClassification;
-      assertClassificationAtLeast(
-        parentClassification,
-        classification,
-        'Case File classification',
-      );
-
       // H2: only NEW Case Files receive a generated canonical number. The
       // caller's legacy `file_reference` is deliberately ignored here, and no
       // update path in this service rewrites file_number/file_reference.
@@ -1172,7 +1109,6 @@ export class CaseManagementService {
         description: this.normalizeDescription(input.description),
         due_date: dueDate,
         due_date_notes: this.normalizeNotes(input.dueDateNotes),
-        classification,
         status: CaseFileStatus.DRAFT,
         created_by: scope.user.id,
         updated_by: scope.user.id,
@@ -1249,7 +1185,6 @@ export class CaseManagementService {
       input.description === undefined &&
       input.dueDate === undefined &&
       input.dueDateNotes === undefined &&
-      input.classification === undefined
     ) {
       throw new BadRequestException(
         'At least one Case File field is required.',
@@ -1288,20 +1223,6 @@ export class CaseManagementService {
       const oldValues = this.caseFileSnapshot(caseFile);
       const oldDueDate = caseFile.due_date;
       const oldDueDateNotes = this.normalizeNotes(caseFile.due_date_notes);
-      const oldClassification = caseFile.classification;
-
-      // Validate before mutating the tracked entity so a rejected
-      // classification leaves the Case File untouched even before rollback.
-      if (input.classification !== undefined) {
-        const parentClassification =
-          caseRecord.classification ?? SecurityClassification.INTERNAL;
-        assertClassificationAtLeast(
-          parentClassification,
-          input.classification,
-          'Case File classification',
-        );
-      }
-
       if (input.fileName !== undefined) {
         caseFile.file_name = input.fileName.trim();
       }
@@ -1323,9 +1244,6 @@ export class CaseManagementService {
         caseFile.due_date_notes = this.normalizeNotes(input.dueDateNotes);
       }
 
-      if (input.classification !== undefined) {
-        caseFile.classification = input.classification;
-      }
       caseFile.updated_by = scope.user.id;
 
       const saved = await manager.save(CaseFile, caseFile);
@@ -1361,21 +1279,6 @@ export class CaseManagementService {
             description: 'Case File due date changed.',
             old_values: { due_date: oldDueDate ?? null },
             new_values: { due_date: savedDueDate },
-          },
-          manager,
-        );
-      }
-
-      if (oldClassification !== saved.classification) {
-        await this.auditService.createCritical(
-          {
-            user_id: scope.user.id,
-            action: 'CASE_FILE_CLASSIFICATION_CHANGED',
-            entity_type: CASE_FILE_AUDIT_ENTITY,
-            entity_id: saved.id,
-            description: `Case File classification changed from ${oldClassification} to ${saved.classification}.`,
-            old_values: { classification: oldClassification },
-            new_values: { classification: saved.classification },
           },
           manager,
         );
@@ -1612,101 +1515,12 @@ export class CaseManagementService {
     return scope.unrestricted || scope.executiveReadOversight;
   }
 
-  private canViewTopSecretInDepartment(
-    scope: CaseScope,
-    departmentId: number | null | undefined,
-  ): boolean {
-    if (scope.roleCode === SYSTEM_ADMINISTRATOR) {
-      return false;
-    }
-
-    if (scope.roleCode !== ASSISTANT_SECRETARY) {
-      return true;
-    }
-
-    return (
-      scope.mappedDepartmentId !== null &&
-      departmentId !== null &&
-      departmentId !== undefined &&
-      Number(scope.mappedDepartmentId) === Number(departmentId)
-    );
-  }
-
-  private canViewCaseClassification(
-    scope: CaseScope,
-    classification: SecurityClassification | null | undefined,
-    departmentId: number | null | undefined,
-  ): boolean {
-    if (!classification || !isTopSecretClassification(classification)) {
-      return true;
-    }
-
-    // Executive oversight retains authorized Top Secret read access. Assistant
-    // Secretaries may read Top Secret only in their active mapped Department.
-    return this.canViewTopSecretInDepartment(scope, departmentId);
-  }
-
-  private assertCaseClassification(
-    scope: CaseScope,
-    caseRecord: Case,
-  ): void {
-    if (
-      !this.canViewCaseClassification(
-        scope,
-        caseRecord.classification,
-        caseRecord.department_id,
-      )
-    ) {
-      throw new ForbiddenException(
-        scope.roleCode === SYSTEM_ADMINISTRATOR
-          ? 'System administrators cannot view top_secret Cases.'
-          : 'Assistant Secretaries may view top_secret Cases only in the mapped Department.',
-      );
-    }
-  }
-
-  /**
-   * Case Files inherit the stricter of their own classification and the parent
-   * Case classification. A lower child value must never hide a Top Secret
-   * parent.
-   */
-  private assertCaseFileClassification(
-    scope: CaseScope,
-    caseFile: CaseFile,
-    caseRecord: Case,
-  ): void {
-    this.assertCaseClassification(scope, caseRecord);
-    if (
-      !this.canViewCaseClassification(
-        scope,
-        caseFile.classification,
-        caseRecord.department_id,
-      )
-    ) {
-      throw new ForbiddenException(
-        scope.roleCode === SYSTEM_ADMINISTRATOR
-          ? 'System administrators cannot view top_secret Case Files.'
-          : 'Assistant Secretaries may view top_secret Case Files only in the mapped Department.',
-      );
-    }
-  }
-
   private async applyCaseScopeFilters(
     qb: SelectQueryBuilder<Case>,
     scope: CaseScope,
     filters: CaseQueryDto,
     manager?: EntityManager,
   ): Promise<void> {
-    if (
-      scope.roleCode === SYSTEM_ADMINISTRATOR ||
-      (scope.roleCode === ASSISTANT_SECRETARY &&
-        !this.canViewTopSecretInDepartment(scope, scope.departmentId))
-    ) {
-      qb.andWhere('caseRecord.classification <> :excludedCaseClassification', {
-        excludedCaseClassification: SecurityClassification.TOP_SECRET,
-      });
-    }
-
     if (!this.hasGlobalReadScope(scope)) {
       qb.andWhere('caseRecord.department_id = :scopeDepartmentId', {
         scopeDepartmentId: scope.departmentId,
@@ -1836,20 +1650,6 @@ export class CaseManagementService {
     filters: CaseFileQueryDto,
     manager?: EntityManager,
   ): Promise<void> {
-    if (
-      scope.roleCode === SYSTEM_ADMINISTRATOR ||
-      (scope.roleCode === ASSISTANT_SECRETARY &&
-        !this.canViewTopSecretInDepartment(scope, scope.departmentId))
-    ) {
-      qb.andWhere(
-        '(file.classification <> :excludedFileClassification AND fileCase.classification <> :excludedParentCaseClassification)',
-        {
-          excludedFileClassification: SecurityClassification.TOP_SECRET,
-          excludedParentCaseClassification: SecurityClassification.TOP_SECRET,
-        },
-      );
-    }
-
     if (!this.hasGlobalReadScope(scope)) {
       qb.andWhere('fileCase.department_id = :scopeDepartmentId', {
         scopeDepartmentId: scope.departmentId,
@@ -1949,11 +1749,6 @@ export class CaseManagementService {
       );
     }
 
-    if (filters.classification !== undefined) {
-      qb.andWhere('file.classification = :filterClassification', {
-        filterClassification: filters.classification,
-      });
-    }
   }
 
   private assertCaseWriteScope(caseRecord: Case, scope: CaseScope): void {
@@ -2057,26 +1852,6 @@ export class CaseManagementService {
     }
   }
 
-  /** A Case classification must remain at least as strict as its Case Files. */
-  private async assertCaseClassificationCoversFiles(
-    manager: EntityManager,
-    caseId: number,
-    newClassification: SecurityClassification,
-  ): Promise<void> {
-    const files = await manager.getRepository(CaseFile).find({
-      where: { case_id: caseId },
-      select: ['id', 'classification'],
-    });
-
-    for (const file of files) {
-      assertClassificationAtLeast(
-        file.classification ?? SecurityClassification.INTERNAL,
-        newClassification,
-        `Case classification must remain at least as strict as Case File ${file.id}`,
-      );
-    }
-  }
-
   private sameDate(left: Date | null, right: Date | null): boolean {
     if (left === null || right === null) {
       return left === right;
@@ -2091,7 +1866,6 @@ export class CaseManagementService {
     caseId: number,
   ): Promise<void> {
     const caseRecord = await this.getCaseById(manager, caseId);
-    this.assertCaseClassification(scope, caseRecord);
     if (scope.executiveReadOversight) {
       return;
     }
@@ -2105,7 +1879,6 @@ export class CaseManagementService {
   ): Promise<void> {
     const caseFile = await this.getCaseFileById(manager, caseFileId);
     const caseRecord = await this.getCaseById(manager, caseFile.case_id);
-    this.assertCaseFileClassification(scope, caseFile, caseRecord);
     if (scope.executiveReadOversight) {
       return;
     }
@@ -2323,7 +2096,6 @@ export class CaseManagementService {
         'fileCase.numbering_year',
         'fileCase.sequence_no',
         'fileCase.case_type_id',
-        'fileCase.classification',
         'fileCase.title',
         'fileCase.status',
         'fileCase.priority',
@@ -2584,12 +2356,6 @@ export class CaseManagementService {
       });
     }
 
-    if (query.classification !== undefined) {
-      qb.andWhere('caseRecord.classification = :filterCaseClassification', {
-        filterCaseClassification: query.classification,
-      });
-    }
-
     if (query.numbering_year !== undefined) {
       qb.andWhere('caseRecord.numbering_year = :filterCaseNumberingYear', {
         filterCaseNumberingYear: query.numbering_year,
@@ -2776,7 +2542,6 @@ export class CaseManagementService {
       numbering_year: value.numbering_year,
       sequence_no: value.sequence_no,
       case_type_id: value.case_type_id ?? null,
-      classification: value.classification,
       title: value.title,
       description: value.description ?? null,
       status: value.status,
@@ -2805,7 +2570,6 @@ export class CaseManagementService {
       file_name: value.file_name,
       description: value.description ?? null,
       due_date: value.due_date ?? null,
-      classification: value.classification,
       status: value.status,
       created_by: value.created_by,
       updated_by: value.updated_by ?? null,
