@@ -142,7 +142,32 @@ describe('Submission history protection (F17)', () => {
     expect(() => versionSnapshot.assertSubmissionNotRewritten()).toThrow(/identity/i);
   });
 
-  it('allows only the mapped Assistant Secretary to decide a Document classification request', () => {
+  it('allows only Officers and Staff to submit Document classification requests', () => {
+    const service = new SubmissionsService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    for (const roleCode of ['officer', 'staff']) {
+      expect(() =>
+        (service as any).assertClassificationRequestSubmitterRole({ roleCode }),
+      ).not.toThrow();
+    }
+
+    for (const roleCode of ['assistant_secretary', 'executive_officer', 'system_administrator']) {
+      expect(() =>
+        (service as any).assertClassificationRequestSubmitterRole({ roleCode }),
+      ).toThrow(ForbiddenException);
+    }
+  });
+
+  it('allows only the Assistant Secretary role through the classification request decision gate', () => {
     const service = new SubmissionsService(
       {} as any,
       {} as any,

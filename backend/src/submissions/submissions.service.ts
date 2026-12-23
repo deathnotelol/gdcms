@@ -443,9 +443,7 @@ export class SubmissionsService {
     return this.dataSource.transaction(async (manager) => {
       const scope = await this.access.resolveScope(actor, manager);
       this.assertRoutineOperational(scope);
-      if (!SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
-        throw new ForbiddenException('Only Officers and Staff can request a Document classification change.');
-      }
+      this.assertClassificationRequestSubmitterRole(scope);
 
       const document = await manager.getRepository(Document)
         .createQueryBuilder('document')
@@ -1390,6 +1388,14 @@ export class SubmissionsService {
     if (!DECISION_ROLES.includes(scope.roleCode)) {
       throw new ForbiddenException(
         'Only authorized Officers or Assistant Secretaries can decide submissions.',
+      );
+    }
+  }
+
+  private assertClassificationRequestSubmitterRole(scope: Step6Scope): void {
+    if (!SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
+      throw new ForbiddenException(
+        'Only Officers and Staff can request a Document classification change.',
       );
     }
   }
