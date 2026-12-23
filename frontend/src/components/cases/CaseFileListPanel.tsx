@@ -54,7 +54,6 @@ import {
   canManageCaseFileWorkflow,
   caseFileStatusLabel,
   caseSummaryLabel,
-  classificationLabel,
   generatedFileNumberLabel,
 } from '../../lib/case-management';
 import {
@@ -66,7 +65,6 @@ import type {
   CaseFileRecord,
   CaseFileStatus,
 } from '../../types/case-management';
-import { SECURITY_CLASSIFICATIONS } from '../../types/documents';
 import type { QueryParams } from '../../types/api';
 
 const PAGE_LIMITS = [10, 20, 50, 100] as const;
@@ -79,7 +77,6 @@ const DEFAULT_FILTERS: CaseFileListQuery = {
   section_id: '',
   created_by: '',
   status: '',
-  classification: '',
   fromDate: '',
   toDate: '',
   page: 1,
@@ -149,9 +146,6 @@ function CaseFileFilters({
   });
 
   const statusOptions = optionsFromEntries(Object.entries(CASE_FILE_STATUS_LABELS));
-  const classificationOptions: SearchableSelectOption[] = SECURITY_CLASSIFICATIONS.map(
-    (value) => ({ value, label: classificationLabel(value) }),
-  );
   const caseOptions: SearchableSelectOption[] = lookups.cases.map((item) => ({
     value: String(item.id),
     label: item.label,
@@ -189,12 +183,6 @@ function CaseFileFilters({
       COPY.status,
       filters.status ? caseFileStatusLabel(filters.status) : '',
       () => onChange({ status: '', page: 1 }),
-    ),
-    filterChip(
-      'classification',
-      COPY.classification,
-      filters.classification ? classificationLabel(filters.classification) : '',
-      () => onChange({ classification: '', page: 1 }),
     ),
     filterChip(
       'department_id',
@@ -270,20 +258,6 @@ function CaseFileFilters({
                 }
                 options={statusOptions}
                 placeholder={t('အခြေအနေ အားလုံး')}
-              />
-            </Field>
-            <Field label={COPY.classification} htmlFor="file-filter-classification">
-              <SearchableSelect
-                id="file-filter-classification"
-                value={filters.classification ?? ''}
-                onChange={(value) =>
-                  onChange({
-                    classification: value as CaseFileListQuery['classification'],
-                    page: 1,
-                  })
-                }
-                options={classificationOptions}
-                placeholder={t('အမျိုးအစားခွဲခြားမှု အားလုံး')}
               />
             </Field>
           </>
@@ -441,7 +415,6 @@ export function CaseFileListPanel({
       section_id: filters.section_id,
       created_by: filters.created_by,
       status: filters.status,
-      classification: filters.classification,
       fromDate,
       toDate,
       page: filters.page,
@@ -455,7 +428,6 @@ export function CaseFileListPanel({
       filters.section_id,
       filters.created_by,
       filters.status,
-      filters.classification,
       fromDate,
       toDate,
       filters.page,
@@ -541,15 +513,6 @@ export function CaseFileListPanel({
         <div className="cell-badges">
           <CaseFileStatusBadge status={row.status} />
         </div>
-      ),
-    },
-    {
-      key: 'classification',
-      header: COPY.classification,
-      dataLabel: COPY.classification,
-      width: '12%',
-      render: (row) => (
-        <span className="badge">{classificationLabel(row.classification)}</span>
       ),
     },
     {
