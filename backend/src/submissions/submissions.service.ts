@@ -218,7 +218,7 @@ export class SubmissionsService {
       this.access.assertViewClassification(
         scope,
         query.classification,
-        query.department_id ?? scope.departmentId,
+        query.department_id ?? this.access.getClassificationDepartmentId(scope),
       );
       qb.andWhere(
         '(submission.classification = :filterClassification OR submission.requested_classification = :filterClassification)',
