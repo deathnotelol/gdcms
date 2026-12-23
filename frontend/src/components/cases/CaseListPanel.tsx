@@ -31,7 +31,6 @@ import {
   UnassignCaseDialog,
   UpdateCaseDialog,
 } from './CaseForms';
-import { CaseFileDetailDialog } from './CaseFileDetailDialog';
 import { CaseFileInlinePanel } from './CaseFileInlinePanel';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import {
@@ -100,11 +99,9 @@ function readStoredFilters(): CaseListQuery {
 
 export function CaseListPanel({
   roleCode,
-  userId,
   reloadSignal,
 }: {
   roleCode: string | null | undefined;
-  userId?: number | null;
   reloadSignal: number;
 }) {
   const navigate = useNavigate();
@@ -119,10 +116,6 @@ export function CaseListPanel({
   const [caseFileReloads, setCaseFileReloads] = useState<
     Record<number, number>
   >({});
-  const [selectedFile, setSelectedFile] = useState<{
-    id: number;
-    caseId: number;
-  } | null>(null);
   const [createCaseFor, setCreateCaseFor] = useState<CaseRecord | null>(null);
 
   const manager = canManageCases(roleCode);
@@ -374,7 +367,7 @@ export function CaseListPanel({
         roleCode={roleCode}
         reloadSignal={caseFileReloads[row.id] ?? 0}
         onCreate={() => setCreateCaseFor(row)}
-        onOpenFile={(fileId) => setSelectedFile({ id: fileId, caseId: row.id })}
+        onOpenFile={(fileId) => navigate(`/case-files/${fileId}`)}
       />
     );
   }
@@ -458,16 +451,6 @@ export function CaseListPanel({
           refreshAll();
         }}
       />
-      {selectedFile ? (
-        <CaseFileDetailDialog
-          fileId={selectedFile.id}
-          roleCode={roleCode}
-          userId={userId ?? undefined}
-          reloadSignal={caseFileReloads[selectedFile.caseId] ?? 0}
-          onClose={() => setSelectedFile(null)}
-          onChanged={() => refreshCaseFiles(selectedFile.caseId)}
-        />
-      ) : null}
     </>
   );
 }
