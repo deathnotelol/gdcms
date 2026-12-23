@@ -1,5 +1,16 @@
 # Current Work
 
+## Latest completed — Document and Incoming Letter workspaces + PDF preview (2026-12-23)
+
+- PR #7, [refactor(documents): separate Incoming Letters and Documents workspaces](https://github.com/deathnotelol/gdcms/pull/7), was squash-merged into `fix/case-list-filters-role-copy` as `5ac4568e373b12881237ccd9e6f8c42f60fafcba`. It was not merged into `main`.
+- `/documents` is now the dedicated Documents workspace; `/incoming-letters` is a separate Incoming Letters workspace; `/archive` remains the read-only Document Search workspace.
+- Document filters were simplified into primary search, quick filters, and expandable advanced filters. Shared lookup options are reused instead of being queried twice.
+- PDF preview now has a dedicated viewer toolbar and larger responsive viewing area, with full-screen support. It uses the existing authenticated Document preview/version-preview APIs and the browser's native PDF viewer. Existing scope, classification, preview authorization, and audit behavior were not changed.
+- Added EN translations for the PDF viewer labels and full-screen/error controls. Source inspection found no missing English mapping for the Document preview strings reviewed.
+- No backend, API, database, schema, migration, storage, deployment, or dependency changes were made in PR #7.
+- User reviewed and accepted the PDF preview UI. A local `npm run typecheck` / `npm run build` result for the final PR head has not been provided in this conversation, so these checks must not be recorded as passed.
+- Next validation: after pulling the target branch, run frontend typecheck/build and smoke-test `/documents`, `/incoming-letters`, `/archive`, and PDF preview in the browser. Continue only with issues or workflow improvements grounded in that review; do not start Phase 5/OCR or add unapproved endpoints/migrations.
+
 ## Current task — Dedicated Case File Module backend implemented (2026-11-29)
 
 The dedicated Case File backend is implemented and verified in the existing `case-management` module. No duplicate Case File controller, service, or endpoint was introduced.
