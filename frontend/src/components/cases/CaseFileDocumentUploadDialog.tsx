@@ -12,11 +12,8 @@ import { Alert, Field, Modal } from '../ui';
 import { useToast } from '../../context/ToastContext';
 import { getErrorMessage } from '../../lib/api';
 import { COPY, t } from '../../lib/i18n';
-import {
-  classificationLabel,
-  generatedFileNumberLabel,
-} from '../../lib/case-management';
-import { formatFileSize } from '../../lib/step6';
+import { generatedFileNumberLabel } from '../../lib/case-management';
+import { classificationLabel, formatFileSize } from '../../lib/step6';
 import { documentsApi } from '../../services/documentsApi';
 import { ACCEPTED_DOCUMENT_FILES } from '../documents/DocumentForms';
 import {
