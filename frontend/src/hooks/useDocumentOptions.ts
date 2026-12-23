@@ -28,7 +28,6 @@ export interface CaseFileOption {
   id: number;
   caseId: number;
   label: string;
-  classification: SecurityClassification;
 }
 
 export interface LetterOption {
@@ -115,7 +114,6 @@ export function useDocumentOptions(enabled = true): DocumentOptionsState {
                 },
                 record.id,
               ),
-              classification: record.classification,
             }))
           : [];
 
