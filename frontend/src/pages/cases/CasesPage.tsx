@@ -58,7 +58,6 @@ export function CasesPage() {
 
       <CaseListPanel
         roleCode={roleCode}
-        userId={session?.user.id}
         reloadSignal={reloadSignal}
       />
 
