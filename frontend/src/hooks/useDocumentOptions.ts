@@ -16,16 +16,12 @@ import type {
   CaseRecord,
   CaseStatus,
 } from '../types/case-management';
-import type {
-  IncomingLetter,
-  SecurityClassification,
-} from '../types/documents';
+import type { IncomingLetter } from '../types/documents';
 
 export interface CaseOption {
   id: number;
   label: string;
   status: CaseStatus;
-  classification: SecurityClassification;
 }
 
 export interface CaseFileOption {
@@ -100,7 +96,6 @@ export function useDocumentOptions(enabled = true): DocumentOptionsState {
                 record.id,
               ),
               status: record.status,
-              classification: record.classification,
             }))
           : [];
 
