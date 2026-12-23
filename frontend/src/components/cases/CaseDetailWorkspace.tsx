@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import {
   DataTable,
@@ -29,7 +29,6 @@ import {
   UnassignCaseDialog,
   UpdateCaseDialog,
 } from './CaseForms';
-import { CaseFileDetailDialog } from './CaseFileDetailDialog';
 import { PageSection } from '../organization/OrganizationBits';
 import { RecordContextTrail } from '../workflow/WorkflowTrail';
 import {
@@ -108,7 +107,6 @@ function DetailSection({
 export function CaseDetailWorkspace({
   caseId,
   roleCode,
-  userId,
   version = 0,
   reloadSignal = 0,
   variant = 'page',
@@ -117,7 +115,8 @@ export function CaseDetailWorkspace({
 }: {
   caseId: number;
   roleCode: string | null | undefined;
-  userId: number | undefined;
+  /** Retained for compatibility with the legacy detail dialog wrapper. */
+  userId?: number;
   version?: number;
   reloadSignal?: number;
   variant?: 'page' | 'dialog';
@@ -129,9 +128,9 @@ export function CaseDetailWorkspace({
   const [assignOpen, setAssignOpen] = useState(false);
   const [unassignOpen, setUnassignOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
-  const [selectedFileId, setSelectedFileId] = useState<number | null>(null);
   const [createFileOpen, setCreateFileOpen] = useState(false);
 
+  const navigate = useNavigate();
   const manager = canManageCases(roleCode);
   const workspaceVariant = variant === 'page' ? 'workspace' : 'default';
 
@@ -245,7 +244,7 @@ export function CaseDetailWorkspace({
           <button
             type="button"
             className="record-link"
-            onClick={() => setSelectedFileId(row.id)}
+            onClick={() => navigate(`/case-files/${row.id}`)}
           >
             {generatedFileNumberLabel(row.file_number, row.file_reference)}
           </button>
@@ -815,17 +814,6 @@ export function CaseDetailWorkspace({
         onClose={() => setStatusOpen(false)}
         onChanged={refreshAll}
       />
-      {selectedFileId ? (
-        <CaseFileDetailDialog
-          fileId={selectedFileId}
-          roleCode={roleCode}
-          userId={userId}
-          version={version + localVersion}
-          reloadSignal={reloadSignal}
-          onClose={() => setSelectedFileId(null)}
-          onChanged={refreshAll}
-        />
-      ) : null}
       <CreateCaseFileDialog
         open={createFileOpen}
         defaultCaseId={caseId}
