@@ -359,7 +359,14 @@ export function CaseDetailWorkspace({
           {
             id: 'files',
             label: t('အမှုဖိုင်များ ({p0})', {
-              p0: files.pagination.total,
+              p0:
+                !files.hasLoaded && tab === 'files'
+                  ? t('မှတ်တမ်းတင်နေသည်')
+                  : files.hasLoaded
+                    ? files.loading
+                      ? t('မှတ်တမ်းတင်နေသည်')
+                      : files.pagination.total
+                    : '—',
             }),
           },
         ]}
