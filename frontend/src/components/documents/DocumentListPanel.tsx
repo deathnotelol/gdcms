@@ -264,6 +264,7 @@ export function DocumentListPanel({
               columns={columns}
               data={list.data}
               rowKey={(row) => row.id}
+              variant="workspace"
               emptyTitle={t('Document မတွေ့ပါ')}
               emptyDescription={t('စစ်ထုတ်မှုများကို ပြင်ဆင်ပြီး ထပ်မံကြည့်ရှုပါ။')}
             />
