@@ -52,7 +52,6 @@ const ASSISTANT_SECRETARY_WITHOUT_MAPPING_SCOPE = {
 const VALID_CREATE_INPUT = {
   title: 'Authoritative target case',
   caseTypeId: 3,
-  classification: SecurityClassification.INTERNAL,
   priority: CasePriority.MEDIUM,
   departmentId: 1,
   sectionId: 5,
