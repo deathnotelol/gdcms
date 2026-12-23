@@ -1476,13 +1476,14 @@ export class SubmissionsService {
       previewable: sourceFile.previewable,
     };
     const stored = await this.storage.store(validatedUpload, 'version');
-    if (stored.sha256Checksum !== sourceVersion.sha256_checksum) {
-      throw new ConflictException(
-        'The newly stored classification version does not match the source Document bytes.',
-      );
-    }
+    try {
+      if (stored.sha256Checksum !== sourceVersion.sha256_checksum) {
+        throw new ConflictException(
+          'The newly stored classification version does not match the source Document bytes.',
+        );
+      }
 
-    const lastVersion = await manager.getRepository(DocumentVersion)
+      const lastVersion = await manager.getRepository(DocumentVersion)
       .createQueryBuilder('version')
       .setLock('pessimistic_write')
       .where('version.document_id = :documentId', { documentId: document.id })
@@ -1555,7 +1556,11 @@ export class SubmissionsService {
         current_version_id: savedVersion.id,
       },
     }, manager);
-    return stored;
+      return stored;
+    } catch (error) {
+      await this.storage.rollback(stored).catch(() => undefined);
+      throw error;
+    }
   }
 
   private assertTransition(from: SubmissionStatus, to: SubmissionStatus): void {
