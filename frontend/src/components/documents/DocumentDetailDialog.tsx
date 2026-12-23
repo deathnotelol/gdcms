@@ -12,7 +12,7 @@ import { useDocumentOptions } from '../../hooks/useDocumentOptions';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import { RecordContextTrail } from '../workflow/WorkflowTrail';
 import { getErrorMessage } from '../../lib/api';
-import { classificationLabel } from '../../lib/case-management';
+import { classificationLabel } from '../../lib/step6';
 import { formatUtcDateTime } from '../../lib/date';
 import { COPY, t } from '../../lib/i18n';
 import {
