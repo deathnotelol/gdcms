@@ -4,6 +4,8 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { DocumentAccessService, Step6Actor, Step6Scope } from '../document-access/document-access.service';
 import { User } from '../users/user.entity';
+import { UserDepartmentAssignment } from '../user-department-assignments/user-department-assignment.entity/user-department-assignment.entity';
+import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
 
 import { applyAuditClassificationPolicy, redactSensitive } from './audit-redaction.util';
 import { AuditLog } from './audit-log.entity/audit-log.entity';
@@ -57,6 +59,7 @@ export class AuditTrailService {
     const total = visibleRows.length;
     const start = (page - 1) * limit;
     const items = visibleRows.slice(start, start + limit);
+    await this.attachActorAssignmentContext(items);
 
     return {
       data: items.map((row) => toSafeAuditLog(redactSensitive(row) as AuditLog)),
@@ -83,7 +86,45 @@ export class AuditTrailService {
     if (!visible.length) {
       throw new ForbiddenException('Audit record is not available under your classification access.');
     }
+    await this.attachActorAssignmentContext(visible);
     return toSafeAuditLog(redactSensitive(visible[0]) as AuditLog);
+  }
+
+
+  private async attachActorAssignmentContext(rows: AuditLog[]): Promise<void> {
+    const userIds = [...new Set(rows.map((row) => row.user_id).filter(
+      (id): id is number => id !== null && id !== undefined,
+    ))];
+    if (!userIds.length) return;
+
+    const [departments, sections] = await Promise.all([
+      this.auditLogRepository.manager
+        .getRepository(UserDepartmentAssignment)
+        .createQueryBuilder('assignment')
+        .innerJoin('assignment.department', 'department')
+        .select('assignment.user_id', 'user_id')
+        .addSelect('department.name', 'department_name')
+        .where('assignment.user_id IN (:...userIds)', { userIds })
+        .andWhere('assignment.end_date IS NULL')
+        .getRawMany<{ user_id: number; department_name: string }>(),
+      this.auditLogRepository.manager
+        .getRepository(UserSectionAssignment)
+        .createQueryBuilder('assignment')
+        .innerJoin('assignment.section', 'section')
+        .select('assignment.user_id', 'user_id')
+        .addSelect('section.name', 'section_name')
+        .where('assignment.user_id IN (:...userIds)', { userIds })
+        .andWhere('assignment.end_date IS NULL')
+        .getRawMany<{ user_id: number; section_name: string }>(),
+    ]);
+
+    const departmentByUser = new Map(departments.map((item) => [Number(item.user_id), item.department_name]));
+    const sectionByUser = new Map(sections.map((item) => [Number(item.user_id), item.section_name]));
+    for (const row of rows) {
+      if (!row.user) continue;
+      (row.user as any).auditDepartmentName = departmentByUser.get(row.user_id as number) ?? null;
+      (row.user as any).auditSectionName = sectionByUser.get(row.user_id as number) ?? null;
+    }
   }
 
   private assertAuditReader(scope: Step6Scope): void {
