@@ -12,7 +12,6 @@ import {
   type DataTableColumn,
 } from '../ui';
 import {
-  CaseClassificationBadge,
   CaseDetailGrid,
   CaseFileStatusBadge,
   CasePriorityBadge,
@@ -53,7 +52,6 @@ import {
   caseSectionLabel,
   caseStatusLabel,
   caseTypeLabel,
-  classificationLabel,
   generatedFileNumberLabel,
   isCaseMutable,
   safeUserLabel,
@@ -265,13 +263,6 @@ export function CaseDetailWorkspace({
       ),
     },
     {
-      key: 'classification',
-      header: COPY.classification,
-      render: (row) => (
-        <span className="badge">{classificationLabel(row.classification)}</span>
-      ),
-    },
-    {
       key: 'dueDate',
       header: COPY.fileDueDate,
       render: (row) =>
@@ -313,7 +304,6 @@ export function CaseDetailWorkspace({
         <div className="case-detail-badges">
           <CaseStatusBadge status={record.status} />
           <CasePriorityBadge priority={record.priority} />
-          <CaseClassificationBadge classification={record.classification} />
         </div>
         <div className="record-actions">
           {variant === 'page' ? <BackToCasesLink /> : null}
@@ -393,10 +383,6 @@ export function CaseDetailWorkspace({
                 {
                   label: COPY.caseType,
                   value: caseTypeLabel(record.case_type, record.case_type_id),
-                },
-                {
-                  label: COPY.classification,
-                  value: classificationLabel(record.classification),
                 },
                 {
                   label: COPY.caseNumberingYear,
