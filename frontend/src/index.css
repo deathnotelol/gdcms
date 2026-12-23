@@ -7263,3 +7263,20 @@ body {
     height: calc(100dvh - 6.5rem);
   }
 }
+
+
+/* Mobile browsers may not render PDF Blob URLs inside an iframe.
+   Offer a direct browser-native PDF viewer link on small screens. */
+.pdf-viewer-open-link {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .pdf-viewer-open-link {
+    display: inline-flex;
+    width: 100%;
+  }
+}
