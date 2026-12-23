@@ -139,7 +139,6 @@ export function CaseDetailWorkspace({
     loading,
     loadError,
     loadStatus,
-    localVersion,
     reloadDetail,
     refreshAll,
     historyQuery,
@@ -280,7 +279,7 @@ export function CaseDetailWorkspace({
         <button
           type="button"
           className="button button-ghost button-small"
-          onClick={() => setSelectedFileId(row.id)}
+          onClick={() => navigate(`/case-files/${row.id}`)}
         >
           {COPY.view}
         </button>
