@@ -487,7 +487,7 @@ export class SubmissionsService {
       }
 
       const now = new Date();
-      const submissionNumber = `DCR-${document.document_number}-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const submissionNumber = `DCR-${document.document_number.slice(0, 70)}-${randomUUID().slice(0, 8).toUpperCase()}`;
       const submission = manager.create(Submission, {
         submission_number: submissionNumber,
         title: `Classification change — ${document.document_number}`,
@@ -1249,7 +1249,6 @@ export class SubmissionsService {
       const result = await this.dataSource.transaction(async (manager) => {
       const scope = await this.access.resolveScope(actor, manager);
       this.assertRoutineOperational(scope);
-      this.assertDecisionRole(scope);
 
       const submission = await this.getSubmissionForMutation(
         manager,

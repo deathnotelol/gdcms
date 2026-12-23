@@ -39,8 +39,6 @@ const IMMUTABLE_SUBMISSION_FIELDS = [
   'case_id',
   'case_file_id',
   'document_id',
-  'requested_classification',
-  'source_document_version_id',
 ] as const;
 
 @Entity('submissions')
@@ -96,14 +94,6 @@ export class Submission {
     default: SecurityClassification.INTERNAL,
   })
   classification: SecurityClassification;
-
-  /** Present only for a Document classification-change request. */
-  @Column({ type: 'enum', enum: SecurityClassification, nullable: true })
-  requested_classification: SecurityClassification | null;
-
-  /** Immutable DocumentVersion snapshot reviewed by the Assistant Secretary. */
-  @Column({ type: 'int', nullable: true })
-  source_document_version_id: number | null;
 
   @Column({ type: 'int', nullable: true })
   case_id: number | null;

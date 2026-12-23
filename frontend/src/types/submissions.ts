@@ -84,6 +84,7 @@ export interface SubmissionRecord {
   submission_type: SubmissionType;
   status: SubmissionStatus;
   classification: SecurityClassification;
+  requested_classification: SecurityClassification | null;
   case_id: number | null;
   case: SafeStep6CaseSummary | null;
   case_file_id: number | null;
@@ -146,6 +147,13 @@ export interface SubmissionHistoryQuery {
   toDate?: string;
   page: number;
   limit: number;
+}
+
+export interface CreateDocumentClassificationRequestBody {
+  document_id: number;
+  requested_classification: SecurityClassification;
+  reason: string;
+  notes?: string;
 }
 
 export interface CreateSubmissionBody {

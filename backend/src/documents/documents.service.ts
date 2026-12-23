@@ -499,9 +499,6 @@ export class DocumentsService {
       this.assertDocumentMutable(document);
 
       const classification = input.classification ?? document.classification;
-      if (classification !== document.classification) {
-        throw new BadRequestException('A new Document version must keep the current Document classification. Use the classification-request workflow to increase it.');
-      }
       this.assertVersionClassification(document.classification, classification);
       await this.assertStoredDocumentClassification(
         manager,
@@ -644,9 +641,6 @@ export class DocumentsService {
       this.assertDocumentMutable(document);
 
       const classification = input.classification ?? document.classification;
-      if (classification !== document.classification) {
-        throw new BadRequestException('A new Document version must keep the current Document classification. Use the classification-request workflow to increase it.');
-      }
       this.assertVersionClassification(document.classification, classification);
       await this.assertStoredDocumentClassification(
         manager,
@@ -985,9 +979,6 @@ export class DocumentsService {
       const classificationChanged =
         input.classification !== undefined &&
         input.classification !== document.classification;
-      if (classificationChanged) {
-        throw new BadRequestException('Document classification changes must be requested by an Officer or Staff member and approved by the mapped Assistant Secretary.');
-      }
 
       if (classificationChanged) {
         this.access.validateReason(
