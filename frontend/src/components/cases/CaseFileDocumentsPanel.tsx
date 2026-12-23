@@ -110,7 +110,7 @@ export function CaseFileDocumentsPanel({
     {
       key: 'actions',
       header: COPY.actions,
-      dataLabel: '',
+      dataLabel: COPY.actions,
       align: 'right',
       width: '14%',
       render: (row) => {
