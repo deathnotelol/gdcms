@@ -12,7 +12,6 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'အမှု စီမံခန့်ခွဲမှု': 'Case Management',
   'အမှုများ': 'Cases',
   'အမှုဖိုင်များ': 'Case Files',
-  'အဆင့်မြင့် စစ်ထုတ်မှုများ': 'Advanced filters',
   'အဝင်စာ စီမံခန့်ခွဲမှု': 'Incoming Letters',
   'အဝင်စာ': 'Incoming Letter',
   'အဝင်စာအားလုံး': 'All Incoming Letters',
