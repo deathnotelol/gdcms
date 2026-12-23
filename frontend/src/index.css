@@ -7215,3 +7215,51 @@ body {
     min-height: 340px;
   }
 }
+
+
+/* PDF viewer fallback when the browser blocks the Fullscreen API. */
+.pdf-viewer-shell.is-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 1);
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: auto;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: #17241d;
+  color: #fff;
+}
+
+.pdf-viewer-shell.is-expanded .pdf-viewer-title strong,
+.pdf-viewer-shell.is-expanded .pdf-viewer-title span:not(.badge) {
+  color: #f2f5f3;
+}
+
+.pdf-viewer-shell.is-expanded .document-preview-frame {
+  height: calc(100dvh - 5.5rem);
+  min-height: 0;
+  border-color: #39483f;
+}
+
+@media (max-width: 640px) {
+  .pdf-viewer-shell.is-expanded {
+    padding: 0.5rem;
+  }
+
+  .pdf-viewer-shell.is-expanded .pdf-viewer-toolbar {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .pdf-viewer-shell.is-expanded .pdf-viewer-toolbar .button {
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  .pdf-viewer-shell.is-expanded .document-preview-frame {
+    height: calc(100dvh - 6.5rem);
+  }
+}
