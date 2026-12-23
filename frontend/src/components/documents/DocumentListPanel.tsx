@@ -28,7 +28,14 @@ import {
   normalizeDocumentListQuery,
 } from '../../services/documentsApi';
 import type { QueryParams } from '../../types/api';
-import type { DocumentListQuery, DocumentRecord } from '../../types/documents';
+import {
+  DOCUMENT_STATUSES,
+  SECURITY_CLASSIFICATIONS,
+  type DocumentListQuery,
+  type DocumentRecord,
+  type DocumentStatus,
+  type SecurityClassification,
+} from '../../types/documents';
 import { DocumentFilters } from './DocumentFilters';
 import {
   ClassificationBadge,
@@ -72,6 +79,23 @@ function restoreDocumentListFilters(locationState: unknown): DocumentListQuery {
 
   const textValue = (key: string) =>
     typeof values[key] === 'string' ? (values[key] as string) : '';
+  const enumValue = <T extends string>(
+    value: unknown,
+    allowed: readonly T[],
+  ): T | '' =>
+    typeof value === 'string' && allowed.includes(value as T)
+      ? (value as T)
+      : '';
+  const numericValue = (value: unknown): number | '' => {
+    if (typeof value === 'number') {
+      return Number.isSafeInteger(value) && value > 0 ? value : '';
+    }
+    if (typeof value === 'string' && /^\\d+$/.test(value)) {
+      const parsed = Number(value);
+      return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : '';
+    }
+    return '';
+  };
   const pageValue = values.page;
   const limitValue = values.limit;
 
@@ -81,11 +105,14 @@ function restoreDocumentListFilters(locationState: unknown): DocumentListQuery {
     case_file_number: textValue('case_file_number'),
     title: textValue('title'),
     original_filename: textValue('original_filename'),
-    status: textValue('status'),
-    classification: textValue('classification'),
-    incoming_letter_id: textValue('incoming_letter_id'),
-    case_id: textValue('case_id'),
-    case_file_id: textValue('case_file_id'),
+    status: enumValue<DocumentStatus>(values.status, DOCUMENT_STATUSES),
+    classification: enumValue<SecurityClassification>(
+      values.classification,
+      SECURITY_CLASSIFICATIONS,
+    ),
+    incoming_letter_id: numericValue(values.incoming_letter_id),
+    case_id: numericValue(values.case_id),
+    case_file_id: numericValue(values.case_file_id),
     fromDate: textValue('fromDate'),
     toDate: textValue('toDate'),
     page:
