@@ -102,6 +102,8 @@ export function CaseListPanel({
   reloadSignal,
 }: {
   roleCode: string | null | undefined;
+  /** Retained for compatibility with existing list panel callers. */
+  userId?: number | null;
   reloadSignal: number;
 }) {
   const navigate = useNavigate();
