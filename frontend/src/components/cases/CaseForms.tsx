@@ -38,7 +38,6 @@ import {
   canMutateCaseFileUnderCase,
   caseFileWorkflowTargets,
   caseStatusLabel,
-  classificationLabel,
   caseTransitionHint,
   generatedFileNumberLabel,
   safeUserLabel,
@@ -49,11 +48,7 @@ import {
   caseTypesApi,
   casesApi,
 } from '../../services/caseManagementApi';
-import { caseLabel, stricterClassification } from '../../lib/step6';
-import {
-  SECURITY_CLASSIFICATIONS,
-  type SecurityClassification,
-} from '../../types/documents';
+import { caseLabel } from '../../lib/step6';
 import type {
   CaseFileRecord,
   CaseFileStatus,
@@ -188,7 +183,6 @@ function FormAlert({ children }: { children?: ReactNode }) {
 
 const EMPTY_CASE_FORM = {
   caseTypeId: '',
-  classification: 'internal' as SecurityClassification,
   title: '',
   description: '',
   priority: 'medium' as CasePriority,
@@ -427,7 +421,6 @@ export function CreateCaseDialog({
       () =>
         casesApi.create({
           case_type_id: caseTypeId,
-          classification: form.classification,
           title: form.title.trim(),
           ...(optional(form.description) ? { description: optional(form.description) } : {}),
           priority: form.priority,
@@ -525,17 +518,6 @@ export function CreateCaseDialog({
             ) : null}
           </Alert>
         ) : null}
-        <Field label={COPY.classification} htmlFor="case-create-classification" required>
-          <select
-            id="case-create-classification"
-            value={form.classification}
-            onChange={(event) => patch('classification', event.target.value)}
-          >
-            {SECURITY_CLASSIFICATIONS.map((value) => (
-              <option key={value} value={value}>{classificationLabel(value)}</option>
-            ))}
-          </select>
-        </Field>
         <Field label={t("ခေါင်းစဉ်")} htmlFor="case-create-title" required>
           <input
             id="case-create-title"
@@ -1345,7 +1327,6 @@ const EMPTY_FILE_FORM = {
   description: '',
   dueDate: '',
   dueDateNotes: '',
-  classification: 'internal' as SecurityClassification,
   notes: '',
 };
 
@@ -1373,9 +1354,7 @@ export function CreateCaseFileDialog({
   >('idle');
   const { busy, error: actionError, run } = useAction();
   const lookups = usePhase4Lookups(open);
-  const upload = useCaseFileDocumentUpload(
-    createdFile?.classification ?? form.classification,
-  );
+  const upload = useCaseFileDocumentUpload();
   const finalSubmitInFlight = useRef(false);
 
   useEffect(() => {
@@ -1398,30 +1377,18 @@ export function CreateCaseFileDialog({
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function patchClassification(value: string) {
-    patch('classification', value);
-    upload.applyClassification(value as SecurityClassification);
-  }
-
   const resolvedDefaultCase =
     defaultCase && defaultCaseId === defaultCase.id
       ? {
           id: defaultCase.id,
           label: caseLabel(defaultCase, defaultCase.id),
           status: defaultCase.status,
-          classification: defaultCase.classification,
         }
       : null;
 
   const selectedCase = defaultCaseId
     ? resolvedDefaultCase
     : lookups.cases.find((item) => item.id === numeric(form.caseId));
-
-  const classificationOptions = SECURITY_CLASSIFICATIONS.filter(
-    (value) =>
-      !selectedCase ||
-      stricterClassification(selectedCase.classification, value) === value,
-  );
 
   function validateDetails(): string | null {
     const caseId = numeric(form.caseId);
@@ -1436,9 +1403,6 @@ export function CreateCaseFileDialog({
     }
     if (!canMutateCaseFileUnderCase(selectedCase.status)) {
       return t('ပယ်ဖျက်ထားသော အမှုတွင် အမှုဖိုင် အသစ် မထည့်နိုင်ပါ။');
-    }
-    if (!classificationOptions.includes(form.classification)) {
-      return t('အမှုဖိုင် အမျိုးအစားခွဲခြားမှုသည် မိဘအမှုထက် နိမ့်၍ မရပါ။');
     }
     return null;
   }
@@ -1511,7 +1475,6 @@ export function CreateCaseFileDialog({
             ...(optional(form.description)
               ? { description: optional(form.description) }
               : {}),
-            classification: form.classification,
             ...(form.dueDate ? { due_date: form.dueDate } : {}),
             ...(optional(form.dueDateNotes)
               ? { due_date_notes: optional(form.dueDateNotes) }
@@ -1718,17 +1681,6 @@ export function CreateCaseFileDialog({
                   placeholder={t('သတ်မှတ်ရက်နှင့် ပတ်သက်သော မှတ်ချက်')}
                 />
               </Field>
-              <Field label={COPY.classification} htmlFor="file-create-classification" required>
-                <select
-                  id="file-create-classification"
-                  value={form.classification}
-                  onChange={(event) => patchClassification(event.target.value)}
-                >
-                  {classificationOptions.map((value) => (
-                    <option key={value} value={value}>{classificationLabel(value)}</option>
-                  ))}
-                </select>
-              </Field>
               <Field label={t("ဖိုင်အမည်")} htmlFor="file-create-name" required>
                 <input
                   id="file-create-name"
@@ -1766,8 +1718,6 @@ export function CreateCaseFileDialog({
                     <strong>{form.fileName.trim() || t('ဖိုင်အမည်')}</strong>
                     {' · '}
                     {selectedCase?.label ?? t('ရွေးထားသော အမှု')}
-                    {' · '}
-                    {classificationLabel(form.classification)}
                   </>
                 }
               />
@@ -1794,7 +1744,6 @@ export function UpdateCaseFileDialog({
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [dueDateNotes, setDueDateNotes] = useState('');
-  const [classification, setClassification] = useState<SecurityClassification>('internal');
   const [notes, setNotes] = useState('');
   const { busy, error: actionError, run } = useAction();
 
@@ -1804,7 +1753,6 @@ export function UpdateCaseFileDialog({
       setDescription(record.description ?? '');
       setDueDate(record.due_date ?? '');
       setDueDateNotes(record.due_date_notes ?? '');
-      setClassification(record.classification);
       setNotes('');
     }
   }, [open, record]);
@@ -1819,7 +1767,6 @@ export function UpdateCaseFileDialog({
         caseFilesApi.update(record.id, {
           file_name: fileName.trim(),
           ...(optional(description) ? { description: optional(description) } : {}),
-          classification,
           due_date: dueDate || null,
           due_date_notes: dueDateNotes.trim(),
           ...(optional(notes) ? { notes: optional(notes) } : {}),
@@ -1867,17 +1814,6 @@ export function UpdateCaseFileDialog({
             onChange={(event) => setDueDateNotes(event.target.value)}
             placeholder={t('သတ်မှတ်ရက်နှင့် ပတ်သက်သော မှတ်ချက်')}
           />
-        </Field>
-        <Field label={COPY.classification} htmlFor="file-edit-classification" required>
-          <select
-            id="file-edit-classification"
-            value={classification}
-            onChange={(event) => setClassification(event.target.value as SecurityClassification)}
-          >
-            {SECURITY_CLASSIFICATIONS.map((value) => (
-              <option key={value} value={value}>{classificationLabel(value)}</option>
-            ))}
-          </select>
         </Field>
         <Field label={t("ဖော်ပြချက်")} htmlFor="file-edit-description">
           <textarea
