@@ -6,6 +6,7 @@ import { useDocumentOptions } from '../../hooks/useDocumentOptions';
 import { saveBinaryFile, type ApiBlobResponse } from '../../lib/api';
 import { classificationLabel } from '../../lib/step6';
 import { COPY, t } from '../../lib/i18n';
+import { displayOriginalFilename } from '../../lib/displayOriginalFilename';
 import {
   formatFileSize,
   isPreviewableMime,
@@ -1114,7 +1115,7 @@ export function PreviewDocumentDialog({
       ) : (
         <div className="document-preview-pane">
           <p className="case-helper-text">
-            {preview.filename} · {preview.mimeType}
+            {displayOriginalFilename(preview.filename)} · {preview.mimeType}
           </p>
           {!previewable ? (
             <Alert variant="warning" title={t('Inline Preview မရနိုင်ပါ')}>
@@ -1132,7 +1133,7 @@ export function PreviewDocumentDialog({
                   <span className="badge badge-info">PDF</span>
                   <div>
                     <strong>{t('PDF Viewer')}</strong>
-                    <span>{preview.filename}</span>
+                    <span>{displayOriginalFilename(preview.filename)}</span>
                   </div>
                 </div>
                 <button
@@ -1158,7 +1159,7 @@ export function PreviewDocumentDialog({
               <iframe
                 className="document-preview-frame"
                 src={preview.url}
-                title={preview.filename}
+                title={displayOriginalFilename(preview.filename)}
                 aria-label={t('PDF စာရွက်စာတမ်း ဖတ်ရှုရန်')}
                 allowFullScreen
               />
@@ -1169,7 +1170,7 @@ export function PreviewDocumentDialog({
             <img
               className="document-preview-image"
               src={preview.url}
-              alt={preview.filename}
+              alt={displayOriginalFilename(preview.filename)}
             />
           ) : null}
           {preview.mimeType === 'text/plain' ? (
