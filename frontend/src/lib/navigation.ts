@@ -296,6 +296,7 @@ const RAW_NAV_ITEMS: readonly NavItem[] = [
     description: t("အမှုနံပါတ်၊ အမှုဖိုင်နံပါတ်၊ ခေါင်းစဉ် သို့မဟုတ် မူရင်းဖိုင်အမည်ဖြင့် စာရွက်စာတမ်းများကို ရှာပါ။"),
     icon: 'documents',
     group: 'operations',
+    hidden: true,
     roles: ALL_ROLES,
     step: 4,
     capabilities: [
