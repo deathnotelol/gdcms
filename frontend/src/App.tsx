@@ -9,6 +9,7 @@ import {
   rolesForPath,
 } from './lib/navigation';
 import { AccessDeniedPage } from './pages/AccessDeniedPage';
+import { ArchivePage } from './pages/archive/ArchivePage';
 import { AssignmentRequestsPage } from './pages/organization/AssignmentRequestsPage';
 import { AssistantSecretaryMappingsPage } from './pages/organization/AssistantSecretaryMappingsPage';
 import { CaseDetailPage } from './pages/cases/CaseDetailPage';
@@ -160,7 +161,7 @@ export default function App() {
               <RequireAuth allowRoles={rolesForPath('/archive')} />
             }
           >
-            <Route path="/archive" element={<Navigate to="/documents" replace />} />
+            <Route path="/archive" element={<ArchivePage />} />
           </Route>
 
           <Route
