@@ -18,6 +18,7 @@ export function toSafeStep6User(user: any): SafeStep6UserDto | null {
     fullName: user.fullName,
     email: user.email ?? null,
     departmentId: user.departmentId ?? null,
+    departmentName: user.department?.name ?? null,
     roleCode: user.role?.code ?? null,
   };
 }
