@@ -193,7 +193,7 @@ export class SubmissionsService {
     actor: Step6Actor,
     query: SubmissionQueryDto,
   ): Promise<PaginatedSubmissionResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     const qb = this.buildSubmissionQuery();
 
     await this.access.applyScopeFilters(
@@ -270,7 +270,7 @@ export class SubmissionsService {
     actor: Step6Actor,
     submissionId: number,
   ): Promise<SubmissionResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     return this.loadDetail(
       this.submissionRepository.manager,
       scope,
@@ -283,7 +283,7 @@ export class SubmissionsService {
     submissionId: number,
     query: SubmissionStatusHistoryQueryDto,
   ): Promise<PaginatedSubmissionStatusHistoryResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     const submission = await this.getSubmissionById(
       this.submissionRepository.manager,
       submissionId,
@@ -328,7 +328,7 @@ export class SubmissionsService {
     submissionId: number,
     query: SubmissionRoutingHistoryQueryDto,
   ): Promise<PaginatedSubmissionRoutingHistoryResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     const submission = await this.getSubmissionById(
       this.submissionRepository.manager,
       submissionId,
@@ -383,7 +383,7 @@ export class SubmissionsService {
     submissionId: number,
     query: SubmissionHistoryQueryDto,
   ): Promise<PaginatedSubmissionResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     const submission = await this.getSubmissionById(
       this.submissionRepository.manager,
       submissionId,
@@ -1940,6 +1940,22 @@ export class SubmissionsService {
       .getMany();
 
     return toSubmissionResponse(submission, statusHistory, routingHistory);
+  }
+
+  private submissionQueryScope(scope: Step6Scope): Step6Scope {
+    if (
+      scope.roleCode === ASSISTANT_SECRETARY &&
+      scope.mappedDepartmentId
+    ) {
+      // Classification approvals belong to the mapped Department, even when
+      // the Assistant Secretary also has another active Department ledger.
+      return {
+        ...scope,
+        departmentId: Number(scope.mappedDepartmentId),
+      };
+    }
+
+    return scope;
   }
 
   private applyClassificationRequestVisibility(
