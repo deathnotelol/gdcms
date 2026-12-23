@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { t } from '../../lib/i18n';
 import {
   useCallback,
@@ -136,7 +136,15 @@ export function CaseFileDetailDialog({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [localVersion, setLocalVersion] = useState(0);
-  const [tab, setTab] = useState<FileTab>('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const initialTab: FileTab =
+    requestedTab === 'documents' ||
+    requestedTab === 'history' ||
+    requestedTab === 'dueDates'
+      ? requestedTab
+      : 'overview';
+  const [tab, setTab] = useState<FileTab>(initialTab);
   const [historyQuery, setHistoryQuery] = useState<ToolbarQuery>(DEFAULT_HISTORY_QUERY);
   const [historyStatus, setHistoryStatus] = useState<CaseFileStatus | ''>('');
   const [dueDateQuery, setDueDateQuery] = useState<ToolbarQuery>(DEFAULT_HISTORY_QUERY);
@@ -144,6 +152,32 @@ export function CaseFileDetailDialog({
   const [statusOpen, setStatusOpen] = useState(false);
   const [documentUploadOpen, setDocumentUploadOpen] = useState(false);
   const [documentReload, setDocumentReload] = useState(0);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [fileId, initialTab]);
+
+  function changeTab(nextValue: string) {
+    if (
+      nextValue !== 'overview' &&
+      nextValue !== 'documents' &&
+      nextValue !== 'history' &&
+      nextValue !== 'dueDates'
+    ) {
+      return;
+    }
+
+    const nextTab = nextValue as FileTab;
+    setTab(nextTab);
+
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextTab === 'overview') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', nextTab);
+    }
+    setSearchParams(nextParams, { replace: true });
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -251,6 +285,13 @@ export function CaseFileDetailDialog({
                     record.file_reference,
                   ),
                 },
+                {
+                  label: t('စာရွက်စာတမ်း'),
+                  to:
+                    tab === 'documents'
+                      ? undefined
+                      : `/case-files/${record.id}?tab=documents`,
+                },
               ]}
             />
             <div className="case-detail-toolbar">
@@ -266,15 +307,6 @@ export function CaseFileDetailDialog({
                   title={canUpdate ? undefined : t("ဤဖိုင်ကို ပြင်ဆင်ရန် ခွင့်ပြုချက် မရှိပါ။")}
                 >
                   {COPY.update}
-                </button>
-                <button
-                  type="button"
-                  className="button button-secondary button-small"
-                  onClick={() => setDocumentUploadOpen(true)}
-                  disabled={!canAddDocuments}
-                  title={canAddDocuments ? undefined : t("ဤအမှုဖိုင်တွင် Document ထည့်သွင်းရန် ခွင့်ပြုချက် သို့မဟုတ် မိခင်အမှု အခြေအနေ မပြည့်စုံပါ။")}
-                >
-                  {t("Document များ ထည့်သွင်းရန်")}
                 </button>
                 <button
                   type="button"
@@ -295,7 +327,7 @@ export function CaseFileDetailDialog({
                 { id: 'dueDates', label: COPY.dueDateHistory },
               ]}
               active={tab}
-              onChange={setTab}
+              onChange={changeTab}
               ariaLabel={t("အမှုဖိုင် အသေးစိတ် ကဏ္ဍများ")}
             />
 
