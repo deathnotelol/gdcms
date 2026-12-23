@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import { CaseStatus } from '../case-management/case-management.enums';
+import { SecurityClassification } from '../security-classification.enum';
 import { DocumentAccessService } from '../document-access/document-access.service';
 
 import { DocumentsService } from './documents.service';
@@ -32,7 +33,6 @@ function makeCaseFile(parentCase: Record<string, any>) {
     department_id: parentCase.department_id,
     section_id: parentCase.section_id,
     assigned_to_id: parentCase.assigned_to_id,
-    classification: SecurityClassification.INTERNAL,
     created_by: parentCase.created_by,
   };
 }
@@ -211,6 +211,46 @@ describe('BD-5 document linking Case status policy', () => {
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(access.validateRoutingTarget).not.toHaveBeenCalled();
+  });
+
+  it('requires Assistant Secretary approval for Document classification changes', async () => {
+    const access: any = {
+      validateNotes: jest.fn(),
+      resolveScope: jest.fn().mockResolvedValue(makeScope()),
+      assertOperational: jest.fn(),
+      assertWriteScope: jest.fn(),
+    };
+    const service = makeDocumentsService(access);
+    const manager = {};
+    (service as any).dataSource = {
+      transaction: (work: (value: any) => Promise<any>) => work(manager),
+    };
+    const document = {
+      id: 51,
+      status: 'active',
+      department_id: 1,
+      section_id: 2,
+      assigned_to_id: 7,
+      created_by: 7,
+      classification: SecurityClassification.INTERNAL,
+    };
+    jest
+      .spyOn(service as any, 'getDocumentForMutation')
+      .mockResolvedValue(document);
+
+    await expect(
+      (service as any).update(
+        {
+          documentId: 51,
+          classification: SecurityClassification.TOP_SECRET,
+        },
+        { userId: 7, roleCode: 'officer', departmentId: 1 },
+      ),
+    ).rejects.toThrow(
+      'Document classification can only be changed through the Assistant Secretary approval workflow.',
+    );
+
+    expect(document.classification).toBe(SecurityClassification.INTERNAL);
   });
 
   it('enforces organizational scope for unclassified containers', async () => {
