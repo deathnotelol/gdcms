@@ -124,8 +124,8 @@ export class AuditTrailService {
   private buildAuditQuery(): SelectQueryBuilder<AuditLog> {
     return this.auditLogRepository
       .createQueryBuilder('log')
-      .leftJoin('log.user', 'actor')
-      .leftJoin('actor.role', 'actorRole')
+      .leftJoinAndSelect('log.user', 'actor')
+      .leftJoinAndSelect('actor.role', 'actorRole')
       .select([
       'log.id',
       'log.user_id',
