@@ -90,7 +90,7 @@ function restoreDocumentListFilters(locationState: unknown): DocumentListQuery {
     if (typeof value === 'number') {
       return Number.isSafeInteger(value) && value > 0 ? value : '';
     }
-    if (typeof value === 'string' && /^\\d+$/.test(value)) {
+    if (typeof value === 'string' && /^\d+$/.test(value)) {
       const parsed = Number(value);
       return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : '';
     }
