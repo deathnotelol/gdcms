@@ -270,7 +270,7 @@ export function CaseFileDetailDialog({
 
   return (
     <>
-      <CaseFileDetailContainer pageMode={pageMode} onClose={onClose} backTo={record ? `/cases/${record.case_id}` : '/case-files'} title={record ? `${generatedFileNumberLabel(record.file_number, record.file_reference)} — ${record.file_name}` : t('အမှုဖိုင် အသေးစိတ်')}>
+      <CaseFileDetailContainer pageMode={pageMode} onClose={onClose} backTo={record ? `/cases/${record.case_id}?tab=files` : '/case-files'} title={record ? `${generatedFileNumberLabel(record.file_number, record.file_reference)} — ${record.file_name}` : t('အမှုဖိုင် အသေးစိတ်')}>
         {loadError ? <ErrorNotice error={loadError} onRetry={() => setLocalVersion((v) => v + 1)} /> : null}
         {loading ? <TableSkeleton rows={5} columns={3} /> : null}
 
@@ -281,7 +281,7 @@ export function CaseFileDetailDialog({
                 { label: t('အမှုများ'), to: '/cases' },
                 {
                   label: caseSummaryLabel(record.case),
-                  to: `/cases/${record.case_id}`,
+                  to: `/cases/${record.case_id}?tab=files`,
                 },
                 {
                   label: generatedFileNumberLabel(
