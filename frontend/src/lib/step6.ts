@@ -124,6 +124,29 @@ export function canViewTopSecret(roleCode: string | null | undefined): boolean {
   return roleCode !== 'system_administrator';
 }
 
+export function classificationLabel(
+  classification: SecurityClassification | null | undefined,
+): string {
+  switch (classification) {
+    case 'unclassified':
+      return t('အမျိုးအစား မသတ်မှတ်ရ');
+    case 'public':
+      return t('အများဆိုင်');
+    case 'internal':
+      return t('အတွင်းစာ');
+    case 'restricted':
+      return t('ကန့်သတ်');
+    case 'confidential':
+      return t('လျှို့ဝှက်');
+    case 'secret':
+      return t('အလွန်လျှို့ဝှက်');
+    case 'top_secret':
+      return t('အလွန်လျှို့ဝှက်ဆုံး');
+    default:
+      return COPY.none;
+  }
+}
+
 export function classificationVariant(
   classification: SecurityClassification,
 ): BadgeVariant {
