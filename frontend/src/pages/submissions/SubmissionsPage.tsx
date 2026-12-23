@@ -706,6 +706,7 @@ function SubmissionDetailDialog({
       setDecisionReason('');
       setDecisionNotes('');
       refreshDetail();
+      onChanged();
     }
   }
 

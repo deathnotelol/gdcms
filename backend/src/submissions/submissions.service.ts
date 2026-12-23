@@ -1476,6 +1476,11 @@ export class SubmissionsService {
       previewable: sourceFile.previewable,
     };
     const stored = await this.storage.store(validatedUpload, 'version');
+    if (stored.sha256Checksum !== sourceVersion.sha256_checksum) {
+      throw new ConflictException(
+        'The newly stored classification version does not match the source Document bytes.',
+      );
+    }
 
     const lastVersion = await manager.getRepository(DocumentVersion)
       .createQueryBuilder('version')
