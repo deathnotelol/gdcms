@@ -115,6 +115,8 @@ export function CaseDetailWorkspace({
 }: {
   caseId: number;
   roleCode: string | null | undefined;
+  /** Retained for compatibility with the legacy detail dialog wrapper. */
+  userId?: number;
   version?: number;
   reloadSignal?: number;
   variant?: 'page' | 'dialog';
