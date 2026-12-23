@@ -122,7 +122,11 @@ export class AuditTrailService {
   }
 
   private buildAuditQuery(): SelectQueryBuilder<AuditLog> {
-    return this.auditLogRepository.createQueryBuilder('log').select([
+    return this.auditLogRepository
+      .createQueryBuilder('log')
+      .leftJoin('log.user', 'actor')
+      .leftJoin('actor.role', 'actorRole')
+      .select([
       'log.id',
       'log.user_id',
       'log.action',
@@ -134,6 +138,14 @@ export class AuditTrailService {
       'log.ip_address',
       'log.user_agent',
       'log.created_at',
+      'actor.id',
+      'actor.username',
+      'actor.fullName',
+      'actor.email',
+      'actor.departmentId',
+      'actor.roleId',
+      'actorRole.id',
+      'actorRole.code',
     ]);
   }
 }
