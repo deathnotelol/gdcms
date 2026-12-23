@@ -901,5 +901,8 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'Approve လုပ်ပါက မူရင်းဖိုင် bytes မပြောင်းဘဲ Version အသစ်တစ်ခု ဖန်တီးပြီး Document နှင့် Version Classification ကို တစ်ပြိုင်နက် အဆင့်မြှင့်ပါမည်။': 'Approval preserves the original file bytes, creates a new immutable version, and updates both the Document and version classification together.',
   'ဤဆုံးဖြတ်ချက်သည် Document Classification ကို မပြောင်းလဲပါ။': 'This decision does not change the Document classification.',
   'ပြန်လည်တင်ပြထားသော Classification request ကို Document detail မှ အသစ်ပြန်တင်ပြပါ။': 'Submit a new classification request from the Document detail page.',
+  'အတည်ပြုရန် တင်ပြမည်': 'Submit for approval',
+  'ပယ်ချရန်': 'Reject',
+  'ပြန်ပို့ရန်': 'Return',
 
 };
