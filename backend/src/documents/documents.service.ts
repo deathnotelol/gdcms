@@ -1201,7 +1201,15 @@ export class DocumentsService {
       return;
     }
 
+    if (scope.roleCode === EXECUTIVE_OFFICER) {
+      return;
+    }
+
     if (scope.roleCode !== ASSISTANT_SECRETARY || !scope.mappedDepartmentId) {
+      qb.andWhere(
+        `${alias}.classification <> :excludedVersionClassification`,
+        excludeTopSecret,
+      );
       return;
     }
 
