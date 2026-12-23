@@ -45,7 +45,6 @@ import {
   caseDepartmentLabel,
   caseSectionLabel,
   caseTypeLabel,
-  classificationLabel,
   isCaseMutable,
   transitionTargets,
 } from '../../lib/case-management';
@@ -65,7 +64,6 @@ const DEFAULT_FILTERS: CaseListQuery = {
   status: '',
   priority: '',
   case_type_id: '',
-  classification: '',
   numbering_year: '',
   sequence_no: '',
   department_id: '',
@@ -271,15 +269,12 @@ export function CaseListPanel({
       ),
     },
     {
-      key: 'classification',
-      header: COPY.classification,
-      dataLabel: COPY.classification,
+      key: 'caseType',
+      header: COPY.caseType,
+      dataLabel: COPY.caseType,
       width: '14%',
       render: (row) => (
-        <CellStack
-          primary={<span className="badge">{classificationLabel(row.classification)}</span>}
-          secondary={caseTypeLabel(row.case_type, row.case_type_id)}
-        />
+        <span className="badge">{caseTypeLabel(row.case_type, row.case_type_id)}</span>
       ),
     },
     {
