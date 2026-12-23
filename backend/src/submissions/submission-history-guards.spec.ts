@@ -192,6 +192,116 @@ describe('Submission history protection (F17)', () => {
     }
   });
 
+  it('uses the mapped Department as the Assistant Secretary submission read scope', () => {
+    const service = new SubmissionsService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    const normalized = (service as any).submissionQueryScope({
+      roleCode: 'assistant_secretary',
+      departmentId: 2,
+      mappedDepartmentId: 6,
+    });
+    expect(normalized.departmentId).toBe(6);
+    expect(normalized.mappedDepartmentId).toBe(6);
+
+    const officerScope = {
+      roleCode: 'officer',
+      departmentId: 2,
+      mappedDepartmentId: null,
+    };
+    expect((service as any).submissionQueryScope(officerScope)).toBe(officerScope);
+  });
+
+  it('filters pending Top Secret requests from Executive Officers and all Top Secret requests from System Administrators', () => {
+    const service = new SubmissionsService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+    const adminQuery = { andWhere: jest.fn() };
+    const executiveQuery = { andWhere: jest.fn() };
+    const assistantQuery = { andWhere: jest.fn() };
+
+    (service as any).applyClassificationRequestVisibility(adminQuery, {
+      roleCode: 'system_administrator',
+    });
+    (service as any).applyClassificationRequestVisibility(executiveQuery, {
+      roleCode: 'executive_officer',
+    });
+    (service as any).applyClassificationRequestVisibility(assistantQuery, {
+      roleCode: 'assistant_secretary',
+    });
+
+    expect(adminQuery.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('requested_classification IS NULL'),
+      { adminHiddenRequestClassification: 'top_secret' },
+    );
+    expect(executiveQuery.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('executiveApprovedStatus'),
+      {
+        executivePendingClassification: 'top_secret',
+        executiveApprovedStatus: SubmissionStatus.APPROVED,
+      },
+    );
+    expect(assistantQuery.andWhere).not.toHaveBeenCalled();
+  });
+
+  it('denies System Administrator access and pending Executive Officer access to Top Secret classification requests', () => {
+    const access = {
+      assertReadScope: jest.fn(),
+      assertViewClassification: jest.fn(),
+    };
+    const service = new SubmissionsService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      access as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+    const request = buildSubmission(SubmissionStatus.IN_REVIEW);
+    request.requested_classification = 'top_secret' as any;
+
+    expect(() =>
+      (service as any).assertSubmissionReadScope(request, {
+        roleCode: 'system_administrator',
+      }),
+    ).toThrow(ForbiddenException);
+
+    expect(() =>
+      (service as any).assertSubmissionReadScope(request, {
+        roleCode: 'executive_officer',
+      }),
+    ).toThrow(ForbiddenException);
+
+    request.status = SubmissionStatus.APPROVED;
+    expect(() =>
+      (service as any).assertSubmissionReadScope(request, {
+        roleCode: 'executive_officer',
+      }),
+    ).not.toThrow();
+    expect(access.assertViewClassification).toHaveBeenCalledWith(
+      expect.anything(),
+      'top_secret',
+      request.department_id,
+    );
+  });
+
   it('blocks the service from modifying a historical version', () => {
     const service = new SubmissionsService(
       {} as any,
