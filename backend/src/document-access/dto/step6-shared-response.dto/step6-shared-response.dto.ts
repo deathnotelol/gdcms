@@ -15,6 +15,7 @@ export interface SafeStep6UserDto {
   email: string | null;
   departmentId: number | null;
   departmentName: string | null;
+  sectionName: string | null;
   roleCode: string | null;
 }
 
