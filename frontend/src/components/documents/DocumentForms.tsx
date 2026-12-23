@@ -4,7 +4,7 @@ import { Alert, Field, Modal } from '../ui';
 import { useAction } from '../../hooks/useAction';
 import { useDocumentOptions } from '../../hooks/useDocumentOptions';
 import { saveBinaryFile, type ApiBlobResponse } from '../../lib/api';
-import { classificationLabel } from '../../lib/case-management';
+import { classificationLabel } from '../../lib/step6';
 import { COPY, t } from '../../lib/i18n';
 import {
   formatFileSize,
