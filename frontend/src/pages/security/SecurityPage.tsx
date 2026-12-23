@@ -93,6 +93,8 @@ export function SecurityPage() {
   const [events, setEvents] = useState<SecurityPage<SecurityEventRow> | null>(null);
   const [rules, setRules] = useState<SecurityPage<SecurityRuleRow> | null>(null);
   const [auditTrail, setAuditTrail] = useState<SecurityPage<AuditTrailRow> | null>(null);
+  const [auditDetail, setAuditDetail] = useState<AuditTrailRow | null>(null);
+  const [auditDetailBusy, setAuditDetailBusy] = useState(false);
   const [exports, setExports] = useState<SecurityPage<AuditExportRow> | null>(null);
   const [checks, setChecks] = useState<SecurityPage<IntegrityCheckRow> | null>(null);
   const [exportFormat, setExportFormat] = useState<'json' | 'csv'>('csv');
@@ -248,6 +250,19 @@ export function SecurityPage() {
       setError(getErrorMessage(caught));
     } finally {
       setRuleBusy(false);
+    }
+  }
+
+  async function openAuditDetail(id: number) {
+    setAuditDetailBusy(true);
+    setError(null);
+    try {
+      const detail = await securityApi.auditTrailDetail(id);
+      setAuditDetail(detail);
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setAuditDetailBusy(false);
     }
   }
 
@@ -418,8 +433,8 @@ export function SecurityPage() {
         <section className="card">
           <div className="card-header"><div><h2 className="card-title">{t('Audit Trail')}</h2><p className="card-subtitle">{t('ပြင်ဆင်မှုများနှင့် လုပ်ဆောင်မှုများ၏ Read-only မှတ်တမ်း။ Sensitive values များကို Backend မှ ဖယ်ရှား/ဖုံးကွယ်ထားသည်။')}</p></div></div>
           {loading ? <TableSkeleton rows={6} columns={6} /> : auditTrail?.data.length ? (
-            <DataTableFrame><thead><tr><th>ID</th><th>{t('လုပ်ဆောင်ချက်')}</th><th>{t('အချက်အလက်အမျိုးအစား')}</th><th>{t('Record ID')}</th><th>{t('အသုံးပြုသူ ID')}</th><th>{t('ဖော်ပြချက်')}</th><th>{t('ရက်စွဲ')}</th></tr></thead>
-              <tbody>{auditTrail.data.map((item) => <tr key={item.id}><td>{item.id}</td><td><strong>{item.action}</strong></td><td>{item.entity_type}</td><td>{item.entity_id ?? '—'}</td><td>{item.user_id ?? '—'}</td><td>{item.description ?? '—'}</td><td>{formatUtcDateTime(item.created_at)}</td></tr>)}</tbody>
+            <DataTableFrame><thead><tr><th>ID</th><th>{t('လုပ်ဆောင်ချက်')}</th><th>{t('အချက်အလက်အမျိုးအစား')}</th><th>{t('Record ID')}</th><th>{t('လုပ်ဆောင်သူ')}</th><th>{t('ဖော်ပြချက်')}</th><th>{t('ရက်စွဲ')}</th><th>{t('အသေးစိတ်')}</th></tr></thead>
+              <tbody>{auditTrail.data.map((item) => <tr key={item.id}><td>{item.id}</td><td><strong>{item.action}</strong></td><td>{item.entity_type}</td><td>{item.entity_id ?? '—'}</td><td>{item.actor ? <><strong>{item.actor.fullName}</strong><div className="cell-muted">{item.actor.username} · {item.actor.roleCode ?? '—'}</div></> : item.user_id ? `User #${item.user_id}` : t('System / မသိရှိပါ')}</td><td>{item.description ?? '—'}</td><td>{formatUtcDateTime(item.created_at)}</td><td><button type="button" className="button button-secondary" onClick={() => openAuditDetail(item.id)}>{t('ကြည့်ရန်')}</button></td></tr>)}</tbody>
             </DataTableFrame>
           ) : <EmptyState title={t('Audit မှတ်တမ်း မရှိသေးပါ')} description={t('ရွေးချယ်ထားသော ရက်စွဲနှင့် Scope အတွင်း မှတ်တမ်း မတွေ့ပါ။')} />}
           <Pagination pagination={pagination} onPageChange={setPage} />
@@ -470,6 +485,29 @@ export function SecurityPage() {
           <Pagination pagination={pagination} onPageChange={setPage} />
         </section>
       ) : null}
+
+      <Modal
+        open={auditDetailBusy || Boolean(auditDetail)}
+        onClose={() => setAuditDetail(null)}
+        title={t('Audit မှတ်တမ်း အသေးစိတ်')}
+        wide
+      >
+        {auditDetailBusy ? <TableSkeleton rows={4} columns={2} /> : auditDetail ? (
+          <div className="form-stack">
+            <div className="module-grid">
+              <div><strong>{t('လုပ်ဆောင်ချက်')}</strong><div>{auditDetail.action}</div></div>
+              <div><strong>{t('လုပ်ဆောင်သူ')}</strong><div>{auditDetail.actor ? `${auditDetail.actor.fullName} (${auditDetail.actor.username}) · ${auditDetail.actor.roleCode ?? '—'}` : auditDetail.user_id ? `User #${auditDetail.user_id}` : t('System / မသိရှိပါ')}</div></div>
+              <div><strong>{t('Record')}</strong><div>{auditDetail.entity_type} · {auditDetail.entity_id ?? '—'}</div></div>
+              <div><strong>{t('ရက်စွဲ')}</strong><div>{formatUtcDateTime(auditDetail.created_at)}</div></div>
+              <div><strong>{t('IP Address')}</strong><div>{auditDetail.ip_address ?? '—'}</div></div>
+              <div><strong>{t('User Agent')}</strong><div>{auditDetail.user_agent ?? '—'}</div></div>
+            </div>
+            <div><strong>{t('ဖော်ပြချက်')}</strong><p>{auditDetail.description ?? '—'}</p></div>
+            <div><strong>{t('အရင်တန်ဖိုးများ')}</strong><pre className="audit-detail-json">{JSON.stringify(auditDetail.old_values ?? {}, null, 2)}</pre></div>
+            <div><strong>{t('အသစ်တန်ဖိုးများ')}</strong><pre className="audit-detail-json">{JSON.stringify(auditDetail.new_values ?? {}, null, 2)}</pre></div>
+          </div>
+        ) : null}
+      </Modal>
 
       <Modal
         open={ruleModalOpen}
