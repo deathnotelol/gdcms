@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import { MigrationInterface, QueryRunner, TableIndex } from 'typeorm';
 
 /**
  * Case and Case File are organizational containers, not security boundaries.
@@ -45,10 +45,13 @@ export class RemoveCaseContainerClassifications1797984000000
         await queryRunner.query(
           "ALTER TABLE cases ADD classification enum('unclassified','public','internal','restricted','confidential','secret','top_secret') NOT NULL DEFAULT 'internal'",
         );
-        await queryRunner.createIndex('cases', {
-          name: 'idx_cases_classification',
-          columnNames: ['classification'],
-        });
+        await queryRunner.createIndex(
+          'cases',
+          new TableIndex({
+            name: 'idx_cases_classification',
+            columnNames: ['classification'],
+          }),
+        );
       }
     }
 
@@ -58,10 +61,13 @@ export class RemoveCaseContainerClassifications1797984000000
         await queryRunner.query(
           "ALTER TABLE case_files ADD classification enum('unclassified','public','internal','restricted','confidential','secret','top_secret') NOT NULL DEFAULT 'internal'",
         );
-        await queryRunner.createIndex('case_files', {
-          name: 'idx_case_files_classification',
-          columnNames: ['classification'],
-        });
+        await queryRunner.createIndex(
+          'case_files',
+          new TableIndex({
+            name: 'idx_case_files_classification',
+            columnNames: ['classification'],
+          }),
+        );
       }
     }
   }
