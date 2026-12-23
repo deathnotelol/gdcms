@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Field, Modal } from '../ui';
 import { useAction } from '../../hooks/useAction';
 import { phase4UserLabel, usePhase4Lookups } from '../../hooks/usePhase4Lookups';
-import { classificationLabel } from '../../lib/case-management';
+import { classificationLabel } from '../../lib/step6';
 import { COPY, t } from '../../lib/i18n';
 import {
   isIncomingLetterMutable,
