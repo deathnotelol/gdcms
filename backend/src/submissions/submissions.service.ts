@@ -1632,7 +1632,7 @@ export class SubmissionsService {
         );
       }
 
-      const caseRecord = await this.access.getActiveCase(manager, caseId);
+      await this.access.getActiveCase(manager, caseId);
       // A Case is an organizational container; linked Submissions carry
       // their own classification and default to INTERNAL when unspecified.
     } else if (input.submissionType === SubmissionType.CASE_FILE) {
@@ -1655,7 +1655,7 @@ export class SubmissionsService {
       }
       caseId = caseFile.case_id;
 
-      const caseRecord = await this.access.getActiveCase(manager, caseId);
+      await this.access.getActiveCase(manager, caseId);
       // Case and Case File are containers; the Submission's own
       // classification remains independent of both parent records.
     } else if (input.submissionType === SubmissionType.DOCUMENT) {
