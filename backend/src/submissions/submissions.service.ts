@@ -212,6 +212,7 @@ export class SubmissionsService {
         allowExecutiveTopSecretAcrossDepartments: true,
       },
     );
+    this.applyClassificationRequestVisibility(qb, scope);
 
     if (query.classification !== undefined) {
       this.access.assertViewClassification(
@@ -287,10 +288,7 @@ export class SubmissionsService {
       this.submissionRepository.manager,
       submissionId,
     );
-    this.access.assertReadScope(
-      this.submissionScopeResource(submission),
-      scope,
-    );
+    this.assertSubmissionReadScope(submission, scope);
 
     const qb = this.buildStatusHistoryQuery().andWhere(
       'history.submission_id = :submissionId',
@@ -335,10 +333,7 @@ export class SubmissionsService {
       this.submissionRepository.manager,
       submissionId,
     );
-    this.access.assertReadScope(
-      this.submissionScopeResource(submission),
-      scope,
-    );
+    this.assertSubmissionReadScope(submission, scope);
 
     const qb = this.buildRoutingHistoryQuery().andWhere(
       'history.submission_id = :submissionId',
@@ -393,10 +388,7 @@ export class SubmissionsService {
       this.submissionRepository.manager,
       submissionId,
     );
-    this.access.assertReadScope(
-      this.submissionScopeResource(submission),
-      scope,
-    );
+    this.assertSubmissionReadScope(submission, scope);
 
     const rootId = submission.parent_submission_id ?? submission.id;
     const qb = this.buildSubmissionQuery().andWhere(
@@ -414,6 +406,7 @@ export class SubmissionsService {
         allowExecutiveTopSecretAcrossDepartments: true,
       },
     );
+    this.applyClassificationRequestVisibility(qb, scope);
 
     this.access.applyDateFilters(qb, query, 'submission.created_at');
 
@@ -1926,16 +1919,14 @@ export class SubmissionsService {
         allowExecutiveTopSecretAcrossDepartments: true,
       },
     );
+    this.applyClassificationRequestVisibility(qb, scope);
 
     const submission = await qb.getOne();
     if (!submission) {
       throw new NotFoundException('Submission not found.');
     }
 
-    this.access.assertReadScope(
-      this.submissionScopeResource(submission),
-      scope,
-    );
+    this.assertSubmissionReadScope(submission, scope);
 
     const statusHistory = await this.buildStatusHistoryQuery(manager)
       .where('history.submission_id = :submissionId', { submissionId })
@@ -1949,6 +1940,67 @@ export class SubmissionsService {
       .getMany();
 
     return toSubmissionResponse(submission, statusHistory, routingHistory);
+  }
+
+  private applyClassificationRequestVisibility(
+    qb: SelectQueryBuilder<Submission>,
+    scope: Step6Scope,
+    alias = 'submission',
+  ): void {
+    if (scope.roleCode === SYSTEM_ADMINISTRATOR) {
+      qb.andWhere(
+        `(${alias}.requested_classification IS NULL OR ${alias}.requested_classification <> :adminHiddenRequestClassification)`,
+        { adminHiddenRequestClassification: SecurityClassification.TOP_SECRET },
+      );
+      return;
+    }
+
+    if (scope.roleCode === EXECUTIVE_OFFICER) {
+      qb.andWhere(
+        `(${alias}.requested_classification IS NULL OR ${alias}.requested_classification <> :executivePendingClassification OR ${alias}.status = :executiveApprovedStatus)`,
+        {
+          executivePendingClassification: SecurityClassification.TOP_SECRET,
+          executiveApprovedStatus: SubmissionStatus.APPROVED,
+        },
+      );
+    }
+  }
+
+  private assertSubmissionReadScope(
+    submission: Submission,
+    scope: Step6Scope,
+  ): void {
+    this.access.assertReadScope(this.submissionScopeResource(submission), scope);
+
+    if (submission.requested_classification !== SecurityClassification.TOP_SECRET) {
+      return;
+    }
+
+    if (scope.roleCode === SYSTEM_ADMINISTRATOR) {
+      throw new ForbiddenException(
+        'System administrators cannot view top_secret classification requests.',
+      );
+    }
+
+    if (
+      scope.roleCode === EXECUTIVE_OFFICER &&
+      submission.status !== SubmissionStatus.APPROVED
+    ) {
+      throw new ForbiddenException(
+        'Executive Officers may view top_secret classification requests only after approval.',
+      );
+    }
+
+    if (
+      scope.roleCode === ASSISTANT_SECRETARY ||
+      scope.roleCode === EXECUTIVE_OFFICER
+    ) {
+      this.access.assertViewClassification(
+        scope,
+        SecurityClassification.TOP_SECRET,
+        submission.department_id,
+      );
+    }
   }
 
   private submissionScopeResource(submission: Submission): Step6ScopedResource {
