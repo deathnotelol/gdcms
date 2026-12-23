@@ -79,7 +79,7 @@ function auditDisplayEntries(values: Record<string, unknown> | null | undefined)
     .filter(([key, value]) => value !== null && value !== undefined && !/(storage|hash|path|uploaded_by|mime_type|file_size|ocr|source_of_truth|token|password|secret)/i.test(key))
     .map(([key, value]) => ({
       label: AUDIT_FIELD_LABELS[key] ?? key.replaceAll('_', ' '),
-      value: typeof value === 'object' ? JSON.stringify(value) : String(value),
+      value: key.endsWith('_at') ? formatUtcDateTime(String(value)) : typeof value === 'object' ? JSON.stringify(value) : String(value),
     }));
 }
 
@@ -540,7 +540,7 @@ export function SecurityPage() {
             </section>
             <section className="audit-detail-section">
               <h3>{t('လုပ်ဆောင်ချက် အသေးစိတ်')}</h3>
-              <p>{auditDetail.description ?? '—'}</p>
+              <p>{auditDetail.action === 'DOCUMENT_DOWNLOADED' ? t('Document ကို Download လုပ်ခဲ့သည်။') : auditDetail.action === 'DOCUMENT_ACCESSED' ? t('Document ကို Preview / Access ပြုလုပ်ခဲ့သည်။') : auditDetail.description ?? '—'}</p>
               {auditDetail.action === 'DOCUMENT_DOWNLOADED' || auditDetail.action === 'DOCUMENT_ACCESSED' ? (
                 <div className="module-grid audit-detail-facts">
                   {auditDisplayEntries(auditDetail.new_values).map((entry) => <div key={entry.label}><span className="cell-muted">{t(entry.label)}</span><strong>{entry.value}</strong></div>)}
