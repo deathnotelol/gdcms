@@ -7280,3 +7280,26 @@ body {
     width: 100%;
   }
 }
+
+
+/* Keep less-used Case File date and page-size filters out of the first view. */
+.case-related-advanced-filters {
+  margin-bottom: 0.8rem;
+}
+
+.case-related-advanced-filters > summary {
+  width: fit-content;
+  padding: 0.45rem 0.1rem;
+  color: var(--muted-strong);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.case-related-advanced-filters[open] > summary {
+  margin-bottom: 0.45rem;
+}
+
+.case-related-advanced-filters .case-history-toolbar {
+  margin-top: 0.25rem;
+}
