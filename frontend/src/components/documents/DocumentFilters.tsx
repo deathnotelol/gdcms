@@ -5,7 +5,7 @@ import {
   type SearchableSelectOption,
 } from '../ui';
 import { validateDateRange } from '../../lib/date';
-import { classificationLabel } from '../../lib/case-management';
+import { classificationLabel } from '../../lib/step6';
 import { COPY, t } from '../../lib/i18n';
 import {
   ProgressiveFilterBar,
