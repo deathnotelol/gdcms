@@ -110,7 +110,6 @@ export class CaseFilesController {
         description: dto.description,
         dueDate: dto.due_date,
         dueDateNotes: dto.due_date_notes,
-        classification: dto.classification,
         notes: dto.notes,
       },
       req.user,
