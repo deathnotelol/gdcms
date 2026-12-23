@@ -33,7 +33,7 @@ import { RecordContextTrail } from '../workflow/WorkflowTrail';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import { getErrorMessage } from '../../lib/api';
 import { formatUtcDate, formatUtcDateTime } from '../../lib/date';
-import { COPY, t } from '../../lib/i18n';
+import { COPY } from '../../lib/i18n';
 import {
   canEditCaseFileMetadata,
   canManageCaseFileWorkflow,
@@ -139,9 +139,10 @@ export function CaseFileDetailDialog({
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const initialTab: FileTab =
-    requestedTab === 'documents' ||
-    requestedTab === 'history' ||
-    requestedTab === 'dueDates'
+    pageMode &&
+    (requestedTab === 'documents' ||
+      requestedTab === 'history' ||
+      requestedTab === 'dueDates')
       ? requestedTab
       : 'overview';
   const [tab, setTab] = useState<FileTab>(initialTab);
@@ -155,7 +156,7 @@ export function CaseFileDetailDialog({
 
   useEffect(() => {
     setTab(initialTab);
-  }, [fileId, initialTab]);
+  }, [fileId, initialTab, pageMode]);
 
   function changeTab(nextValue: string) {
     if (
@@ -169,6 +170,9 @@ export function CaseFileDetailDialog({
 
     const nextTab = nextValue as FileTab;
     setTab(nextTab);
+    if (!pageMode) {
+      return;
+    }
 
     const nextParams = new URLSearchParams(searchParams);
     if (nextTab === 'overview') {
