@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { t } from '../../lib/i18n';
 import {
   useCallback,
@@ -60,6 +61,7 @@ type DetailContainerProps = {
   pageMode: boolean;
   title: string;
   onClose: () => void;
+  backTo?: string;
   children: React.ReactNode;
 };
 
@@ -67,6 +69,7 @@ function CaseFileDetailContainer({
   pageMode,
   title,
   onClose,
+  backTo,
   children,
 }: DetailContainerProps) {
   if (pageMode) {
@@ -77,9 +80,9 @@ function CaseFileDetailContainer({
             <p className="page-eyebrow">{t('အမှုဖိုင် စီမံခန့်ခွဲမှု')}</p>
             <h1>{title}</h1>
           </div>
-          <button type="button" className="button button-secondary" onClick={onClose}>
-            {t('အမှုဖိုင်စာရင်းသို့ ပြန်သွားရန်')}
-          </button>
+          <Link className="button button-secondary" to={backTo ?? '/case-files'}>
+            {t('မိခင်အမှုသို့ ပြန်သွားရန်')}
+          </Link>
         </div>
         {children}
       </section>
@@ -229,7 +232,7 @@ export function CaseFileDetailDialog({
 
   return (
     <>
-      <CaseFileDetailContainer pageMode={pageMode} onClose={onClose} title={record ? `${generatedFileNumberLabel(record.file_number, record.file_reference)} — ${record.file_name}` : t('အမှုဖိုင် အသေးစိတ်')}>
+      <CaseFileDetailContainer pageMode={pageMode} onClose={onClose} backTo={record ? `/cases/${record.case_id}` : '/case-files'} title={record ? `${generatedFileNumberLabel(record.file_number, record.file_reference)} — ${record.file_name}` : t('အမှုဖိုင် အသေးစိတ်')}>
         {loadError ? <ErrorNotice error={loadError} onRetry={() => setLocalVersion((v) => v + 1)} /> : null}
         {loading ? <TableSkeleton rows={5} columns={3} /> : null}
 
