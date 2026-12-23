@@ -1168,6 +1168,15 @@ export function PreviewDocumentDialog({
                     ? t('ပုံမှန်အရွယ်သို့ ပြန်ရန်')
                     : t('ဖန်သားပြင်အပြည့်ဖြင့် ကြည့်ရန်')}
                 </button>
+                <a
+                  className="button button-primary button-small pdf-viewer-open-link"
+                  href={preview.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t('PDF ကို Browser အသစ်တွင် ဖွင့်ရန်')}
+                >
+                  {t('PDF ကို Browser အသစ်တွင် ဖွင့်ရန်')}
+                </a>
               </div>
               <iframe
                 className="document-preview-frame"
