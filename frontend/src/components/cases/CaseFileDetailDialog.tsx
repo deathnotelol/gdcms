@@ -40,7 +40,6 @@ import {
   CASE_FILE_STATUS_LABELS,
   caseFileStatusLabel,
   caseSummaryLabel,
-  classificationLabel,
   generatedFileNumberLabel,
 } from '../../lib/case-management';
 import { canPerformRoutineStep6 } from '../../lib/step6';
@@ -307,7 +306,6 @@ export function CaseFileDetailDialog({
                     { label: t("အမှု"), value: caseSummaryLabel(record.case) },
                     { label: COPY.fileDueDate, value: record.due_date ? formatUtcDate(record.due_date) : COPY.none },
                     { label: t('သတ်မှတ်ရက် မှတ်ချက်'), value: record.due_date_notes ?? COPY.none },
-                    { label: COPY.classification, value: classificationLabel(record.classification) },
                     { label: COPY.status, value: caseFileStatusLabel(record.status) },
                     { label: t("ဖော်ပြချက်"), value: record.description ?? COPY.none },
                     { label: t("ဖန်တီးသူ"), value: <SafeUserCell user={record.creator} /> },
