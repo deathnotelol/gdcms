@@ -9,7 +9,6 @@ import { COPY, t } from '../../lib/i18n';
 import {
   formatFileSize,
   isPreviewableMime,
-  stricterClassification,
 } from '../../lib/step6';
 import { documentsApi } from '../../services/documentsApi';
 import { submissionsApi } from '../../services/submissionsApi';
@@ -183,15 +182,9 @@ export function CreateDocumentDialog({
   }
 
   function handleCaseFileChange(value: string) {
-    const selected = options.caseFiles.find((item) => item.id === Number(value));
-    const parentCase = options.cases.find((item) => item.id === selected?.caseId);
     setForm((current) => ({
       ...current,
       case_file_id: value,
-      classification:
-        selected && parentCase
-          ? stricterClassification(selected.classification, parentCase.classification)
-          : selected?.classification ?? current.classification,
     }));
   }
 
