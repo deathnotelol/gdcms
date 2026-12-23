@@ -7533,3 +7533,19 @@ body {
     flex: 1 1 auto;
   }
 }
+
+
+/* Audit Trail detail payloads: readable, bounded and safe on narrow screens. */
+.audit-detail-json {
+  max-height: 18rem;
+  overflow: auto;
+  margin: 0.4rem 0 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface-muted, #f4f7fa);
+  color: var(--ink);
+  font: 0.8rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
