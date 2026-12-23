@@ -27,7 +27,6 @@ import { DocumentVersion } from '../documents/document.entity/document-version.e
 import { DocumentStatus, OcrStatus } from '../documents/document.enums';
 import { SecurityClassification } from '../security-classification.enum';
 import {
-  assertClassificationAtLeast,
   classificationRank,
   isClassificationAtLeast,
   stricterClassification,
