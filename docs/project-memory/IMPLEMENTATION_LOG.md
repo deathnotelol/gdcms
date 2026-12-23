@@ -1,5 +1,26 @@
 # Implementation Log
 
+## Document and Incoming Letter workspaces + PDF preview (2026-12-23)
+
+### Implemented
+
+- PR #7: https://github.com/deathnotelol/gdcms/pull/7
+- Squash-merged to `fix/case-list-filters-role-copy`; merge commit: `5ac4568e373b12881237ccd9e6f8c42f60fafcba`. The `main` branch was not changed.
+- Separated `/documents` and `/incoming-letters` into dedicated workspaces; kept `/archive` as read-only Document Search.
+- Simplified Document filters into primary search, quick filters, and expandable advanced filters; reused shared Document lookup options.
+- Added a dedicated PDF preview toolbar, responsive expanded viewing area, and full-screen mode using the existing authenticated preview and version-preview endpoints and the browser-native PDF viewer.
+- Preserved the existing backend preview authorization, Department/Section/Case assignment scope, classification rules, and preview audit behavior. No API, backend, database, schema, migration, storage, dependency, or deployment changes were made.
+- Added English translations for PDF Viewer toolbar, full-screen, iframe label, and full-screen error copy.
+
+### Verification and limits
+
+- Source review confirmed the preview path still calls the existing authenticated blob APIs and that PDF viewer UI does not bypass existing backend authorization or audit handling.
+- Translation review for the Document preview strings found no missing English mapping.
+- User reviewed and accepted the PDF preview UI.
+- No final local frontend typecheck/build result was provided in the conversation after the latest PR #7 head. Do not record these as passed until the user runs them.
+- The existing 222/224 browser verification result is from 2026-11-24 and predates PR #7; it is not a verification result for these latest workspace changes.
+- No backend/database or destructive data operation was performed.
+
 This log records significant work that is actually present in the filesystem and, where stated, verified at runtime. It is not a feature wish list.
 
 ## Historical backend implementation baseline
