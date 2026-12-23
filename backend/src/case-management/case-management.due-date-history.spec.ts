@@ -1,4 +1,3 @@
-import { SecurityClassification } from '../security-classification.enum';
 
 import { CaseManagementService } from './case-management.service';
 import {
@@ -32,7 +31,6 @@ function makeCase(): Case {
     numbering_year: 2026,
     sequence_no: 1,
     case_type_id: 1,
-    classification: SecurityClassification.INTERNAL,
     title: 'Due date history case',
     description: null,
     status: CaseStatus.OPEN,
@@ -63,7 +61,6 @@ function makeCaseFile(): CaseFile {
     status: CaseFileStatus.DRAFT,
     due_date: new Date('2026-01-15T00:00:00.000Z'),
     due_date_notes: 'original file note',
-    classification: SecurityClassification.INTERNAL,
     created_by: 42,
     updated_by: 42,
     archived_by: null,

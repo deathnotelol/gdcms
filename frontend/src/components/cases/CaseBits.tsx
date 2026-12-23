@@ -13,11 +13,9 @@ import {
 } from '../../lib/date';
 import { COPY } from '../../lib/i18n';
 import {
-  caseClassificationVariant,
   caseFileStatusLabel,
   caseFileStatusVariant,
   casePriorityLabel,
-  classificationLabel,
   casePriorityVariant,
   caseStatusLabel,
   caseStatusVariant,
@@ -29,7 +27,6 @@ import type {
   CaseStatus,
   SafeCaseUser,
 } from '../../types/case-management';
-import type { SecurityClassification } from '../../types/documents';
 
 export function CaseStatusBadge({ status }: { status: CaseStatus }) {
   return (
@@ -41,18 +38,6 @@ export function CasePriorityBadge({ priority }: { priority: CasePriority }) {
   return (
     <Badge variant={casePriorityVariant(priority)}>
       {casePriorityLabel(priority)}
-    </Badge>
-  );
-}
-
-export function CaseClassificationBadge({
-  classification,
-}: {
-  classification: SecurityClassification | null | undefined;
-}) {
-  return (
-    <Badge variant={caseClassificationVariant(classification)}>
-      {classificationLabel(classification)}
     </Badge>
   );
 }

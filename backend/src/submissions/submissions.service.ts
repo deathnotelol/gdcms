@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+import * as path from 'path';
 import {
   BadRequestException,
   ConflictException,
@@ -21,12 +23,17 @@ import {
   Step6ScopedResource,
 } from '../document-access/document-access.service';
 import { Document } from '../documents/document.entity/document.entity';
-import { DocumentStatus } from '../documents/document.enums';
+import { DocumentVersion } from '../documents/document.entity/document-version.entity/document-version.entity';
+import { DocumentStatus, OcrStatus } from '../documents/document.enums';
 import { SecurityClassification } from '../security-classification.enum';
 import {
+  classificationRank,
   isClassificationAtLeast,
-  stricterClassification,
 } from '../security-classification.rules';
+import { DocumentStorageService } from '../storage/document-storage.service';
+import type { StoredDocumentFile } from '../storage/document-storage.service';
+import type { ValidatedUpload } from '../storage/document-file-validation';
+import { computeStorageKeyHash } from '../documents/storage-key-hash.util';
 import { isHistoricalSubmission } from './submission-history.rules';
 import { SubmissionStatus, SubmissionType } from './submission.enums';
 import { Submission } from './submission.entity/submission.entity';
@@ -143,6 +150,13 @@ interface SubmissionDecisionInput {
   notes?: string;
 }
 
+interface CreateDocumentClassificationRequestInput {
+  documentId: number;
+  requestedClassification: SecurityClassification;
+  reason: string;
+  notes?: string;
+}
+
 interface SubmissionTarget {
   departmentId: number;
   sectionId: number | null;
@@ -167,6 +181,7 @@ export class SubmissionsService {
     private readonly access: DocumentAccessService,
     private readonly auditService: AuditService,
     private readonly dataSource: DataSource,
+    private readonly storage: DocumentStorageService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -177,7 +192,7 @@ export class SubmissionsService {
     actor: Step6Actor,
     query: SubmissionQueryDto,
   ): Promise<PaginatedSubmissionResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     const qb = this.buildSubmissionQuery();
 
     await this.access.applyScopeFilters(
@@ -188,7 +203,7 @@ export class SubmissionsService {
         section_id: query.section_id,
         assignee_id: query.assignee_id,
         created_by: query.created_by,
-        classification: query.classification,
+        classification: undefined,
       },
       {
         alias: 'submission',
@@ -196,6 +211,19 @@ export class SubmissionsService {
         allowExecutiveTopSecretAcrossDepartments: true,
       },
     );
+    this.applyClassificationRequestVisibility(qb, scope);
+
+    if (query.classification !== undefined) {
+      this.access.assertViewClassification(
+        scope,
+        query.classification,
+        query.department_id ?? this.access.getClassificationDepartmentId(scope),
+      );
+      qb.andWhere(
+        '(submission.classification = :filterClassification OR submission.requested_classification = :filterClassification)',
+        { filterClassification: query.classification },
+      );
+    }
 
     if (query.status !== undefined) {
       qb.andWhere('submission.status = :filterStatus', {
@@ -241,7 +269,7 @@ export class SubmissionsService {
     actor: Step6Actor,
     submissionId: number,
   ): Promise<SubmissionResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     return this.loadDetail(
       this.submissionRepository.manager,
       scope,
@@ -254,15 +282,12 @@ export class SubmissionsService {
     submissionId: number,
     query: SubmissionStatusHistoryQueryDto,
   ): Promise<PaginatedSubmissionStatusHistoryResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     const submission = await this.getSubmissionById(
       this.submissionRepository.manager,
       submissionId,
     );
-    this.access.assertReadScope(
-      this.submissionScopeResource(submission),
-      scope,
-    );
+    this.assertSubmissionReadScope(submission, scope);
 
     const qb = this.buildStatusHistoryQuery().andWhere(
       'history.submission_id = :submissionId',
@@ -302,15 +327,12 @@ export class SubmissionsService {
     submissionId: number,
     query: SubmissionRoutingHistoryQueryDto,
   ): Promise<PaginatedSubmissionRoutingHistoryResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     const submission = await this.getSubmissionById(
       this.submissionRepository.manager,
       submissionId,
     );
-    this.access.assertReadScope(
-      this.submissionScopeResource(submission),
-      scope,
-    );
+    this.assertSubmissionReadScope(submission, scope);
 
     const qb = this.buildRoutingHistoryQuery().andWhere(
       'history.submission_id = :submissionId',
@@ -360,15 +382,12 @@ export class SubmissionsService {
     submissionId: number,
     query: SubmissionHistoryQueryDto,
   ): Promise<PaginatedSubmissionResponseDto> {
-    const scope = await this.access.resolveScope(actor);
+    const scope = this.submissionQueryScope(await this.access.resolveScope(actor));
     const submission = await this.getSubmissionById(
       this.submissionRepository.manager,
       submissionId,
     );
-    this.access.assertReadScope(
-      this.submissionScopeResource(submission),
-      scope,
-    );
+    this.assertSubmissionReadScope(submission, scope);
 
     const rootId = submission.parent_submission_id ?? submission.id;
     const qb = this.buildSubmissionQuery().andWhere(
@@ -386,6 +405,7 @@ export class SubmissionsService {
         allowExecutiveTopSecretAcrossDepartments: true,
       },
     );
+    this.applyClassificationRequestVisibility(qb, scope);
 
     this.access.applyDateFilters(qb, query, 'submission.created_at');
 
@@ -404,6 +424,118 @@ export class SubmissionsService {
   // ---------------------------------------------------------------------------
   // Mutations
   // ---------------------------------------------------------------------------
+
+  async createDocumentClassificationRequest(
+    input: CreateDocumentClassificationRequestInput,
+    actor: Step6Actor,
+  ): Promise<SubmissionResponseDto> {
+    this.access.validateReason(input.reason, 'A classification-change reason is required.');
+    this.access.validateNotes(input.notes);
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.access.resolveScope(actor, manager);
+      this.assertRoutineOperational(scope);
+      this.assertClassificationRequestSubmitterRole(scope);
+
+      const document = await manager.getRepository(Document)
+        .createQueryBuilder('document')
+        .setLock('pessimistic_write')
+        .where('document.id = :documentId', { documentId: input.documentId })
+        .getOne();
+      if (!document || document.status !== DocumentStatus.ACTIVE) {
+        throw new NotFoundException('Active Document not found.');
+      }
+      this.access.assertWriteScope({
+        department_id: document.department_id,
+        section_id: document.section_id,
+        assigned_to_id: document.created_by,
+        classification: document.classification,
+        created_by: document.created_by,
+      }, scope);
+
+      if (classificationRank(input.requestedClassification) <= classificationRank(document.classification)) {
+        throw new BadRequestException('The requested classification must be stricter than the current Document classification.');
+      }
+      this.access.assertViewClassification(scope, document.classification, document.department_id);
+
+      if (!document.current_version_id) {
+        throw new ConflictException('The Document has no current version to classify.');
+      }
+      const currentVersion = await manager.getRepository(DocumentVersion).findOne({
+        where: {
+          id: document.current_version_id,
+          document_id: document.id,
+        },
+      });
+      if (!currentVersion) {
+        throw new ConflictException('The current Document version could not be found.');
+      }
+      if (currentVersion.classification !== document.classification) {
+        throw new ConflictException('The Document and its current version have inconsistent classifications.');
+      }
+
+      if (document.case_file_id !== null) {
+        const caseFile = await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id);
+        await this.access.getCaseForDocumentLinking(manager, caseFile.case_id);
+      } else if (document.case_id !== null) {
+        await this.access.getCaseForDocumentLinking(manager, document.case_id);
+      }
+
+      const duplicate = await manager.getRepository(Submission)
+        .createQueryBuilder('submission')
+        .where('submission.document_id = :documentId', { documentId: document.id })
+        .andWhere('submission.status IN (:...pendingStatuses)', { pendingStatuses: [SubmissionStatus.SUBMITTED, SubmissionStatus.IN_REVIEW] })
+        .getOne();
+      if (duplicate) {
+        throw new ConflictException('A classification-change request for this Document is already awaiting review.');
+      }
+
+      const now = new Date();
+      const submissionNumber = `DCR-${document.document_number.slice(0, 70)}-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const submission = manager.create(Submission, {
+        submission_number: submissionNumber,
+        title: `Classification change — ${document.document_number}`,
+        description: null,
+        notes: this.access.normalizeNotes(input.notes),
+        submission_type: SubmissionType.DOCUMENT,
+        status: SubmissionStatus.IN_REVIEW,
+        classification: document.classification,
+        requested_classification: input.requestedClassification,
+        source_document_version_id: currentVersion.id,
+        case_id: document.case_id,
+        case_file_id: document.case_file_id,
+        document_id: document.id,
+        department_id: document.department_id,
+        section_id: document.section_id,
+        created_by: scope.user.id,
+        assigned_to_id: null,
+        reason: input.reason.trim(),
+        submitted_at: now,
+        in_review_at: now,
+        decided_at: null,
+        decision_reason: null,
+        decision_notes: null,
+        archived_by: null,
+        archived_at: null,
+        last_actor_id: scope.user.id,
+      });
+      const saved = await manager.save(Submission, submission);
+      saved.parent_submission_id = saved.id;
+      const rooted = await manager.save(Submission, saved);
+
+      await this.recordStatusChange(manager, rooted.id, null, SubmissionStatus.IN_REVIEW, scope.user.id, input.reason, input.notes);
+      await this.auditService.createCritical({
+        user_id: scope.user.id,
+        action: 'DOCUMENT_CLASSIFICATION_REQUESTED',
+        entity_type: AUDIT_ENTITY_TYPE,
+        entity_id: rooted.id,
+        description: `Document ${document.document_number} classification increase requested: ${document.classification} to ${input.requestedClassification}.`,
+        old_values: null,
+        new_values: this.submissionSnapshot(rooted),
+      }, manager);
+      return this.loadDetail(manager, scope, rooted.id);
+    });
+  }
 
   async create(
     input: CreateSubmissionInput,
@@ -532,6 +664,9 @@ export class SubmissionsService {
       );
       this.assertSubmissionNotHistorical(submission);
       this.assertSubmissionMutable(submission);
+      if (submission.requested_classification !== null && submission.requested_classification !== undefined) {
+        throw new ForbiddenException('Document classification requests cannot be edited directly. Submit a new request from the Document record.');
+      }
 
       const classificationChanged =
         input.classification !== undefined &&
@@ -713,6 +848,9 @@ export class SubmissionsService {
         throw new BadRequestException(
           'Only a returned submission can be resubmitted as a new version.',
         );
+      }
+      if (predecessor.requested_classification !== null && predecessor.requested_classification !== undefined) {
+        throw new BadRequestException('Returned Document classification requests must be submitted again from the current Document record.');
       }
 
       const isRequester =
@@ -898,6 +1036,9 @@ export class SubmissionsService {
         scope,
       );
       this.assertSubmissionNotHistorical(submission);
+      if (submission.requested_classification !== null && submission.requested_classification !== undefined) {
+        throw new ForbiddenException('Document classification requests are reviewed by the mapped Assistant Secretary and cannot be routed.');
+      }
 
       if (!ROUTABLE_STATUSES.includes(submission.status)) {
         throw new BadRequestException(
@@ -1074,7 +1215,8 @@ export class SubmissionsService {
 
       const isRequester =
         Number(submission.created_by) === Number(scope.user.id);
-      if (!isRequester && !DECISION_ROLES.includes(scope.roleCode)) {
+      const isClassificationReviewer = scope.roleCode === ASSISTANT_SECRETARY;
+      if (!isRequester && !(submission.requested_classification ? isClassificationReviewer : DECISION_ROLES.includes(scope.roleCode))) {
         throw new ForbiddenException(
           'Only the submitter or an authorized reviewer can cancel this submission.',
         );
@@ -1106,10 +1248,11 @@ export class SubmissionsService {
     this.access.validateReason(input.reason, 'A decision reason is required.');
     this.access.validateNotes(input.notes);
 
-    return this.dataSource.transaction(async (manager) => {
+    let storedFile: StoredDocumentFile | undefined;
+    try {
+      const result = await this.dataSource.transaction(async (manager) => {
       const scope = await this.access.resolveScope(actor, manager);
       this.assertRoutineOperational(scope);
-      this.assertDecisionRole(scope);
 
       const submission = await this.getSubmissionForMutation(
         manager,
@@ -1120,6 +1263,12 @@ export class SubmissionsService {
         scope,
       );
       this.assertSubmissionNotHistorical(submission);
+      const isClassificationRequest = submission.requested_classification !== null && submission.requested_classification !== undefined;
+      if (isClassificationRequest) {
+        this.assertClassificationRequestDecisionRole(scope);
+      } else {
+        this.assertDecisionRole(scope);
+      }
 
       if (
         submission.assigned_to_id !== null &&
@@ -1133,6 +1282,10 @@ export class SubmissionsService {
 
       this.assertTransition(submission.status, targetStatus);
 
+      if (isClassificationRequest && targetStatus === SubmissionStatus.APPROVED) {
+        storedFile = await this.applyDocumentClassificationApproval(manager, scope, submission, input);
+      }
+
       return this.applyDecision(
         manager,
         scope,
@@ -1142,7 +1295,17 @@ export class SubmissionsService {
         action,
         description,
       );
-    });
+      });
+      if (storedFile) {
+        await this.storage.commit(storedFile.storageKey).catch(() => undefined);
+      }
+      return result;
+    } catch (error) {
+      if (storedFile) {
+        await this.storage.rollback(storedFile).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   private async applyDecision(
@@ -1215,6 +1378,181 @@ export class SubmissionsService {
       throw new ForbiddenException(
         'Only authorized Officers or Assistant Secretaries can decide submissions.',
       );
+    }
+  }
+
+  private assertClassificationRequestSubmitterRole(scope: Step6Scope): void {
+    if (!SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
+      throw new ForbiddenException(
+        'Only Officers and Staff can request a Document classification change.',
+      );
+    }
+  }
+
+  private assertClassificationRequestDecisionRole(scope: Step6Scope): void {
+    if (scope.roleCode !== ASSISTANT_SECRETARY) {
+      throw new ForbiddenException('Only the mapped Assistant Secretary can approve or return a Document classification request.');
+    }
+  }
+
+  private async applyDocumentClassificationApproval(
+    manager: EntityManager,
+    scope: Step6Scope,
+    submission: Submission,
+    decision: SubmissionDecisionInput,
+  ): Promise<StoredDocumentFile> {
+    const requestedClassification = submission.requested_classification;
+    if (!requestedClassification || !submission.document_id || !submission.source_document_version_id) {
+      throw new ConflictException('The Document classification request is missing its immutable target snapshot.');
+    }
+
+    const document = await manager.getRepository(Document)
+      .createQueryBuilder('document')
+      .setLock('pessimistic_write')
+      .where('document.id = :documentId', { documentId: submission.document_id })
+      .getOne();
+    if (!document || document.status !== DocumentStatus.ACTIVE) {
+      throw new NotFoundException('The linked Document is no longer active.');
+    }
+    this.access.assertWriteScope({
+      department_id: document.department_id,
+      section_id: document.section_id,
+      assigned_to_id: document.created_by,
+      classification: document.classification,
+      created_by: document.created_by,
+    }, scope);
+    this.access.assertViewClassification(scope, requestedClassification, document.department_id);
+
+    if (document.classification !== submission.classification || Number(document.current_version_id) !== Number(submission.source_document_version_id)) {
+      throw new ConflictException('The Document changed after this request was submitted. Review the current Document and create a new request.');
+    }
+    if (classificationRank(requestedClassification) <= classificationRank(document.classification)) {
+      throw new ConflictException('The requested classification is no longer an increase over the current Document classification.');
+    }
+
+    if (document.case_file_id !== null) {
+      const caseFile = await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id);
+      await this.access.getCaseForDocumentLinking(manager, caseFile.case_id);
+    } else if (document.case_id !== null) {
+      await this.access.getCaseForDocumentLinking(manager, document.case_id);
+    }
+
+    const sourceVersion = await manager.getRepository(DocumentVersion)
+      .createQueryBuilder('version')
+      .setLock('pessimistic_write')
+      .where('version.id = :versionId', { versionId: submission.source_document_version_id })
+      .andWhere('version.document_id = :documentId', { documentId: document.id })
+      .getOne();
+    if (!sourceVersion || sourceVersion.classification !== document.classification) {
+      throw new ConflictException('The source Document version no longer matches the requested classification snapshot.');
+    }
+
+    const sourceFile = await this.storage.read({
+      storage_provider: sourceVersion.storage_provider,
+      storage_bucket: sourceVersion.storage_bucket,
+      storage_path: sourceVersion.storage_path,
+      storage_key: sourceVersion.storage_key,
+      sha256_checksum: sourceVersion.sha256_checksum,
+      mime_type: sourceVersion.mime_type,
+      original_filename: sourceVersion.original_filename,
+    });
+    const extension = path.extname(sourceVersion.original_filename).replace(/^\./, '').toLowerCase();
+    if (!extension) {
+      throw new ConflictException('The source Document filename has no valid extension.');
+    }
+    const validatedUpload: ValidatedUpload = {
+      originalFilename: sourceVersion.original_filename,
+      extension,
+      mimeType: sourceVersion.mime_type,
+      size: sourceFile.buffer.length,
+      buffer: sourceFile.buffer,
+      previewable: sourceFile.previewable,
+    };
+    const stored = await this.storage.store(validatedUpload, 'version');
+    try {
+      if (stored.sha256Checksum !== sourceVersion.sha256_checksum) {
+        throw new ConflictException(
+          'The newly stored classification version does not match the source Document bytes.',
+        );
+      }
+
+      const lastVersion = await manager.getRepository(DocumentVersion)
+      .createQueryBuilder('version')
+      .setLock('pessimistic_write')
+      .where('version.document_id = :documentId', { documentId: document.id })
+      .orderBy('version.version_number', 'DESC')
+      .getOne();
+    const versionNumber = (lastVersion?.version_number ?? 0) + 1;
+    const newVersion = manager.create(DocumentVersion, {
+      document_id: document.id,
+      version_number: versionNumber,
+      classification: requestedClassification,
+      storage_provider: stored.storageProvider,
+      storage_bucket: stored.storageBucket,
+      storage_path: stored.storagePath,
+      storage_key: stored.storageKey,
+      storage_key_sha256: computeStorageKeyHash(stored.storageKey),
+      mime_type: stored.mimeType,
+      file_size: stored.fileSize,
+      sha256_checksum: stored.sha256Checksum,
+      original_filename: stored.originalFilename,
+      reason: decision.reason.trim().slice(0, 500),
+      notes: this.access.normalizeNotes(decision.notes),
+      ocr_status: sourceVersion.ocr_status ?? OcrStatus.NOT_REQUIRED,
+      ocr_extracted_text: sourceVersion.ocr_extracted_text ?? null,
+      ocr_completed_at: sourceVersion.ocr_completed_at ?? null,
+      ocr_error: sourceVersion.ocr_error ?? null,
+      is_source_of_truth: true,
+      uploaded_by: scope.user.id,
+    });
+    const savedVersion = await manager.save(DocumentVersion, newVersion);
+
+    const oldDocument = {
+      document_id: document.id,
+      document_number: document.document_number,
+      classification: document.classification,
+      current_version_id: document.current_version_id,
+    };
+    document.classification = requestedClassification;
+    document.current_version_id = savedVersion.id;
+    document.last_actor_id = scope.user.id;
+    await manager.save(Document, document);
+
+    await this.auditService.createCritical({
+      user_id: scope.user.id,
+      action: 'DOCUMENT_VERSION_CREATED',
+      entity_type: 'document_version',
+      entity_id: savedVersion.id,
+      description: `Document version ${versionNumber} created after approved classification increase.`,
+      old_values: null,
+      new_values: {
+        document_id: document.id,
+        version_id: savedVersion.id,
+        version_number: versionNumber,
+        classification: savedVersion.classification,
+        original_filename: savedVersion.original_filename,
+        uploaded_by: savedVersion.uploaded_by,
+        source_document_version_id: sourceVersion.id,
+      },
+    }, manager);
+    await this.auditService.createCritical({
+      user_id: scope.user.id,
+      action: 'DOCUMENT_CLASSIFICATION_CHANGED',
+      entity_type: 'document',
+      entity_id: document.id,
+      description: `Document classification changed from ${oldDocument.classification} to ${requestedClassification} after Assistant Secretary approval.`,
+      old_values: oldDocument,
+      new_values: {
+        document_id: document.id,
+        document_number: document.document_number,
+        classification: requestedClassification,
+        current_version_id: savedVersion.id,
+      },
+    }, manager);
+      return stored;
+    } catch (error) {
+      await this.storage.rollback(stored).catch(() => undefined);
+      throw error;
     }
   }
 
@@ -1294,16 +1632,9 @@ export class SubmissionsService {
         );
       }
 
-      const caseRecord = await this.access.getActiveCase(manager, caseId);
-      if (input.classification === undefined) {
-        classification = caseRecord.classification;
-      } else {
-        assertClassificationAtLeast(
-          caseRecord.classification,
-          classification,
-          'The submission classification must cover the linked Case classification.',
-        );
-      }
+      await this.access.getActiveCase(manager, caseId);
+      // A Case is an organizational container; linked Submissions carry
+      // their own classification and default to INTERNAL when unspecified.
     } else if (input.submissionType === SubmissionType.CASE_FILE) {
       if (!caseFileId) {
         throw new BadRequestException(
@@ -1324,24 +1655,9 @@ export class SubmissionsService {
       }
       caseId = caseFile.case_id;
 
-      const caseRecord = await this.access.getActiveCase(manager, caseId);
-      if (input.classification === undefined) {
-        classification = stricterClassification(
-          caseFile.classification,
-          caseRecord.classification,
-        );
-      } else {
-        assertClassificationAtLeast(
-          caseFile.classification,
-          classification,
-          'The submission classification must cover the linked Case File classification.',
-        );
-        assertClassificationAtLeast(
-          caseRecord.classification,
-          classification,
-          'The submission classification must cover the linked Case classification.',
-        );
-      }
+      await this.access.getActiveCase(manager, caseId);
+      // Case and Case File are containers; the Submission's own
+      // classification remains independent of both parent records.
     } else if (input.submissionType === SubmissionType.DOCUMENT) {
       if (!documentId) {
         throw new BadRequestException(
@@ -1405,24 +1721,11 @@ export class SubmissionsService {
       }
 
       if (caseId !== null) {
-        const linkedCase = await this.access.getActiveCase(manager, caseId);
-        assertClassificationAtLeast(
-          linkedCase.classification,
-          classification,
-          'The submission classification must cover the linked Case classification.',
-        );
+        await this.access.getActiveCase(manager, caseId);
       }
 
       if (caseFileId !== null) {
-        const linkedCaseFile = await this.access.getActiveCaseFile(
-          manager,
-          caseFileId,
-        );
-        assertClassificationAtLeast(
-          linkedCaseFile.classification,
-          classification,
-          'The submission classification must cover the linked Case File classification.',
-        );
+        await this.access.getActiveCaseFile(manager, caseFileId);
       }
     } else {
       if (caseId !== null || caseFileId !== null || documentId !== null) {
@@ -1584,16 +1887,14 @@ export class SubmissionsService {
         allowExecutiveTopSecretAcrossDepartments: true,
       },
     );
+    this.applyClassificationRequestVisibility(qb, scope);
 
     const submission = await qb.getOne();
     if (!submission) {
       throw new NotFoundException('Submission not found.');
     }
 
-    this.access.assertReadScope(
-      this.submissionScopeResource(submission),
-      scope,
-    );
+    this.assertSubmissionReadScope(submission, scope);
 
     const statusHistory = await this.buildStatusHistoryQuery(manager)
       .where('history.submission_id = :submissionId', { submissionId })
@@ -1607,6 +1908,83 @@ export class SubmissionsService {
       .getMany();
 
     return toSubmissionResponse(submission, statusHistory, routingHistory);
+  }
+
+  private submissionQueryScope(scope: Step6Scope): Step6Scope {
+    if (
+      scope.roleCode === ASSISTANT_SECRETARY &&
+      scope.mappedDepartmentId
+    ) {
+      // Classification approvals belong to the mapped Department, even when
+      // the Assistant Secretary also has another active Department ledger.
+      return {
+        ...scope,
+        departmentId: Number(scope.mappedDepartmentId),
+      };
+    }
+
+    return scope;
+  }
+
+  private applyClassificationRequestVisibility(
+    qb: SelectQueryBuilder<Submission>,
+    scope: Step6Scope,
+    alias = 'submission',
+  ): void {
+    if (scope.roleCode === SYSTEM_ADMINISTRATOR) {
+      qb.andWhere(
+        `(${alias}.requested_classification IS NULL OR ${alias}.requested_classification <> :adminHiddenRequestClassification)`,
+        { adminHiddenRequestClassification: SecurityClassification.TOP_SECRET },
+      );
+      return;
+    }
+
+    if (scope.roleCode === EXECUTIVE_OFFICER) {
+      qb.andWhere(
+        `(${alias}.requested_classification IS NULL OR ${alias}.requested_classification <> :executivePendingClassification OR ${alias}.status = :executiveApprovedStatus)`,
+        {
+          executivePendingClassification: SecurityClassification.TOP_SECRET,
+          executiveApprovedStatus: SubmissionStatus.APPROVED,
+        },
+      );
+    }
+  }
+
+  private assertSubmissionReadScope(
+    submission: Submission,
+    scope: Step6Scope,
+  ): void {
+    this.access.assertReadScope(this.submissionScopeResource(submission), scope);
+
+    if (submission.requested_classification !== SecurityClassification.TOP_SECRET) {
+      return;
+    }
+
+    if (scope.roleCode === SYSTEM_ADMINISTRATOR) {
+      throw new ForbiddenException(
+        'System administrators cannot view top_secret classification requests.',
+      );
+    }
+
+    if (
+      scope.roleCode === EXECUTIVE_OFFICER &&
+      submission.status !== SubmissionStatus.APPROVED
+    ) {
+      throw new ForbiddenException(
+        'Executive Officers may view top_secret classification requests only after approval.',
+      );
+    }
+
+    if (
+      scope.roleCode === ASSISTANT_SECRETARY ||
+      scope.roleCode === EXECUTIVE_OFFICER
+    ) {
+      this.access.assertViewClassification(
+        scope,
+        SecurityClassification.TOP_SECRET,
+        submission.department_id,
+      );
+    }
   }
 
   private submissionScopeResource(submission: Submission): Step6ScopedResource {
@@ -1746,6 +2124,8 @@ export class SubmissionsService {
       case_id: submission.case_id ?? null,
       case_file_id: submission.case_file_id ?? null,
       document_id: submission.document_id ?? null,
+      requested_classification: submission.requested_classification ?? null,
+      source_document_version_id: submission.source_document_version_id ?? null,
       parent_submission_id: submission.parent_submission_id ?? null,
       supersedes_submission_id: submission.supersedes_submission_id ?? null,
       sequence_no: submission.sequence_no ?? 1,

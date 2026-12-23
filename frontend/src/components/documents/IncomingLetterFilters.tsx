@@ -1,7 +1,7 @@
 import { Field, FilterBar } from '../ui';
 import { usePhase4Lookups } from '../../hooks/usePhase4Lookups';
 import { validateDateRange } from '../../lib/date';
-import { classificationLabel } from '../../lib/case-management';
+import { classificationLabel } from '../../lib/step6';
 import { COPY, t } from '../../lib/i18n';
 import { letterStatusLabel } from '../../lib/step6';
 import {

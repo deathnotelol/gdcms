@@ -4,14 +4,14 @@ import { Alert, Field, Modal } from '../ui';
 import { useAction } from '../../hooks/useAction';
 import { useDocumentOptions } from '../../hooks/useDocumentOptions';
 import { saveBinaryFile, type ApiBlobResponse } from '../../lib/api';
-import { classificationLabel } from '../../lib/case-management';
+import { classificationLabel } from '../../lib/step6';
 import { COPY, t } from '../../lib/i18n';
 import {
   formatFileSize,
   isPreviewableMime,
-  stricterClassification,
 } from '../../lib/step6';
 import { documentsApi } from '../../services/documentsApi';
+import { submissionsApi } from '../../services/submissionsApi';
 import {
   DOCUMENT_STATUSES,
   SECURITY_CLASSIFICATIONS,
@@ -19,6 +19,11 @@ import {
   type DocumentStatus,
   type SecurityClassification,
 } from '../../types/documents';
+
+function securityClassificationRank(value: SecurityClassification): number {
+  if (value === 'unclassified' || value === 'public') return 0;
+  return SECURITY_CLASSIFICATIONS.indexOf(value);
+}
 
 export const ACCEPTED_DOCUMENT_FILES = [
   '.pdf',
@@ -177,15 +182,9 @@ export function CreateDocumentDialog({
   }
 
   function handleCaseFileChange(value: string) {
-    const selected = options.caseFiles.find((item) => item.id === Number(value));
-    const parentCase = options.cases.find((item) => item.id === selected?.caseId);
     setForm((current) => ({
       ...current,
       case_file_id: value,
-      classification:
-        selected && parentCase
-          ? stricterClassification(selected.classification, parentCase.classification)
-          : selected?.classification ?? current.classification,
     }));
   }
 
@@ -344,6 +343,126 @@ export function CreateDocumentDialog({
   );
 }
 
+export function CreateDocumentClassificationRequestDialog({
+  open,
+  record,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  record: DocumentRecord | null;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const [requestedClassification, setRequestedClassification] =
+    useState<SecurityClassification>('top_secret');
+  const [reason, setReason] = useState('');
+  const [notes, setNotes] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
+
+  const availableClassifications = record
+    ? SECURITY_CLASSIFICATIONS.filter(
+        (value) =>
+          securityClassificationRank(value) >
+          securityClassificationRank(record.classification),
+      )
+    : [];
+
+  useEffect(() => {
+    if (open && record) {
+      const available = SECURITY_CLASSIFICATIONS.filter(
+        (value) =>
+          securityClassificationRank(value) >
+          securityClassificationRank(record.classification),
+      );
+      setRequestedClassification(
+        available.includes('top_secret')
+          ? 'top_secret'
+          : available[available.length - 1] ?? 'top_secret',
+      );
+      setReason('');
+      setNotes('');
+      setValidationError(null);
+    }
+  }, [open, record?.id, record?.classification]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setValidationError(null);
+    if (!record || !reason.trim()) {
+      setValidationError(t('Classification ပြောင်းလဲရန် အကြောင်းပြချက် မဖြစ်မနေ လိုအပ်ပါသည်။'));
+      return;
+    }
+    if (!availableClassifications.includes(requestedClassification)) {
+      setValidationError(t('လက်ရှိအဆင့်ထက် ပိုမြင့်သော Classification ကို ရွေးချယ်ပါ။'));
+      return;
+    }
+    const result = await run(
+      () => submissionsApi.createDocumentClassificationRequest({
+        document_id: record.id,
+        requested_classification: requestedClassification,
+        reason: reason.trim(),
+        ...(optional(notes) ? { notes: optional(notes) } : {}),
+      }),
+      {
+        title: t('Classification တောင်းခံမှု တင်ပြီး'),
+        message: t('စာရွက်စာတမ်း၏ လက်ရှိ Classification ကို မပြောင်းသေးပါ။ Assistant Secretary အတည်ပြုပြီးမှ ပြောင်းလဲပါမည်။'),
+      },
+    );
+    if (result) {
+      onCreated();
+      onClose();
+    }
+  }
+
+  return (
+    <Modal
+      open={open && Boolean(record)}
+      onClose={onClose}
+      title={record ? t('Classification အဆင့်မြှင့်ရန် တင်ပြခြင်း — {p0}', { p0: record.document_number }) : t('Classification အဆင့်မြှင့်ရန်')}
+      wide
+      footer={<FormFooter busy={busy} onCancel={onClose} submitLabel={t('အတည်ပြုရန် တင်ပြမည်')} />}
+    >
+      <form className="form-grid" onSubmit={handleSubmit}>
+        <FormAlert error={validationError ?? error} />
+        <Alert variant="info" title={t('လက်ရှိ Classification')}>
+          {record ? classificationLabel(record.classification) : COPY.none}
+          {' · '}
+          {t('တင်ပြပြီးသည်နှင့် Document ကို မပြောင်းပါ။ Assistant Secretary အတည်ပြုပြီးမှ Version အသစ်ဖြင့် အဆင့်မြှင့်ပါမည်။')}
+        </Alert>
+        <Field label={t('တောင်းခံသည့် Classification')} htmlFor="doc-classification-request-target" required>
+          <select
+            id="doc-classification-request-target"
+            value={requestedClassification}
+            onChange={(event) => setRequestedClassification(event.target.value as SecurityClassification)}
+          >
+            {availableClassifications.map((value) => (
+              <option key={value} value={value}>{classificationLabel(value)}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label={COPY.reason} htmlFor="doc-classification-request-reason" required>
+          <textarea
+            id="doc-classification-request-reason"
+            value={reason}
+            maxLength={500}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Field>
+        <Field label={COPY.notes} htmlFor="doc-classification-request-notes">
+          <textarea
+            id="doc-classification-request-notes"
+            value={notes}
+            maxLength={2000}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
 export function CreateDocumentVersionDialog({
   open,
   record,
@@ -356,8 +475,6 @@ export function CreateDocumentVersionDialog({
   onCreated: () => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
-  const [classification, setClassification] =
-    useState<SecurityClassification>('internal');
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
   const [progress, setProgress] = useState(0);
@@ -368,7 +485,6 @@ export function CreateDocumentVersionDialog({
   useEffect(() => {
     if (open && record) {
       setFile(null);
-      setClassification(record.classification);
       setReason('');
       setNotes('');
       setProgress(0);
@@ -389,7 +505,7 @@ export function CreateDocumentVersionDialog({
         documentsApi.uploadVersion(
           record.id,
           {
-            classification,
+            classification: record.classification,
             reason: reason.trim(),
             ...(optional(notes) ? { notes: optional(notes) } : {}),
           },
@@ -428,21 +544,11 @@ export function CreateDocumentVersionDialog({
         <Alert variant="warning" title={t('မပြောင်းလဲနိုင်သော Version')}>
           {t('ရှိပြီးသား Version များကို မပြင်ဆင်ပါ။ ဤလုပ်ဆောင်ချက်သည် ဖိုင်အသစ်ဖြင့် Version အသစ်တစ်ခုသာ ထည့်ပါသည်။')}
         </Alert>
-        <Field label={COPY.classification} htmlFor="doc-version-classification" required>
-          <select
-            id="doc-version-classification"
-            value={classification}
-            onChange={(event) =>
-              setClassification(event.target.value as SecurityClassification)
-            }
-          >
-            {SECURITY_CLASSIFICATIONS.map((value) => (
-              <option key={value} value={value}>
-                {classificationLabel(value)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <Alert variant="info" title={COPY.classification}>
+          {t('Version အသစ်သည် လက်ရှိ Document Classification ကိုသာ ဆက်လက်အသုံးပြုပါမည်။ အဆင့်မြှင့်လိုပါက အတည်ပြုချက်တောင်းခံပါ။')}
+          {' '}
+          <strong>{record ? classificationLabel(record.classification) : COPY.none}</strong>
+        </Alert>
         <FilePicker
           file={file}
           onFile={setFile}
@@ -484,8 +590,6 @@ export function UpdateDocumentDialog({
 }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [classification, setClassification] =
-    useState<SecurityClassification>('internal');
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -495,7 +599,6 @@ export function UpdateDocumentDialog({
     if (open && record) {
       setTitle(record.title);
       setDescription(record.description ?? '');
-      setClassification(record.classification);
       setReason('');
       setNotes('');
       setValidationError(null);
@@ -510,10 +613,6 @@ export function UpdateDocumentDialog({
       setValidationError(t('ခေါင်းစဉ် လိုအပ်ပါသည်။'));
       return;
     }
-    if (classification !== record.classification && !reason.trim()) {
-      setValidationError(t('Classification ပြောင်းလဲပါက အကြောင်းပြချက် လိုအပ်ပါသည်။'));
-      return;
-    }
     const result = await run(
       () =>
         documentsApi.update(record.id, {
@@ -521,7 +620,6 @@ export function UpdateDocumentDialog({
           ...(optional(description)
             ? { description: optional(description) }
             : { description: '' }),
-          classification,
           ...(reason.trim() ? { reason: reason.trim() } : {}),
           ...(optional(notes) ? { notes: optional(notes) } : {}),
         }),
@@ -550,21 +648,10 @@ export function UpdateDocumentDialog({
             onChange={(event) => setTitle(event.target.value)}
           />
         </Field>
-        <Field label={COPY.classification} htmlFor="doc-edit-classification" required>
-          <select
-            id="doc-edit-classification"
-            value={classification}
-            onChange={(event) =>
-              setClassification(event.target.value as SecurityClassification)
-            }
-          >
-            {SECURITY_CLASSIFICATIONS.map((value) => (
-              <option key={value} value={value}>
-                {classificationLabel(value)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <Alert variant="info" title={COPY.classification}>
+          <strong>{record ? classificationLabel(record.classification) : COPY.none}</strong>
+          <p>{t('Classification အဆင့်မြှင့်ခြင်းကို Officer သို့မဟုတ် Staff က တင်ပြပြီး သက်ဆိုင်ရာ Assistant Secretary က အတည်ပြုပြီးမှ ပြောင်းလဲပါမည်။')}</p>
+        </Alert>
         <Field label={t('ဖော်ပြချက်')} htmlFor="doc-edit-description">
           <textarea
             id="doc-edit-description"
@@ -576,8 +663,7 @@ export function UpdateDocumentDialog({
         <Field
           label={COPY.reason}
           htmlFor="doc-edit-reason"
-          required={record ? classification !== record.classification : false}
-          hint={t('Classification ပြောင်းလဲပါက အကြောင်းပြချက် မဖြစ်မနေ လိုအပ်ပါသည်။')}
+          hint={t('အချက်အလက် ပြင်ဆင်ရသည့် အကြောင်းပြချက်ကို ထည့်နိုင်ပါသည်။')}
         >
           <textarea
             id="doc-edit-reason"

@@ -1,4 +1,3 @@
-import { SecurityClassification } from '../security-classification.enum';
 
 import { CaseManagementService } from './case-management.service';
 import {
@@ -47,7 +46,6 @@ function makeCase(
     numbering_year: 2026,
     sequence_no: 1,
     case_type_id: 1,
-    classification: SecurityClassification.INTERNAL,
     title: 'Lifecycle guard case',
     description: null,
     status,
@@ -82,7 +80,6 @@ function makeCaseFile(
     status,
     due_date: null,
     due_date_notes: null,
-    classification: SecurityClassification.INTERNAL,
     created_by: 42,
     updated_by: 42,
     archived_by: null,

@@ -1,5 +1,3 @@
-import { SecurityClassification } from '../security-classification.enum';
-
 import { CaseManagementService } from './case-management.service';
 import { toCaseFileResponse } from './case-management.mapper';
 import {
@@ -140,7 +138,6 @@ function makeCase(
     numbering_year: 2026,
     sequence_no: 1,
     case_type_id: 1,
-    classification: SecurityClassification.INTERNAL,
     title: 'C2 workflow case',
     description: null,
     status,
@@ -175,7 +172,6 @@ function makeCaseFile(
     status,
     due_date: null,
     due_date_notes: null,
-    classification: SecurityClassification.INTERNAL,
     created_by: 42,
     updated_by: 42,
     archived_by: null,
@@ -532,83 +528,43 @@ describe('Case Module C2 workflow consistency', () => {
     ]);
   });
 
-  it('creates a Case File under the locked parent with an inherited or stricter classification', async () => {
-    parentCase = makeCase(CaseStatus.OPEN, {
-      classification: SecurityClassification.INTERNAL,
-    });
+  it('creates Case Files without inheriting classification from the parent Case', async () => {
+    parentCase = makeCase(CaseStatus.OPEN);
 
     await service.createCaseFile(
       {
         caseId: 7,
         fileReference: 'LEGACY-IGNORED',
-        fileName: ' Inherited.pdf ',
-        classification: SecurityClassification.INTERNAL,
+        fileName: ' Evidence.pdf ',
       },
       OFFICER_ACTOR,
     );
 
-    const inherited = caseFileSaves()[0].value;
-    expect(inherited.case_id).toBe(7);
-    expect(inherited.file_name).toBe('Inherited.pdf');
-    expect(inherited.file_reference).toBe('GDCMS/2026/000001/02');
-    expect(inherited.file_number).toBe('GDCMS/2026/000001/02');
-    expect(inherited.status).toBe(CaseFileStatus.DRAFT);
-    expect(inherited.classification).toBe(SecurityClassification.INTERNAL);
+    const created = caseFileSaves()[0].value;
+    expect(created.case_id).toBe(7);
+    expect(created.file_name).toBe('Evidence.pdf');
+    expect(created.file_reference).toBe('GDCMS/2026/000001/02');
+    expect(created.file_number).toBe('GDCMS/2026/000001/02');
+    expect(created.status).toBe(CaseFileStatus.DRAFT);
+    expect(created).not.toHaveProperty('classification');
     expect(lockCalls).toEqual(['parent:7']);
-
-    saved.length = 0;
-    await service.createCaseFile(
-      {
-        caseId: 7,
-        fileName: 'Stricter.pdf',
-        classification: SecurityClassification.CONFIDENTIAL,
-      },
-      OFFICER_ACTOR,
-    );
-    expect(caseFileSaves()[0].value.classification).toBe(
-      SecurityClassification.CONFIDENTIAL,
-    );
   });
 
-  it('rejects a looser Case File classification on create and metadata update', async () => {
-    parentCase = makeCase(CaseStatus.OPEN, {
-      classification: SecurityClassification.SECRET,
-    });
+  it('updates Case File metadata without comparing it to a parent classification', async () => {
+    parentCase = makeCase(CaseStatus.OPEN);
+    caseFile = makeCaseFile(CaseFileStatus.DRAFT);
 
-    await expect(
-      service.createCaseFile(
-        {
-          caseId: 7,
-          fileName: 'Looser.pdf',
-          classification: SecurityClassification.INTERNAL,
-        },
-        OFFICER_ACTOR,
-      ),
-    ).rejects.toThrow(/equal to or stricter than the parent classification/i);
-    expect(caseFileSaves()).toHaveLength(0);
-    expect(auditService.create).not.toHaveBeenCalled();
+    await service.updateCaseFile(
+      {
+        caseFileId: 12,
+        fileName: 'Updated evidence.pdf',
+      },
+      OFFICER_ACTOR,
+    );
 
-    saved.length = 0;
-    parentCase = makeCase(CaseStatus.OPEN, {
-      classification: SecurityClassification.CONFIDENTIAL,
-    });
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT, {
-      classification: SecurityClassification.SECRET,
-    });
-
-    await expect(
-      service.updateCaseFile(
-        {
-          caseFileId: 12,
-          fileName: 'Looser edit.pdf',
-          classification: SecurityClassification.INTERNAL,
-        },
-        OFFICER_ACTOR,
-      ),
-    ).rejects.toThrow(/equal to or stricter than the parent classification/i);
-    expect(caseFile.file_name).toBe('Evidence.pdf');
-    expect(caseFile.classification).toBe(SecurityClassification.SECRET);
-    expect(caseFileSaves()).toHaveLength(0);
+    expect(caseFile.file_name).toBe('Updated evidence.pdf');
+    expect(caseFile).not.toHaveProperty('classification');
+    expect(caseFileSaves()).toHaveLength(1);
   });
 
   it('appends status history and audit values for a Case File transition', async () => {

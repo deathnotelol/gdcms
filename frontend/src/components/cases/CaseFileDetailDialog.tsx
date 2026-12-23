@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { t } from '../../lib/i18n';
 import {
   useCallback,
@@ -40,7 +41,6 @@ import {
   CASE_FILE_STATUS_LABELS,
   caseFileStatusLabel,
   caseSummaryLabel,
-  classificationLabel,
   generatedFileNumberLabel,
 } from '../../lib/case-management';
 import { canPerformRoutineStep6 } from '../../lib/step6';
@@ -61,6 +61,7 @@ type DetailContainerProps = {
   pageMode: boolean;
   title: string;
   onClose: () => void;
+  backTo?: string;
   children: React.ReactNode;
 };
 
@@ -68,6 +69,7 @@ function CaseFileDetailContainer({
   pageMode,
   title,
   onClose,
+  backTo,
   children,
 }: DetailContainerProps) {
   if (pageMode) {
@@ -78,9 +80,9 @@ function CaseFileDetailContainer({
             <p className="page-eyebrow">{t('အမှုဖိုင် စီမံခန့်ခွဲမှု')}</p>
             <h1>{title}</h1>
           </div>
-          <button type="button" className="button button-secondary" onClick={onClose}>
-            {t('အမှုဖိုင်စာရင်းသို့ ပြန်သွားရန်')}
-          </button>
+          <Link className="button button-secondary" to={backTo ?? '/case-files'}>
+            {t('မိခင်အမှုသို့ ပြန်သွားရန်')}
+          </Link>
         </div>
         {children}
       </section>
@@ -230,7 +232,7 @@ export function CaseFileDetailDialog({
 
   return (
     <>
-      <CaseFileDetailContainer pageMode={pageMode} onClose={onClose} title={record ? `${generatedFileNumberLabel(record.file_number, record.file_reference)} — ${record.file_name}` : t('အမှုဖိုင် အသေးစိတ်')}>
+      <CaseFileDetailContainer pageMode={pageMode} onClose={onClose} backTo={record ? `/cases/${record.case_id}` : '/case-files'} title={record ? `${generatedFileNumberLabel(record.file_number, record.file_reference)} — ${record.file_name}` : t('အမှုဖိုင် အသေးစိတ်')}>
         {loadError ? <ErrorNotice error={loadError} onRetry={() => setLocalVersion((v) => v + 1)} /> : null}
         {loading ? <TableSkeleton rows={5} columns={3} /> : null}
 
@@ -307,7 +309,6 @@ export function CaseFileDetailDialog({
                     { label: t("အမှု"), value: caseSummaryLabel(record.case) },
                     { label: COPY.fileDueDate, value: record.due_date ? formatUtcDate(record.due_date) : COPY.none },
                     { label: t('သတ်မှတ်ရက် မှတ်ချက်'), value: record.due_date_notes ?? COPY.none },
-                    { label: COPY.classification, value: classificationLabel(record.classification) },
                     { label: COPY.status, value: caseFileStatusLabel(record.status) },
                     { label: t("ဖော်ပြချက်"), value: record.description ?? COPY.none },
                     { label: t("ဖန်တီးသူ"), value: <SafeUserCell user={record.creator} /> },

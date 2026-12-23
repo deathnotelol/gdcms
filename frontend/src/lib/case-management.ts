@@ -13,7 +13,6 @@ import type {
   SafeCaseTypeSummary,
   SafeCaseUser,
 } from '../types/case-management';
-import type { SecurityClassification } from '../types/documents';
 
 export const CASE_STATUS_LABELS: Record<CaseStatus, string> = localizeMap({
   open: 'ဖွင့်ထားသည်',
@@ -59,16 +58,6 @@ const PRIORITY_VARIANTS: Record<CasePriority, BadgeVariant> = {
   urgent: 'danger',
 };
 
-const CLASSIFICATION_VARIANTS: Record<SecurityClassification, BadgeVariant> = {
-  unclassified: 'neutral',
-  public: 'info',
-  internal: 'brand',
-  restricted: 'warning',
-  confidential: 'warning',
-  secret: 'danger',
-  top_secret: 'danger',
-};
-
 const FILE_STATUS_VARIANTS: Record<CaseFileStatus, BadgeVariant> = {
   draft: 'neutral',
   in_progress: 'brand',
@@ -97,14 +86,6 @@ export function caseStatusVariant(status: CaseStatus): BadgeVariant {
 
 export function casePriorityVariant(priority: CasePriority): BadgeVariant {
   return PRIORITY_VARIANTS[priority] ?? 'neutral';
-}
-
-export function caseClassificationVariant(
-  classification: SecurityClassification | null | undefined,
-): BadgeVariant {
-  return classification
-    ? CLASSIFICATION_VARIANTS[classification] ?? 'neutral'
-    : 'neutral';
 }
 
 export function caseFileStatusVariant(status: CaseFileStatus): BadgeVariant {
@@ -166,11 +147,11 @@ export function caseListScopeDescription(
 ): string {
   switch (roleCode) {
     case 'system_administrator':
-      return t('စနစ်စီမံခန့်ခွဲသူသည် Top Secret အမှုများမှအပ အမှုမှတ်တမ်းများကို ဌာနအားလုံးတွင် ကြည့်ရှုနိုင်ပါသည်။');
+      return t('ခွင့်ပြုထားသော ဌာနများရှိ အမှုမှတ်တမ်းများကို ကြည့်ရှုနိုင်ပါသည်။');
     case 'executive_officer':
-      return t('အမှုမှတ်တမ်းများကို ဌာနအားလုံးတွင် ကြည့်ရှုနိုင်ပြီး Top Secret အပါအဝင် လျှို့ဝှက်အဆင့်များကို ခွင့်ပြုချက်အတိုင်းသာ ကြည့်ရှုနိုင်ပါသည်။');
+      return t('ကြည့်ရှုခွင့်ရှိသော အမှုမှတ်တမ်းများကို ကြည့်ရှုနိုင်ပါသည်။');
     case 'assistant_secretary':
-      return t('မိမိတာဝန်ယူထားသော ဌာနအတွင်းရှိ အမှုများကို ကြည့်ရှုနိုင်ပြီး Top Secret အမှုများအတွက် သက်ဆိုင်ရာခွင့်ပြုချက်ကို စစ်ဆေးပါသည်။');
+      return t('မိမိတာဝန်ယူထားသော ဌာနအတွင်းရှိ အမှုမှတ်တမ်းများကို ကြည့်ရှုနိုင်ပါသည်။');
     case 'officer':
       return t('မိမိဌာန၏ တာဝန်ကျ Section အတွင်းရှိ သို့မဟုတ် မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။');
     case 'staff':
@@ -359,29 +340,6 @@ export function generatedFileNumberLabel(
   fallbackReference?: string | null,
 ): string {
   return fileNumber || fallbackReference || COPY.none;
-}
-
-export function classificationLabel(
-  classification: SecurityClassification | null | undefined,
-): string {
-  switch (classification) {
-    case 'unclassified':
-      return t('အမျိုးအစား မသတ်မှတ်ရ');
-    case 'public':
-      return t('အများဆိုင်');
-    case 'internal':
-      return t('အတွင်းစာ');
-    case 'restricted':
-      return t('ကန့်သတ်');
-    case 'confidential':
-      return t('လျှို့ဝှက်');
-    case 'secret':
-      return t('အလွန်လျှို့ဝှက်');
-    case 'top_secret':
-      return t('အလွန်လျှို့ဝှက်ဆုံး');
-    default:
-      return COPY.none;
-  }
 }
 
 export function safeUserLabel(

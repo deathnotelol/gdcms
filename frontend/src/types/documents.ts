@@ -98,7 +98,6 @@ export interface SafeStep6CaseFileSummary {
   file_name: string;
   status: string;
   due_date?: string | null;
-  classification?: SecurityClassification | null;
 }
 
 /* -------------------------------------------------------------------------- */

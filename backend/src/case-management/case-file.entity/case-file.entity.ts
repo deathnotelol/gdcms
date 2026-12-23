@@ -10,7 +10,6 @@ import {
 } from 'typeorm';
 
 import { User } from '../../users/user.entity';
-import { SecurityClassification } from '../../security-classification.enum';
 import { Case } from '../case.entity/case.entity';
 import { CaseFileStatus } from '../case-management.enums';
 
@@ -20,7 +19,6 @@ import { CaseFileStatus } from '../case-management.enums';
   unique: true,
 })
 @Index('idx_case_files_case_status', ['case_id', 'status'])
-@Index('idx_case_files_classification', ['classification'])
 @Index('idx_case_files_due_date', ['due_date'])
 @Index('idx_case_files_created_by', ['created_by'])
 export class CaseFile {
@@ -68,13 +66,6 @@ export class CaseFile {
   /** Bounded note describing the current due date. History keeps prior notes. */
   @Column({ type: 'varchar', length: 2000, nullable: true })
   due_date_notes: string | null;
-
-  @Column({
-    type: 'enum',
-    enum: SecurityClassification,
-    default: SecurityClassification.INTERNAL,
-  })
-  classification: SecurityClassification;
 
   @Column({ type: 'int' })
   created_by: number;

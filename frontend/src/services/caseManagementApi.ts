@@ -37,7 +37,6 @@ import type {
   UpdateCaseFileBody,
   UpdateCaseTypeBody,
 } from '../types/case-management';
-import type { SecurityClassification } from '../types/documents';
 
 function compact(query: QueryParams): QueryParams {
   const result: QueryParams = {};
@@ -87,9 +86,6 @@ export function normalizeCaseListQuery(query: QueryParams): CaseListQuery {
     status: stringValue(query.status) as CaseStatus | '',
     priority: stringValue(query.priority) as CasePriority | '',
     case_type_id: queryId(query.case_type_id),
-    classification: stringValue(
-      query.classification,
-    ) as SecurityClassification | '',
     numbering_year: queryId(query.numbering_year),
     sequence_no: queryId(query.sequence_no),
     department_id: queryId(query.department_id),
@@ -111,9 +107,6 @@ export function normalizeCaseFileListQuery(query: QueryParams): CaseFileListQuer
     section_id: queryId(query.section_id),
     created_by: queryId(query.created_by),
     status: stringValue(query.status) as CaseFileStatus | '',
-    classification: stringValue(
-      query.classification,
-    ) as SecurityClassification | '',
     fromDate: stringValue(query.fromDate),
     toDate: stringValue(query.toDate),
     page: positiveNumber(query.page, 1),
@@ -230,7 +223,6 @@ export const casesApi = {
         status: query.status || undefined,
         priority: query.priority || undefined,
         case_type_id: optionalId(query.case_type_id),
-        classification: query.classification || undefined,
         numbering_year: optionalId(query.numbering_year),
         sequence_no: optionalId(query.sequence_no),
         department_id: optionalId(query.department_id),
@@ -374,7 +366,6 @@ export const caseFilesApi = {
         section_id: optionalId(query.section_id),
         created_by: optionalId(query.created_by),
         status: query.status || undefined,
-        classification: query.classification || undefined,
       }),
       signal,
     });

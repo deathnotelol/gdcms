@@ -25,7 +25,6 @@ import {
   CASE_STATUS_LABELS,
   casePriorityLabel,
   caseStatusLabel,
-  classificationLabel,
 } from '../../lib/case-management';
 import { caseTypesApi } from '../../services/caseManagementApi';
 import type {
@@ -34,7 +33,6 @@ import type {
   CaseStatus,
   CaseTypeResponseDto,
 } from '../../types/case-management';
-import { SECURITY_CLASSIFICATIONS } from '../../types/documents';
 
 const PAGE_LIMITS = [10, 20, 50, 100] as const;
 
@@ -121,9 +119,6 @@ export function CaseFilters({
 
   const statusOptions = optionsFromEntries(Object.entries(CASE_STATUS_LABELS));
   const priorityOptions = optionsFromEntries(Object.entries(CASE_PRIORITY_LABELS));
-  const classificationOptions: SearchableSelectOption[] = SECURITY_CLASSIFICATIONS.map(
-    (value) => ({ value, label: classificationLabel(value) }),
-  );
   const caseTypeOptions: SearchableSelectOption[] = caseTypes.map((caseType) => ({
     value: String(caseType.id),
     label: `${caseType.code} — ${caseType.name}`,
@@ -183,12 +178,6 @@ export function CaseFilters({
         ? `${selectedCaseType.code} — ${selectedCaseType.name}`
         : filters.case_type_id,
       () => onChange({ case_type_id: '', page: 1 }),
-    ),
-    filterChip(
-      'classification',
-      COPY.classification,
-      filters.classification ? classificationLabel(filters.classification) : '',
-      () => onChange({ classification: '', page: 1 }),
     ),
     filterChip(
       'department_id',
@@ -302,24 +291,6 @@ export function CaseFilters({
                 }
                 options={priorityOptions}
                 placeholder={t('ဦးစားပေး အားလုံး')}
-              />
-            </Field>
-
-            <Field
-              label={COPY.classification}
-              htmlFor="case-filter-classification"
-            >
-              <SearchableSelect
-                id="case-filter-classification"
-                value={filters.classification ?? ''}
-                onChange={(value) =>
-                  onChange({
-                    classification: value as CaseListQuery['classification'],
-                    page: 1,
-                  })
-                }
-                options={classificationOptions}
-                placeholder={t('အမျိုးအစားခွဲခြားမှု အားလုံး')}
               />
             </Field>
 

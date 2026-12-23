@@ -33,7 +33,6 @@ export function CaseDetailPage() {
   const { caseId: caseIdParam } = useParams<{ caseId: string }>();
   const { session } = useAuth();
   const roleCode = session?.user.roleCode;
-  const userId = session?.user.id;
   const caseId = Number(caseIdParam);
   const validCaseId = Number.isSafeInteger(caseId) && caseId > 0;
 
@@ -88,7 +87,6 @@ export function CaseDetailPage() {
       <CaseDetailWorkspace
         caseId={caseId}
         roleCode={roleCode}
-        userId={userId}
         variant="page"
         onRecordChange={handleRecordChange}
       />

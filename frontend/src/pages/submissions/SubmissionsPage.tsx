@@ -202,6 +202,7 @@ export function SubmissionsPage() {
         submissionStatusLabel(row.status),
         submissionTypeLabel(row.submission_type),
         row.classification,
+        row.requested_classification ?? '',
         `v${row.version_number}`,
         `seq ${row.sequence_no}`,
         row.case?.case_number ?? '',
@@ -267,7 +268,15 @@ export function SubmissionsPage() {
       key: 'classification',
       header: COPY.classification,
       render: (row) => (
-        <ClassificationBadge classification={row.classification} />
+        <span className="cell-stack">
+          <ClassificationBadge classification={row.classification} />
+          {row.requested_classification ? (
+            <span className="cell-stack">
+              <span className="cell-muted">{t('တောင်းခံထားသည့် အဆင့်')}</span>
+              <ClassificationBadge classification={row.requested_classification} />
+            </span>
+          ) : null}
+        </span>
       ),
     },
     {
@@ -308,7 +317,7 @@ export function SubmissionsPage() {
           >
             {COPY.view}
           </button>
-          {row.status === 'returned' && canMutate ? (
+          {row.status === 'returned' && canMutate && !row.requested_classification ? (
             <button
               type="button"
               className="button button-primary button-small"
@@ -517,6 +526,7 @@ export function SubmissionsPage() {
           version={detailVersion}
           canMutate={canMutate}
           canReview={canReview}
+          isAssistantSecretary={roleCode === 'assistant_secretary'}
           onClose={() => setSelectedId(null)}
           onChanged={refreshAll}
           onResubmit={(record) => setResubmitting(record)}
@@ -551,11 +561,13 @@ function SubmissionDetailDialog({
   onClose,
   onChanged,
   onResubmit,
+  isAssistantSecretary,
 }: {
   id: number;
   version: number;
   canMutate: boolean;
   canReview: boolean;
+  isAssistantSecretary: boolean;
   onClose: () => void;
   onChanged: () => void;
   onResubmit: (record: SubmissionRecord) => void;
@@ -571,6 +583,11 @@ function SubmissionDetailDialog({
     useState<Step6HistoryQuery>(DEFAULT_HISTORY_QUERY);
   const [lineageQuery, setLineageQuery] =
     useState<Step6HistoryQuery>(DEFAULT_HISTORY_QUERY);
+  const [decisionAction, setDecisionAction] = useState<'approve' | 'reject' | 'return' | null>(null);
+  const [decisionReason, setDecisionReason] = useState('');
+  const [decisionNotes, setDecisionNotes] = useState('');
+  const [decisionValidationError, setDecisionValidationError] = useState<string | null>(null);
+  const { busy: decisionBusy, error: decisionError, run: runDecision } = useAction();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -656,12 +673,46 @@ function SubmissionDetailDialog({
     onChanged();
   }
 
+  const isClassificationRequest = Boolean(record?.requested_classification);
+  const canReviewThisRecord = isClassificationRequest
+    ? isAssistantSecretary
+    : canReview;
   const canResubmit = Boolean(
-    record && record.status === 'returned' && canMutate,
+    record && record.status === 'returned' && canMutate && !isClassificationRequest,
   );
 
+  async function handleClassificationDecision(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setDecisionValidationError(null);
+    if (!record || !decisionAction || !decisionReason.trim()) {
+      setDecisionValidationError(t('ဆုံးဖြတ်ချက်အတွက် အကြောင်းပြချက် မဖြစ်မနေ လိုအပ်ပါသည်။'));
+      return;
+    }
+    const body = {
+      reason: decisionReason.trim(),
+      ...(decisionNotes.trim() ? { notes: decisionNotes.trim() } : {}),
+    };
+    const operation = decisionAction === 'approve'
+      ? submissionsApi.approve(record.id, body)
+      : decisionAction === 'reject'
+        ? submissionsApi.reject(record.id, body)
+        : submissionsApi.returnToSubmitter(record.id, body);
+    const completed = await runDecision(
+      () => operation,
+      { title: decisionAction === 'approve' ? t('Classification အတည်ပြုပြီး') : decisionAction === 'reject' ? t('တောင်းခံမှု ပယ်ချပြီး') : t('ပြင်ဆင်ရန် ပြန်ပို့ပြီး') },
+    );
+    if (completed) {
+      setDecisionAction(null);
+      setDecisionReason('');
+      setDecisionNotes('');
+      refreshDetail();
+      onChanged();
+    }
+  }
+
   return (
-    <Modal
+    <>
+      <Modal
       open
       onClose={onClose}
       wide
@@ -675,6 +726,34 @@ function SubmissionDetailDialog({
           >
             {COPY.close}
           </button>
+          {isClassificationRequest && isAssistantSecretary && record?.status === 'in_review' ? (
+            <>
+              <button type="button" className="button button-secondary" onClick={() => {
+                  setDecisionReason('');
+                  setDecisionNotes('');
+                  setDecisionValidationError(null);
+                  setDecisionAction('return');
+                }}>
+                {t('ပြင်ဆင်ရန် ပြန်ပို့မည်')}
+              </button>
+              <button type="button" className="button button-danger" onClick={() => {
+                  setDecisionReason('');
+                  setDecisionNotes('');
+                  setDecisionValidationError(null);
+                  setDecisionAction('reject');
+                }}>
+                {t('ပယ်ချရန်')}
+              </button>
+              <button type="button" className="button button-primary" onClick={() => {
+                  setDecisionReason('');
+                  setDecisionNotes('');
+                  setDecisionValidationError(null);
+                  setDecisionAction('approve');
+                }}>
+                {t('အတည်ပြုရန်')}
+              </button>
+            </>
+          ) : null}
           {canResubmit && record ? (
             <button
               type="button"
@@ -725,7 +804,15 @@ function SubmissionDetailDialog({
                   {
                     label: COPY.classification,
                     value: (
-                      <ClassificationBadge classification={record.classification} />
+                      <span className="cell-stack">
+                        <ClassificationBadge classification={record.classification} />
+                        {record.requested_classification ? (
+                          <span className="cell-stack">
+                            <span className="cell-muted">{t('တောင်းခံထားသည့် အဆင့်')}</span>
+                            <ClassificationBadge classification={record.requested_classification} />
+                          </span>
+                        ) : null}
+                      </span>
                     ),
                   },
                   {
@@ -816,7 +903,11 @@ function SubmissionDetailDialog({
                 </Alert>
               ) : null}
 
-              {canReview ? (
+              {isClassificationRequest ? (
+                <Alert variant="info" title={t('Document Classification တောင်းခံမှု')}>
+                  {t('Officer သို့မဟုတ် Staff က တင်ပြထားသော အဆင့်မြှင့်တောင်းခံမှု ဖြစ်ပါသည်။ သက်ဆိုင်ရာ Department ၏ Assistant Secretary ကသာ အတည်ပြု၊ ပယ်ချ သို့မဟုတ် ပြန်ပို့နိုင်ပါသည်။')}
+                </Alert>
+              ) : canReviewThisRecord ? (
                 <p className="case-notice-footnote">
                   {t('ဆုံးဖြတ်ချက် လုပ်ဆောင်ချက်များကို ဆာဗာမှသာ အတည်ပြုပါသည်။')}
                 </p>
@@ -962,6 +1053,36 @@ function SubmissionDetailDialog({
         </>
       ) : null}
     </Modal>
+      <Modal
+        open={decisionAction !== null}
+        onClose={() => setDecisionAction(null)}
+        title={decisionAction === 'approve' ? t('Classification အတည်ပြုရန်') : decisionAction === 'reject' ? t('တောင်းခံမှု ပယ်ချရန်') : t('ပြင်ဆင်ရန် ပြန်ပို့ရန်')}
+        footer={
+          <>
+            <button type="button" className="button button-secondary" onClick={() => setDecisionAction(null)} disabled={decisionBusy}>{COPY.cancel}</button>
+            <button type="submit" form="classification-decision-form" className="button button-primary" disabled={decisionBusy}>
+              {decisionBusy ? <span className="spinner" aria-hidden="true" /> : null}
+              {decisionAction === 'approve' ? t('အတည်ပြုရန်') : decisionAction === 'reject' ? t('ပယ်ချရန်') : t('ပြန်ပို့ရန်')}
+            </button>
+          </>
+        }
+      >
+        <form id="classification-decision-form" className="form-grid" onSubmit={handleClassificationDecision}>
+          {decisionValidationError || decisionError ? <Alert variant="error" title={COPY.actionFailedTitle}>{decisionValidationError ?? decisionError}</Alert> : null}
+          <Alert variant={decisionAction === 'approve' ? 'info' : 'warning'} title={t('အကြောင်းပြချက်')}>
+            {decisionAction === 'approve'
+              ? t('Approve လုပ်ပါက မူရင်းဖိုင် bytes မပြောင်းဘဲ Version အသစ်တစ်ခု ဖန်တီးပြီး Document နှင့် Version Classification ကို တစ်ပြိုင်နက် အဆင့်မြှင့်ပါမည်။')
+              : t('ဤဆုံးဖြတ်ချက်သည် Document Classification ကို မပြောင်းလဲပါ။')}
+          </Alert>
+          <Field label={COPY.reason} htmlFor="classification-decision-reason" required>
+            <textarea id="classification-decision-reason" value={decisionReason} maxLength={500} onChange={(event) => setDecisionReason(event.target.value)} />
+          </Field>
+          <Field label={COPY.notes} htmlFor="classification-decision-notes">
+            <textarea id="classification-decision-notes" value={decisionNotes} maxLength={2000} onChange={(event) => setDecisionNotes(event.target.value)} />
+          </Field>
+        </form>
+      </Modal>
+    </>
   );
 }
 

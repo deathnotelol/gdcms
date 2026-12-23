@@ -6,6 +6,7 @@ import type {
   QueryParams,
 } from '../types/api';
 import type {
+  CreateDocumentClassificationRequestBody,
   CreateSubmissionBody,
   ResubmitSubmissionDto,
   RouteSubmissionBody,
@@ -105,6 +106,16 @@ export function normalizeSubmissionHistoryQuery(
 }
 
 export const submissionsApi = {
+  /** POST /api/submissions/document-classification-requests */
+  createDocumentClassificationRequest(
+    body: CreateDocumentClassificationRequestBody,
+  ): Promise<SubmissionRecord> {
+    return apiRequest<SubmissionRecord>('/submissions/document-classification-requests', {
+      method: 'POST',
+      body,
+    });
+  },
+
   /** POST /api/submissions */
   create(body: CreateSubmissionBody): Promise<SubmissionRecord> {
     return apiRequest<SubmissionRecord>('/submissions', {

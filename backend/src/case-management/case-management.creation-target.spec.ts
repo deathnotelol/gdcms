@@ -1,6 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
-import { SecurityClassification } from '../security-classification.enum';
 
 import { CasePriority, CaseStatus } from './case-management.enums';
 import { CaseManagementService } from './case-management.service';
@@ -53,7 +52,6 @@ const ASSISTANT_SECRETARY_WITHOUT_MAPPING_SCOPE = {
 const VALID_CREATE_INPUT = {
   title: 'Authoritative target case',
   caseTypeId: 3,
-  classification: SecurityClassification.INTERNAL,
   priority: CasePriority.MEDIUM,
   departmentId: 1,
   sectionId: 5,
@@ -67,7 +65,6 @@ function makeCase(overrides: Partial<Case> = {}): Case {
     numbering_year: 2026,
     sequence_no: 1,
     case_type_id: 3,
-    classification: SecurityClassification.INTERNAL,
     title: 'Reassignment fixture',
     description: null,
     status: CaseStatus.OPEN,

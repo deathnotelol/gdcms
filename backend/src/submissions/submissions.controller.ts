@@ -24,6 +24,7 @@ import { SubmissionQueryDto } from './dto/submission-query.dto/submission-query.
 import { SubmissionRoutingHistoryQueryDto } from './dto/submission-routing-history-query.dto/submission-routing-history-query.dto';
 import { SubmissionStatusHistoryQueryDto } from './dto/submission-status-history-query.dto/submission-status-history-query.dto';
 import { UpdateSubmissionDto } from './dto/update-submission.dto/update-submission.dto';
+import { CreateDocumentClassificationRequestDto } from './dto/create-document-classification-request.dto/create-document-classification-request.dto';
 
 interface AuthenticatedRequest extends Request {
   user: Step6Actor & {
@@ -55,6 +56,23 @@ export class SubmissionsController {
         sectionId: dto.section_id,
         assigneeId: dto.assignee_id,
         reason: dto.reason,
+      },
+      req.user,
+    );
+  }
+
+  // POST /api/submissions/document-classification-requests
+  @Post('document-classification-requests')
+  createDocumentClassificationRequest(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: CreateDocumentClassificationRequestDto,
+  ) {
+    return this.submissionsService.createDocumentClassificationRequest(
+      {
+        documentId: dto.document_id,
+        requestedClassification: dto.requested_classification,
+        reason: dto.reason,
+        notes: dto.notes,
       },
       req.user,
     );

@@ -11,7 +11,6 @@ import {
   type DataTableColumn,
 } from '../ui';
 import {
-  CaseClassificationBadge,
   CaseFileStatusBadge,
   CellStack,
 } from './CaseBits';
@@ -117,14 +116,6 @@ export function CaseFileInlinePanel({
           <CaseFileStatusBadge status={row.status} />
         </div>
       ),
-    },
-    {
-      key: 'classification',
-      header: COPY.classification,
-      dataLabel: COPY.classification,
-      className: 'cf-col-classification',
-      width: '120px',
-      render: (row) => <CaseClassificationBadge classification={row.classification} />,
     },
     {
       key: 'dueDate',

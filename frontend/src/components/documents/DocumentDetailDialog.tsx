@@ -12,7 +12,7 @@ import { useDocumentOptions } from '../../hooks/useDocumentOptions';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import { RecordContextTrail } from '../workflow/WorkflowTrail';
 import { getErrorMessage } from '../../lib/api';
-import { classificationLabel } from '../../lib/case-management';
+import { classificationLabel } from '../../lib/step6';
 import { formatUtcDateTime } from '../../lib/date';
 import { COPY, t } from '../../lib/i18n';
 import {
@@ -50,6 +50,7 @@ import {
 } from './Step6Bits';
 import {
   ChangeDocumentStatusDialog,
+  CreateDocumentClassificationRequestDialog,
   CreateDocumentVersionDialog,
   DownloadDocumentDialog,
   PreviewDocumentDialog,
@@ -87,6 +88,7 @@ export function DocumentDetailDialog({
   const [versionQuery, setVersionQuery] =
     useState<DocumentVersionQuery>(DEFAULT_VERSION_QUERY);
   const [editOpen, setEditOpen] = useState(false);
+  const [classificationRequestOpen, setClassificationRequestOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
@@ -95,6 +97,10 @@ export function DocumentDetailDialog({
   const [fileVersionId, setFileVersionId] = useState<number | null>(null);
 
   const canMutate = canPerformRoutineStep6(roleCode);
+  const canRequestClassification =
+    (roleCode === 'officer' || roleCode === 'staff') &&
+    record?.status === 'active' &&
+    record.classification !== 'top_secret';
   const letterOptions = useDocumentOptions(canMutate);
 
   useEffect(() => {
@@ -262,11 +268,11 @@ export function DocumentDetailDialog({
           <>
             <RecordContextTrail
               items={[
-                { label: t('စာရွက်စာတမ်း ရှာဖွေမှု'), to: '/archive' },
-                { label: caseLabel(record.case, record.case_id), to: '/cases' },
+                { label: t('စာရွက်စာတမ်း မော်ကွန်း'), to: '/documents' },
+                { label: caseLabel(record.case, record.case_id), to: `/cases/${record.case_id}` },
                 {
                   label: caseFileLabel(record.case_file, record.case_file_id),
-                  to: '/cases',
+                  to: `/case-files/${record.case_file_id}`,
                 },
                 { label: record.document_number },
               ]}
@@ -290,6 +296,15 @@ export function DocumentDetailDialog({
                 >
                   {t('Preview')}
                 </button>
+                {canRequestClassification ? (
+                  <button
+                    type="button"
+                    className="button button-primary button-small"
+                    onClick={() => setClassificationRequestOpen(true)}
+                  >
+                    {t('Classification အဆင့်မြှင့်ရန် တင်ပြမည်')}
+                  </button>
+                ) : null}
                 {canMutate ? (
                   <>
                     <button
@@ -424,6 +439,7 @@ export function DocumentDetailDialog({
         ) : null}
       </Modal>
 
+      <CreateDocumentClassificationRequestDialog open={classificationRequestOpen} record={record} onClose={() => setClassificationRequestOpen(false)} onCreated={refreshAll} />
       <UpdateDocumentDialog open={editOpen} record={record} onClose={() => setEditOpen(false)} onUpdated={refreshAll} />
       <RenameDocumentDialog open={renameOpen} record={record} onClose={() => setRenameOpen(false)} onRenamed={refreshAll} />
       <CreateDocumentVersionDialog open={versionOpen} record={record} onClose={() => setVersionOpen(false)} onCreated={refreshAll} />

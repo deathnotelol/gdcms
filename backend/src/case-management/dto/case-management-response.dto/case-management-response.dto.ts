@@ -1,4 +1,3 @@
-import { SecurityClassification } from '../../../security-classification.enum';
 import {
   CaseFileStatus,
   CasePriority,
@@ -48,7 +47,6 @@ export interface SafeCaseSummaryDto {
   department_id: number;
   section_id: number | null;
   case_type_id: number | null;
-  classification: SecurityClassification;
   numbering_year: number;
   sequence_no: number;
 }
@@ -106,7 +104,6 @@ export interface CaseResponseDto {
   sequence_no: number;
   case_type_id: number | null;
   case_type: SafeCaseTypeDto | null;
-  classification: SecurityClassification;
   title: string;
   description: string | null;
   status: CaseStatus;
@@ -174,7 +171,6 @@ export interface CaseFileResponseDto {
   description: string | null;
   due_date: Date | null;
   due_date_notes: string | null;
-  classification: SecurityClassification;
   status: CaseFileStatus;
   created_by: number;
   creator: SafeCaseUserDto | null;

@@ -81,7 +81,7 @@ export interface Step6ScopedResource {
   department_id: number;
   section_id: number | null;
   assigned_to_id?: number | null;
-  classification: SecurityClassification;
+  classification?: SecurityClassification;
   created_by?: number;
 }
 
@@ -356,21 +356,26 @@ export class DocumentAccessService {
   }
 
   assertReadScope(resource: Step6ScopedResource, scope: Step6Scope): void {
-    this.assertViewClassification(
-      scope,
-      resource.classification,
-      resource.department_id,
-    );
+    if (resource.classification !== undefined) {
+      this.assertViewClassification(
+        scope,
+        resource.classification,
+        resource.department_id,
+      );
+    }
 
     if (scope.unrestricted) {
       return;
     }
 
-    const topSecretMappedAccess =
-      scope.roleCode === ASSISTANT_SECRETARY &&
+    const isTopSecretResource =
+      resource.classification !== undefined &&
       isTopSecretClassification(resource.classification);
+    const topSecretMappedAccess =
+      isTopSecretResource &&
+      scope.roleCode === ASSISTANT_SECRETARY;
     const allowsCrossDepartmentTopSecret =
-      isTopSecretClassification(resource.classification) &&
+      isTopSecretResource &&
       (scope.topSecretCrossDepartment || topSecretMappedAccess);
 
     if (!allowsCrossDepartmentTopSecret) {

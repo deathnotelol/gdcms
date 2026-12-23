@@ -31,7 +31,6 @@ import {
   UnassignCaseDialog,
   UpdateCaseDialog,
 } from './CaseForms';
-import { CaseFileDetailDialog } from './CaseFileDetailDialog';
 import { CaseFileInlinePanel } from './CaseFileInlinePanel';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import {
@@ -45,7 +44,6 @@ import {
   caseDepartmentLabel,
   caseSectionLabel,
   caseTypeLabel,
-  classificationLabel,
   isCaseMutable,
   transitionTargets,
 } from '../../lib/case-management';
@@ -65,7 +63,6 @@ const DEFAULT_FILTERS: CaseListQuery = {
   status: '',
   priority: '',
   case_type_id: '',
-  classification: '',
   numbering_year: '',
   sequence_no: '',
   department_id: '',
@@ -102,10 +99,10 @@ function readStoredFilters(): CaseListQuery {
 
 export function CaseListPanel({
   roleCode,
-  userId,
   reloadSignal,
 }: {
   roleCode: string | null | undefined;
+  /** Retained for compatibility with existing list panel callers. */
   userId?: number | null;
   reloadSignal: number;
 }) {
@@ -121,10 +118,6 @@ export function CaseListPanel({
   const [caseFileReloads, setCaseFileReloads] = useState<
     Record<number, number>
   >({});
-  const [selectedFile, setSelectedFile] = useState<{
-    id: number;
-    caseId: number;
-  } | null>(null);
   const [createCaseFor, setCreateCaseFor] = useState<CaseRecord | null>(null);
 
   const manager = canManageCases(roleCode);
@@ -142,7 +135,6 @@ export function CaseListPanel({
       status: filters.status,
       priority: filters.priority,
       case_type_id: filters.case_type_id,
-      classification: filters.classification,
       numbering_year: filters.numbering_year,
       sequence_no: filters.sequence_no,
       department_id: filters.department_id,
@@ -159,7 +151,6 @@ export function CaseListPanel({
       filters.status,
       filters.priority,
       filters.case_type_id,
-      filters.classification,
       filters.numbering_year,
       filters.sequence_no,
       filters.department_id,
@@ -271,15 +262,12 @@ export function CaseListPanel({
       ),
     },
     {
-      key: 'classification',
-      header: COPY.classification,
-      dataLabel: COPY.classification,
+      key: 'caseType',
+      header: COPY.caseType,
+      dataLabel: COPY.caseType,
       width: '14%',
       render: (row) => (
-        <CellStack
-          primary={<span className="badge">{classificationLabel(row.classification)}</span>}
-          secondary={caseTypeLabel(row.case_type, row.case_type_id)}
-        />
+        <span className="badge">{caseTypeLabel(row.case_type, row.case_type_id)}</span>
       ),
     },
     {
@@ -381,7 +369,7 @@ export function CaseListPanel({
         roleCode={roleCode}
         reloadSignal={caseFileReloads[row.id] ?? 0}
         onCreate={() => setCreateCaseFor(row)}
-        onOpenFile={(fileId) => setSelectedFile({ id: fileId, caseId: row.id })}
+        onOpenFile={(fileId) => navigate(`/case-files/${fileId}`)}
       />
     );
   }
@@ -465,16 +453,6 @@ export function CaseListPanel({
           refreshAll();
         }}
       />
-      {selectedFile ? (
-        <CaseFileDetailDialog
-          fileId={selectedFile.id}
-          roleCode={roleCode}
-          userId={userId ?? undefined}
-          reloadSignal={caseFileReloads[selectedFile.caseId] ?? 0}
-          onClose={() => setSelectedFile(null)}
-          onChanged={() => refreshCaseFiles(selectedFile.caseId)}
-        />
-      ) : null}
     </>
   );
 }

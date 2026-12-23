@@ -3,15 +3,13 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 
-import { SecurityClassification } from '../security-classification.enum';
 import { CaseQueryDto } from './dto/case-query.dto/case-query.dto';
 import { CaseManagementService } from './case-management.service';
 
-describe('CaseQueryDto additional Case filters', () => {
-  it('accepts and transforms all four optional filters', () => {
+describe('CaseQueryDto optional Case filters', () => {
+  it('accepts and transforms Case type and numbering filters', () => {
     const dto = plainToInstance(CaseQueryDto, {
       case_type_id: '12',
-      classification: 'confidential',
       numbering_year: '2026',
       sequence_no: '38',
     });
@@ -19,20 +17,21 @@ describe('CaseQueryDto additional Case filters', () => {
     expect(dto.case_type_id).toBe(12);
     expect(dto.numbering_year).toBe(2026);
     expect(dto.sequence_no).toBe(38);
-    expect(dto.classification).toBe(SecurityClassification.CONFIDENTIAL);
     expect(validateSync(dto)).toHaveLength(0);
   });
 
-  it('allows all four filters to be omitted', () => {
+  it('allows all optional filters to be omitted', () => {
     const dto = plainToInstance(CaseQueryDto, {});
     expect(validateSync(dto)).toHaveLength(0);
   });
 
   it.each([
     ['case_type_id', '0'],
-    ['case_type_id', '1.5'],
-    ['numbering_year', '-1'],
-    ['numbering_year', '2026.5'],
+    ['case_type_id', '2.25'],
+    ['case_type_id', 'not-a-number'],
+    ['numbering_year', '0'],
+    ['numbering_year', '2.25'],
+    ['numbering_year', 'not-a-number'],
     ['sequence_no', '0'],
     ['sequence_no', '2.25'],
     ['sequence_no', 'not-a-number'],
@@ -41,11 +40,12 @@ describe('CaseQueryDto additional Case filters', () => {
     expect(validateSync(dto).length).toBeGreaterThan(0);
   });
 
-  it('rejects a classification outside the enum', () => {
+  it('does not accept Classification as a Case container filter', () => {
     const dto = plainToInstance(CaseQueryDto, {
-      classification: 'ultra_secret',
+      classification: 'confidential',
     });
-    expect(validateSync(dto).length).toBeGreaterThan(0);
+    expect(validateSync(dto, { whitelist: true, forbidNonWhitelisted: true }).length)
+      .toBeGreaterThan(0);
   });
 });
 
@@ -54,22 +54,21 @@ describe('Case list domain QueryBuilder filters', () => {
     const qb: any = { andWhere: jest.fn() };
     qb.andWhere.mockReturnValue(qb);
     (CaseManagementService.prototype as any).applyCaseDomainFilters.call(
-      {},
+      {} as any,
       qb,
       query,
     );
     return qb;
   }
 
-  it('adds parameterized predicates for all four filters', () => {
+  it('adds parameterized predicates for Case type and numbering filters only', () => {
     const qb = applyFilters({
       case_type_id: 12,
-      classification: SecurityClassification.CONFIDENTIAL,
       numbering_year: 2026,
       sequence_no: 38,
     });
 
-    expect(qb.andWhere).toHaveBeenCalledTimes(4);
+    expect(qb.andWhere).toHaveBeenCalledTimes(3);
     expect(qb.andWhere).toHaveBeenNthCalledWith(
       1,
       'caseRecord.case_type_id = :filterCaseTypeId',
@@ -77,23 +76,13 @@ describe('Case list domain QueryBuilder filters', () => {
     );
     expect(qb.andWhere).toHaveBeenNthCalledWith(
       2,
-      'caseRecord.classification = :filterCaseClassification',
-      { filterCaseClassification: SecurityClassification.CONFIDENTIAL },
-    );
-    expect(qb.andWhere).toHaveBeenNthCalledWith(
-      3,
       'caseRecord.numbering_year = :filterCaseNumberingYear',
       { filterCaseNumberingYear: 2026 },
     );
     expect(qb.andWhere).toHaveBeenNthCalledWith(
-      4,
+      3,
       'caseRecord.sequence_no = :filterCaseSequenceNo',
       { filterCaseSequenceNo: 38 },
     );
-  });
-
-  it('does not add any domain predicate when the filters are omitted', () => {
-    const qb = applyFilters({});
-    expect(qb.andWhere).not.toHaveBeenCalled();
   });
 });

@@ -9,8 +9,6 @@ import {
   MinLength,
 } from 'class-validator';
 
-import { SecurityClassification } from '../../../security-classification.enum';
-import { normalizeClassification } from '../../../security-classification.rules';
 
 export class UpdateCaseFileDto {
   @IsOptional()
@@ -36,11 +34,6 @@ export class UpdateCaseFileDto {
   @IsString()
   @MaxLength(2000)
   due_date_notes?: string;
-
-  @IsOptional()
-  @Transform(({ value }) => normalizeClassification(value) ?? value)
-  @IsEnum(SecurityClassification)
-  classification?: SecurityClassification;
 
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
