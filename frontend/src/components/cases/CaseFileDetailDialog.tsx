@@ -81,7 +81,7 @@ function CaseFileDetailContainer({
             <h1>{title}</h1>
           </div>
           <Link className="button button-secondary" to={backTo ?? '/case-files'}>
-            {t('မိခင်အမှုသို့ ပြန်သွားရန်')}
+            {t('အမှုသို့ ပြန်သွားရန်')}
           </Link>
         </div>
         {children}
