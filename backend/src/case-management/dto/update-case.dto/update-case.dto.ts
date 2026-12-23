@@ -11,8 +11,6 @@ import {
   MinLength,
 } from 'class-validator';
 
-import { SecurityClassification } from '../../../security-classification.enum';
-import { normalizeClassification } from '../../../security-classification.rules';
 import { CasePriority } from '../../case-management.enums';
 
 export class UpdateCaseDto {
@@ -38,11 +36,6 @@ export class UpdateCaseDto {
   @IsInt()
   @Min(1)
   case_type_id?: number;
-
-  @IsOptional()
-  @Transform(({ value }) => normalizeClassification(value) ?? value)
-  @IsEnum(SecurityClassification)
-  classification?: SecurityClassification;
 
   @IsOptional()
   @IsDateString()
