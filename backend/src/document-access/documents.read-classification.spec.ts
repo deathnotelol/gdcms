@@ -12,6 +12,11 @@ const EXECUTIVE_ACTOR = {
   roleCode: 'executive_officer',
   departmentId: null,
 };
+const OFFICER_ACTOR = {
+  userId: 3,
+  roleCode: 'officer',
+  departmentId: 99,
+};
 
 const ADMIN_SCOPE: any = {
   user: { id: 1 },
@@ -30,6 +35,20 @@ const EXECUTIVE_SCOPE: any = {
   sectionId: null,
   unrestricted: false,
   topSecretCrossDepartment: true,
+};
+const OFFICER_SCOPE: any = {
+  user: { id: 3 },
+  roleCode: 'officer',
+  departmentId: 99,
+  mappedDepartmentId: null,
+  sectionId: 7,
+  unrestricted: false,
+  topSecretCrossDepartment: false,
+};
+const STAFF_SCOPE: any = {
+  ...OFFICER_SCOPE,
+  user: { id: 4 },
+  roleCode: 'staff',
 };
 
 function makeDocument(classification: SecurityClassification): any {
@@ -308,6 +327,71 @@ describe('DocumentsService read classification (admin vs executive)', () => {
       expect.stringContaining('version.classification <>'),
       expect.anything(),
     );
+  });
+
+  it('denies Top Secret documents and versions to Officers and Staff', async () => {
+    const { access, service } = buildHarness();
+
+    for (const scope of [OFFICER_SCOPE, STAFF_SCOPE]) {
+      expect(
+        access.canViewClassification(
+          scope,
+          SecurityClassification.TOP_SECRET,
+          99,
+        ),
+      ).toBe(false);
+
+      expect(() =>
+        access.assertReadScope(
+          makeDocument(SecurityClassification.TOP_SECRET),
+          scope,
+        ),
+      ).toThrow(/not permitted to view top_secret/i);
+
+      const documentQuery = makeQueryBuilder();
+      await access.applyScopeFilters(
+        documentQuery,
+        scope,
+        {},
+        { alias: 'document' },
+      );
+      expect(documentQuery.andWhere).toHaveBeenCalledWith(
+        'document.classification <> :excludedTopSecretClassification',
+        expect.objectContaining({
+          excludedTopSecretClassification: SecurityClassification.TOP_SECRET,
+        }),
+      );
+
+      const versionQuery = makeQueryBuilder();
+      (service as any).applyVersionVisibilityFilter(
+        versionQuery,
+        scope,
+        'document.department_id',
+      );
+      expect(versionQuery.andWhere).toHaveBeenCalledWith(
+        'version.classification <> :excludedVersionClassification',
+        expect.objectContaining({
+          excludedVersionClassification: SecurityClassification.TOP_SECRET,
+        }),
+      );
+    }
+  });
+
+  it('blocks an Officer from previewing a Top Secret document before reading stored bytes', async () => {
+    const { service, access, storage } = buildHarness();
+    jest.spyOn(access, 'resolveScope').mockResolvedValue(OFFICER_SCOPE);
+    jest
+      .spyOn(service as any, 'getDocumentById')
+      .mockResolvedValue(makeDocument(SecurityClassification.TOP_SECRET));
+    jest
+      .spyOn(service as any, 'getVersionById')
+      .mockResolvedValue(makeVersion(SecurityClassification.TOP_SECRET));
+
+    await expect(
+      service.accessFile(OFFICER_ACTOR, 1, null, undefined, 'preview'),
+    ).rejects.toThrow(/not permitted to view top_secret/i);
+
+    expect(storage.read).not.toHaveBeenCalled();
   });
 
   it('allows executive Top Secret preview and denies executive download', async () => {
