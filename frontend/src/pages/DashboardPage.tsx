@@ -19,6 +19,7 @@ import {
   StatusBadge,
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { DashboardSystemInsights } from './DashboardSystemInsights';
 import { getErrorMessage } from '../lib/api';
 import {
   DISPLAY_TIME_ZONE,

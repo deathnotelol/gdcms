@@ -7603,3 +7603,51 @@ body {
   overflow-wrap: anywhere;
   margin: 0.35rem 0;
 }
+
+
+/* Dashboard operational insights: compact, responsive system activity and VLAN summaries. */
+.dashboard-system-insights { align-items: start; }
+.dashboard-network-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+.dashboard-network-stats > div {
+  display: grid;
+  gap: .2rem;
+  padding: .85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+}
+.dashboard-network-stats span,
+.dashboard-vlan-row small,
+.dashboard-activity-list small {
+  color: var(--muted);
+  font-size: .78rem;
+}
+.dashboard-network-stats strong { color: var(--ink); font-size: 1.5rem; }
+.dashboard-vlan-list { display: grid; gap: .45rem; }
+.dashboard-vlan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .6rem .7rem;
+  border-bottom: 1px solid var(--line);
+}
+.dashboard-vlan-row > span { display: grid; min-width: 0; gap: .1rem; }
+.dashboard-vlan-row strong { overflow-wrap: anywhere; }
+.dashboard-activity-list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.dashboard-activity-list li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .65rem; align-items: start; }
+.dashboard-activity-icon {
+  display: grid; place-items: center; width: 2rem; height: 2rem;
+  border-radius: .55rem; background: var(--surface-subtle); color: var(--brand-700);
+}
+.dashboard-activity-list li > div { display: grid; min-width: 0; gap: .15rem; }
+.dashboard-activity-list strong { color: var(--ink); font-size: .86rem; overflow-wrap: anywhere; }
+.dashboard-activity-list small { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .dashboard-system-insights { grid-template-columns: minmax(0, 1fr); }
+}
