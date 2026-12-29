@@ -25,6 +25,38 @@ describe('FortigateNetworkMetadataService', () => {
     });
   });
 
+  it('resolves a leased client to MAC, hostname, interface, and VLAN', async () => {
+    process.env.FORTIGATE_API_URL = 'https://192.168.250.254';
+    process.env.FORTIGATE_API_TOKEN = 'test-token';
+    const service = new FortigateNetworkMetadataService();
+    jest.spyOn(service as any, 'request').mockResolvedValue({
+      results: [
+        { ip: '192.168.20.10', mac: 'AA:BB:CC:DD:EE:FF', hostname: 'Workstation', interface: 'DM VLAN20', status: 'leased' },
+      ],
+    });
+
+    await expect(service.lookupClient('::ffff:192.168.20.10')).resolves.toEqual({
+      mac: 'AA:BB:CC:DD:EE:FF',
+      hostname: 'Workstation',
+      networkInterface: 'DM VLAN20',
+      vlanId: '20',
+      status: 'available',
+    });
+  });
+
+  it('returns unavailable metadata when the FortiGate request fails', async () => {
+    process.env.FORTIGATE_API_URL = 'https://192.168.250.254';
+    process.env.FORTIGATE_API_TOKEN = 'test-token';
+    const service = new FortigateNetworkMetadataService();
+    jest.spyOn(service as any, 'request').mockRejectedValue(new Error('offline'));
+
+    await expect(service.lookupClient('192.168.20.10')).resolves.toMatchObject({
+      mac: null,
+      hostname: null,
+      status: 'unavailable',
+    });
+  });
+
   it('returns unavailable metadata when the client IP is missing', async () => {
     process.env.FORTIGATE_API_URL = 'https://192.168.250.254';
     process.env.FORTIGATE_API_TOKEN = 'test-token';
