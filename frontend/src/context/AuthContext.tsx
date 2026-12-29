@@ -25,7 +25,7 @@ interface AuthContextValue {
   login: (identifier: string, password: string) => Promise<void>;
   logout: () => void;
   /** Refresh locally stored profile fields without changing the token. */
-  updateUser: (updates: Pick<AuthUser, 'fullName' | 'email'>) => void;
+  updateUser: (updates: Pick<AuthUser, 'fullName' | 'email' | 'position'>) => void;
   hasRole: (...roles: string[]) => boolean;
 }
 

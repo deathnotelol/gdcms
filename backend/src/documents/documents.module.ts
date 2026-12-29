@@ -12,6 +12,7 @@ import { Document } from './document.entity/document.entity';
 import { DocumentVersion } from './document.entity/document-version.entity/document-version.entity';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService } from './documents.service';
+import { FortigateNetworkMetadataService } from './fortigate-network-metadata.service';
 
 @Module({
   imports: [
@@ -23,7 +24,7 @@ import { DocumentsService } from './documents.service';
     GuardsModule,
   ],
   controllers: [DocumentsController],
-  providers: [DocumentsService],
+  providers: [DocumentsService, FortigateNetworkMetadataService],
   exports: [DocumentsService],
 })
 export class DocumentsModule {}

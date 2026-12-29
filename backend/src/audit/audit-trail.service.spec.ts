@@ -50,6 +50,7 @@ describe('AuditTrailService access boundaries', () => {
 
   it('denies System Administrator access to a Top Secret audit record in findOne', async () => {
     const auditQuery = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       getOne: jest.fn().mockResolvedValue({
@@ -86,6 +87,7 @@ describe('AuditTrailService access boundaries', () => {
 
   it('restricts Assistant Secretary audit rows to users in the mapped Department', async () => {
     const auditQuery = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
       orderBy: jest.fn().mockReturnThis(),
