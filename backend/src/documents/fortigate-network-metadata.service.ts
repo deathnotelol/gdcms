@@ -57,7 +57,7 @@ export class FortigateNetworkMetadataService {
         vlanId: vlanMatch?.[1] ?? null,
         status: 'available',
       };
-    } catch (error) {
+    } catch {
       this.logger.warn('FortiGate DHCP metadata lookup unavailable; document access will continue.');
       return unavailable;
     }
@@ -65,7 +65,7 @@ export class FortigateNetworkMetadataService {
 
   private request(url: URL, token: string): Promise<any> {
     return new Promise((resolve, reject) => {
-      let request: https.ClientRequest;
+      let request: ReturnType<typeof https.get>;
       request = https.get(
         url,
         {
