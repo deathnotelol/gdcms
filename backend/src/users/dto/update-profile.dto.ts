@@ -23,6 +23,12 @@ export class UpdateProfileDto {
   @MaxLength(150)
   fullName?: string;
 
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  position?: string;
+
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
