@@ -71,6 +71,12 @@ const AUDIT_FIELD_LABELS: Record<string, string> = {
   title: 'Title',
   case_number: 'Case number',
   case_file_number: 'Case File number',
+  client_ip: 'Client IP Address',
+  client_mac: 'MAC Address',
+  client_hostname: 'Hostname',
+  network_interface: 'FortiGate Interface / VLAN',
+  vlan_id: 'VLAN ID',
+  network_metadata_status: 'Network Metadata',
 };
 
 function auditDisplayEntries(values: Record<string, unknown> | null | undefined) {
@@ -532,7 +538,7 @@ export function SecurityPage() {
                 <div><strong>{t('လုပ်ဆောင်သူ')}</strong><div>{auditDetail.actor?.fullName ?? t('System / မသိရှိပါ')}</div><div className="cell-muted">{auditDetail.actor ? '@' + auditDetail.actor.username : '—'}</div></div>
                 <div><strong>{t('ဌာန')}</strong><div>{auditDetail.actor?.departmentName ?? t('ဌာန မသတ်မှတ်ထားပါ')}</div></div>
                 <div><strong>{t('Section')}</strong><div>{auditDetail.actor?.sectionName ?? t('Section မသတ်မှတ်ထားပါ')}</div></div>
-                <div><strong>{t('ရာထူး')}</strong><div>{auditDetail.actor?.roleCode ?? '—'}</div></div>
+                <div><strong>{t('ရာထူး')}</strong><div>{auditDetail.actor?.position ?? '—'}</div><div className="cell-muted">{auditDetail.actor?.roleCode ?? '—'}</div></div>
                 <div><strong>{t('Record')}</strong><div>{auditDetail.entity_type} · {auditDetail.entity_id ?? '—'}</div></div>
                 <div><strong>{t('ရက်စွဲ')}</strong><div>{formatUtcDateTime(auditDetail.created_at)}</div></div>
                 <div><strong>{t('IP Address')}</strong><div>{auditDetail.ip_address ?? '—'}</div></div>
