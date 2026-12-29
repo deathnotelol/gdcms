@@ -210,7 +210,7 @@ export class DocumentsService {
     private readonly dataSource: DataSource,
     private readonly storage: DocumentStorageService,
     private readonly numberingService: NumberingService,
-    private readonly fortigateMetadata: FortigateNetworkMetadataService,
+    private readonly fortigateMetadata?: FortigateNetworkMetadataService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -856,7 +856,9 @@ export class DocumentsService {
             : 'DOCUMENT_ACCESSED';
 
       const clientIp = requestContext?.ipAddress?.trim() || null;
-      const network = await this.fortigateMetadata.lookupClient(clientIp);
+      const network = this.fortigateMetadata
+        ? await this.fortigateMetadata.lookupClient(clientIp)
+        : { mac: null, hostname: null, networkInterface: null, vlanId: null, status: 'unavailable' as const };
 
       await this.auditService.createCritical(
         {
