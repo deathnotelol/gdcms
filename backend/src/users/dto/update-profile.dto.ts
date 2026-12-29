@@ -25,7 +25,6 @@ export class UpdateProfileDto {
 
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
-  @IsNotEmpty()
   @MaxLength(150)
   position?: string;
 
