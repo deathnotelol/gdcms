@@ -2197,22 +2197,9 @@ function AdminDashboardPage() {
         </ResourceContent>
       </DashboardPanel>
 
-      <div className="admin-panel-grid">
-        <DashboardPanel
-          id="admin-recent-activity"
-          title={t('မကြာသေးမီ လုပ်ဆောင်ချက်များ')}
-          subtitle={t('စာရင်းစစ် လမ်းကြောင်းကို ဖတ်ရှုနိုင်သော API မရှိသေးပါ')}
-          action={<Badge variant="neutral">{t('မရနိုင်သေးပါ')}</Badge>}
-        >
-          <EmptyState
-            variant="workspace"
-            title={t('စာရင်းစစ် လမ်းကြောင်း API မရနိုင်ပါ')}
-            description={t(
-              'စနစ်တကျ လုပ်ဆောင်ချက် feed ကို ဖတ်ရှုနိုင်သော API မရှိသေးပါ။ မှန်းဆထားသော လုပ်ဆောင်ချက်များ မပြသပါ။',
-            )}
-          />
-        </DashboardPanel>
+      <DashboardSystemInsights />
 
+      <div className="admin-panel-grid">
         <DashboardPanel
           id="admin-assignment-overview"
           title={t('တာဝန်ခွဲဝေမှုနှင့် တောင်းဆိုမှု အကျဉ်းချုပ်')}

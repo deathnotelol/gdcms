@@ -18,25 +18,19 @@ export function DashboardSystemInsights() {
     const controller = new AbortController();
     setAuditLoading(true);
     setNetworkLoading(true);
-    Promise.all([
-      securityApi.auditTrail({ page: 1, limit: 8 }, controller.signal),
-      securityApi.networkOverview(controller.signal),
-    ]).then(([auditResult, networkResult]) => {
-      setAudit(auditResult.data);
-      setNetwork(networkResult);
-      setAuditError(null);
-      setNetworkError(null);
-    }).catch((error: unknown) => {
-      if (controller.signal.aborted) return;
-      const message = error instanceof Error ? error.message : t('အချက်အလက် ရယူ၍ မရပါ။');
-      // Keep the two panels independently useful if one source is unavailable.
-      setAuditError(message);
-    }).finally(() => {
-      if (!controller.signal.aborted) {
-        setAuditLoading(false);
-        setNetworkLoading(false);
-      }
-    });
+    const auditTask = securityApi.auditTrail({ page: 1, limit: 8 }, controller.signal)
+      .then((result) => { setAudit(result.data); setAuditError(null); })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setAuditError(error instanceof Error ? error.message : t('အချက်အလက် ရယူ၍ မရပါ။'));
+      })
+      .finally(() => { if (!controller.signal.aborted) setAuditLoading(false); });
+    const networkTask = securityApi.networkOverview(controller.signal)
+      .then((result) => { setNetwork(result); setNetworkError(null); })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setNetworkError(error instanceof Error ? error.message : t('အချက်အလက် ရယူ၍ မရပါ။'));
+      })
+      .finally(() => { if (!controller.signal.aborted) setNetworkLoading(false); });
+    void Promise.all([auditTask, networkTask]);
     return () => controller.abort();
   }, [reload]);
 
