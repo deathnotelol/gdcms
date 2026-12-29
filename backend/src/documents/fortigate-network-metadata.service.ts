@@ -29,6 +29,7 @@ export class FortigateNetworkMetadataService {
     const baseUrl = process.env.FORTIGATE_API_URL?.trim();
     const token = process.env.FORTIGATE_API_TOKEN?.trim();
     if (!ipAddress || !baseUrl || !token) return unavailable;
+    const lookupIp = ipAddress.replace(/^::ffff:/i, '');
 
     try {
       const url = new URL('/api/v2/monitor/system/dhcp', baseUrl);
@@ -40,7 +41,7 @@ export class FortigateNetworkMetadataService {
           ? response.data.results
           : [];
       const lease = records.find((item: any) =>
-        String(item?.ip ?? '').trim() === ipAddress &&
+        String(item?.ip ?? '').trim() === lookupIp &&
         (!item?.status || String(item.status).toLowerCase() === 'leased'),
       );
       if (!lease) return unavailable;
