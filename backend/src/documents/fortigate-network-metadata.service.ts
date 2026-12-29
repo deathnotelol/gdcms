@@ -17,6 +17,8 @@ export interface FortigateClientMetadata {
 @Injectable()
 export class FortigateNetworkMetadataService {
   private readonly logger = new Logger(FortigateNetworkMetadataService.name);
+  private leaseCache: { expiresAt: number; records: any[] } | null = null;
+  private leaseRequest: Promise<any> | null = null;
 
   async lookupClient(ipAddress: string | null): Promise<FortigateClientMetadata> {
     const unavailable: FortigateClientMetadata = {
@@ -34,12 +36,7 @@ export class FortigateNetworkMetadataService {
     try {
       const url = new URL('/api/v2/monitor/system/dhcp', baseUrl);
       url.searchParams.set('vdom', process.env.FORTIGATE_VDOM?.trim() || 'root');
-      const response = await this.request(url, token);
-      const records = Array.isArray(response?.results)
-        ? response.results
-        : Array.isArray(response?.data?.results)
-          ? response.data.results
-          : [];
+      const records = await this.getLeases(url, token);
       const lease = records.find((item: any) =>
         String(item?.ip ?? '').trim() === lookupIp &&
         (!item?.status || String(item.status).toLowerCase() === 'leased'),
@@ -61,6 +58,27 @@ export class FortigateNetworkMetadataService {
       this.logger.warn('FortiGate DHCP metadata lookup unavailable; document access will continue.');
       return unavailable;
     }
+  }
+
+  /** Cache the DHCP lease table briefly to avoid a FortiGate API call per file preview. */
+  private async getLeases(url: URL, token: string): Promise<any[]> {
+    const now = Date.now();
+    if (this.leaseCache && this.leaseCache.expiresAt > now) {
+      return this.leaseCache.records;
+    }
+    if (!this.leaseRequest) {
+      this.leaseRequest = this.request(url, token).finally(() => {
+        this.leaseRequest = null;
+      });
+    }
+    const response = await this.leaseRequest;
+    const records = Array.isArray(response?.results)
+      ? response.results
+      : Array.isArray(response?.data?.results)
+        ? response.data.results
+        : [];
+    this.leaseCache = { records, expiresAt: Date.now() + 10_000 };
+    return records;
   }
 
   private request(url: URL, token: string): Promise<any> {
