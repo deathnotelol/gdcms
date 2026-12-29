@@ -20,7 +20,7 @@ import {
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { DashboardSystemInsights } from './DashboardSystemInsights';
-import { getErrorMessage } from '../lib/api';
+import { apiRequest, getErrorMessage } from '../lib/api';
 import {
   DISPLAY_TIME_ZONE,
   formatUtcDate,
@@ -1862,6 +1862,18 @@ function AdminDashboardPage() {
     (signal) => loadTrend(buckets, signal),
     [rangeKey, window.from, window.to],
   );
+  const casesCountResource = useDashboardResource(
+    (signal) => apiRequest<PaginatedResponse<unknown>>('/cases', { query: { page: 1, limit: 1 }, signal }),
+    [],
+  );
+  const caseFilesCountResource = useDashboardResource(
+    (signal) => apiRequest<PaginatedResponse<unknown>>('/case-files', { query: { page: 1, limit: 1 }, signal }),
+    [],
+  );
+  const documentsCountResource = useDashboardResource(
+    (signal) => apiRequest<PaginatedResponse<unknown>>('/documents', { query: { page: 1, limit: 1 }, signal }),
+    [],
+  );
 
   const users = usersResource.data ?? [];
   const departments = departmentsResource.data ?? [];
@@ -2082,23 +2094,30 @@ function AdminDashboardPage() {
           <KpiTile
             icon="cases"
             label={t('စုစုပေါင်း အမှု')}
-            value={t('လာမည့် လုပ်ဆောင်ချက်')}
+            value={casesCountResource.data?.pagination.total ?? null}
             tone="slate"
-            note={t('ယုံကြည်စိတ်ချရသော စနစ်တကျ API မရနိုင်ပါ')}
+            loading={casesCountResource.loading}
+            error={casesCountResource.error}
+            onRetry={casesCountResource.reload}
           />
           <KpiTile
             icon="inbox"
             label={t('စုစုပေါင်း အမှုဖိုင်')}
-            value={t('လာမည့် လုပ်ဆောင်ချက်')}
+            value={caseFilesCountResource.data?.pagination.total ?? null}
             tone="slate"
-            note={t('ယုံကြည်စိတ်ချရသော စနစ်တကျ API မရနိုင်ပါ')}
+            loading={caseFilesCountResource.loading}
+            error={caseFilesCountResource.error}
+            onRetry={caseFilesCountResource.reload}
           />
           <KpiTile
             icon="documents"
-            label={t('စုစုပေါင်း စာရွက်စာတမ်း')}
-            value={t('လာမည့် လုပ်ဆောင်ချက်')}
+            label={t('မြင်ခွင့်ရှိသော စာရွက်စာတမ်း')}
+            value={documentsCountResource.data?.pagination.total ?? null}
             tone="slate"
-            note={t('ယုံကြည်စိတ်ချရသော စနစ်တကျ API မရနိုင်ပါ')}
+            note={t('လက်ရှိ Role ၏ ခွင့်ပြုချက်အတွင်း')}
+            loading={documentsCountResource.loading}
+            error={documentsCountResource.error}
+            onRetry={documentsCountResource.reload}
           />
           <KpiTile
             icon="inbox"
