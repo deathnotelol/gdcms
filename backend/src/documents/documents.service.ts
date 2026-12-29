@@ -864,7 +864,7 @@ export class DocumentsService {
         {
           user_id: scope.user.id,
           ip_address: clientIp,
-          user_agent: requestContext?.userAgent ?? null,
+          user_agent: requestContext?.userAgent?.slice(0, 500) ?? null,
           action,
           entity_type: versionId ? VERSION_AUDIT_ENTITY_TYPE : AUDIT_ENTITY_TYPE,
           entity_id: versionId ? version.id : document.id,
