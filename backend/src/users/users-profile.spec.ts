@@ -437,6 +437,7 @@ describe('PATCH /users/me/profile HTTP behavior', () => {
       username: 'profile_user',
       fullName: 'Updated Name',
       email: 'updated@example.com',
+      position: null,
     });
     expect(response.body).not.toHaveProperty('password');
   });
