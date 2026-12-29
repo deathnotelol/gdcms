@@ -33,6 +33,7 @@ export class AuthService {
             'username',
             'password',
             'fullName',
+            'position',
             'email',
             'departmentId',
             'roleId',
