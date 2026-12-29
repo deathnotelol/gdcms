@@ -207,6 +207,7 @@ export class AuditTrailService {
       'actor.id',
       'actor.username',
       'actor.fullName',
+      'actor.position',
       'actor.email',
       'actor.departmentId',
       'actor.roleId',
