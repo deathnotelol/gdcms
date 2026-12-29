@@ -17,6 +17,7 @@ export function ProfilePage() {
 
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState(user.fullName);
+  const [position, setPosition] = useState(user.position ?? '');
   const [email, setEmail] = useState(user.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -24,6 +25,7 @@ export function ProfilePage() {
 
   function startEditing() {
     setFullName(user.fullName);
+    setPosition(user.position ?? '');
     setEmail(user.email ?? '');
     setPassword('');
     setShowPassword(false);
@@ -67,6 +69,7 @@ export function ProfilePage() {
 
     const body: UpdateProfileBody = {
       fullName: name,
+      position: position.trim(),
       email: normalizedEmail,
     };
     if (password) {
@@ -81,7 +84,7 @@ export function ProfilePage() {
       return;
     }
 
-    updateUser({ fullName: result.fullName, email: result.email });
+    updateUser({ fullName: result.fullName, email: result.email, position: result.position });
     setPassword('');
     setShowPassword(false);
     setValidationError(null);
@@ -129,6 +132,10 @@ export function ProfilePage() {
                   disabled={busy}
                   onChange={(event) => setFullName(event.target.value)}
                 />
+              </Field>
+
+              <Field label={t('ရာထူး')} htmlFor="profile-position">
+                <input id="profile-position" name="position" type="text" maxLength={150} value={position} disabled={busy} onChange={(event) => setPosition(event.target.value)} />
               </Field>
 
               <Field
@@ -217,6 +224,7 @@ export function ProfilePage() {
                   value: `@${user.username}`,
                 },
                 { label: t('အမည်'), value: user.fullName },
+                { label: t('ရာထူး'), value: user.position || COPY.none },
                 { label: t('အီးမေးလ်'), value: user.email ?? COPY.noEmail },
               ]}
             />
