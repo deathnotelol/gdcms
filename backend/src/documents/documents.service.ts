@@ -15,6 +15,7 @@ import {
 } from 'typeorm';
 
 import { AuditService } from '../audit/audit.service';
+import { FortigateNetworkMetadataService } from './fortigate-network-metadata.service';
 import { Case } from '../case-management/case.entity/case.entity';
 import { CaseFile } from '../case-management/case-file.entity/case-file.entity';
 import { NumberingService } from '../case-management/numbering.service';
@@ -209,6 +210,7 @@ export class DocumentsService {
     private readonly dataSource: DataSource,
     private readonly storage: DocumentStorageService,
     private readonly numberingService: NumberingService,
+    private readonly fortigateMetadata: FortigateNetworkMetadataService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -776,6 +778,7 @@ export class DocumentsService {
     versionId: number | null,
     reason: string | undefined,
     mode: FileAccessMode,
+    requestContext?: { ipAddress?: string | null; userAgent?: string | null },
   ): Promise<DocumentFilePayload> {
     const auditReason = (reason ?? '').trim();
     if (
@@ -852,9 +855,14 @@ export class DocumentsService {
             ? 'DOCUMENT_VERSION_ACCESSED'
             : 'DOCUMENT_ACCESSED';
 
+      const clientIp = requestContext?.ipAddress?.trim() || null;
+      const network = await this.fortigateMetadata.lookupClient(clientIp);
+
       await this.auditService.createCritical(
         {
           user_id: scope.user.id,
+          ip_address: clientIp,
+          user_agent: requestContext?.userAgent ?? null,
           action,
           entity_type: versionId ? VERSION_AUDIT_ENTITY_TYPE : AUDIT_ENTITY_TYPE,
           entity_id: versionId ? version.id : document.id,
@@ -872,6 +880,12 @@ export class DocumentsService {
             access_mode: mode,
             reason: effectiveReason,
             accessed_at: new Date(),
+            client_ip: clientIp,
+            client_mac: network.mac ?? 'Unavailable',
+            client_hostname: network.hostname ?? 'Unavailable',
+            network_interface: network.networkInterface ?? 'Unavailable',
+            vlan_id: network.vlanId ?? 'Unavailable',
+            network_metadata_status: network.status,
           },
         },
         manager,
