@@ -30,6 +30,11 @@ export class CreateUserDto {
   fullName: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  position?: string;
+
+  @IsOptional()
   @IsEmail()
   @MaxLength(150)
   email?: string;
