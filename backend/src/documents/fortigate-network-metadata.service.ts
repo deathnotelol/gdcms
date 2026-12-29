@@ -66,12 +66,14 @@ export class FortigateNetworkMetadataService {
     if (this.leaseCache && this.leaseCache.expiresAt > now) {
       return this.leaseCache.records;
     }
-    if (!this.leaseRequest) {
-      this.leaseRequest = this.request(url, token).finally(() => {
+    let pending = this.leaseRequest;
+    if (!pending) {
+      pending = this.request(url, token).finally(() => {
         this.leaseRequest = null;
       });
+      this.leaseRequest = pending;
     }
-    const response = await this.leaseRequest;
+    const response = await pending;
     const records = Array.isArray(response?.results)
       ? response.results
       : Array.isArray(response?.data?.results)
