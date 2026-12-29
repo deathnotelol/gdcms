@@ -27,6 +27,7 @@ export interface ManagedUser {
   id: number;
   username: string;
   fullName: string;
+  position: string | null;
   email: string | null;
   departmentId: number | null;
   roleId: number | null;
@@ -62,6 +63,7 @@ export interface CreateUserBody {
   username: string;
   password: string;
   fullName: string;
+  position?: string;
   email?: string;
   departmentId?: number;
   roleId: number;
@@ -76,6 +78,7 @@ export interface UpdateUserBody {
   username?: string;
   password?: string;
   fullName?: string;
+  position?: string;
   email?: string | null;
   departmentId?: number | null;
   roleId?: number;
@@ -92,11 +95,13 @@ export interface ProfileUser {
   username: string;
   fullName: string;
   email: string | null;
+  position: string | null;
 }
 
 /** Self-service update; the authenticated user id is never sent by the client. */
 export interface UpdateProfileBody {
   fullName?: string;
+  position?: string;
   email?: string;
   password?: string;
 }
