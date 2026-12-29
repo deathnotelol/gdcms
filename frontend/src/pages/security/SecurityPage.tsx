@@ -546,8 +546,8 @@ export function SecurityPage() {
             </section>
             <section className="audit-detail-section">
               <h3>{t('လုပ်ဆောင်ချက် အသေးစိတ်')}</h3>
-              <p>{auditDetail.action === 'DOCUMENT_DOWNLOADED' ? t('Document ကို Download လုပ်ခဲ့သည်။') : auditDetail.action === 'DOCUMENT_ACCESSED' ? t('Document ကို Preview / Access ပြုလုပ်ခဲ့သည်။') : auditDetail.description ?? '—'}</p>
-              {auditDetail.action === 'DOCUMENT_DOWNLOADED' || auditDetail.action === 'DOCUMENT_ACCESSED' ? (
+              <p>{auditDetail.action.includes('DOWNLOADED') ? t('Document ကို Download လုပ်ခဲ့သည်။') : auditDetail.action.includes('ACCESSED') ? t('Document ကို Preview / Access ပြုလုပ်ခဲ့သည်။') : auditDetail.description ?? '—'}</p>
+              {auditDetail.action.startsWith('DOCUMENT_') && (auditDetail.action.includes('DOWNLOADED') || auditDetail.action.includes('ACCESSED')) ? (
                 <div className="module-grid audit-detail-facts">
                   {auditDisplayEntries(auditDetail.new_values).map((entry) => <div key={entry.label}><span className="cell-muted">{t(entry.label)}</span><strong>{entry.value}</strong></div>)}
                 </div>
