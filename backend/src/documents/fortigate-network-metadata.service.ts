@@ -64,7 +64,8 @@ export class FortigateNetworkMetadataService {
 
   private request(url: URL, token: string): Promise<any> {
     return new Promise((resolve, reject) => {
-      const request = https.get(
+      let request: https.ClientRequest;
+      request = https.get(
         url,
         {
           headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
