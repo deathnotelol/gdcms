@@ -36,7 +36,7 @@ export class FortigateNetworkMetadataService {
       .filter((item: any) => !item?.status || String(item.status).toLowerCase() === 'leased')
       .map((item: any) => {
         const networkInterface = typeof item?.interface === 'string' ? item.interface : null;
-        const vlanId = networkInterface?.match(/\\bVLAN\\s*[-_ ]?(\\d+)\\b/i)?.[1] ?? null;
+        const vlanId = networkInterface?.match(/\bVLAN\s*[-_ ]?(\d+)\b/i)?.[1] ?? null;
         return {
           ip: typeof item?.ip === 'string' ? item.ip : null,
           mac: typeof item?.mac === 'string' ? item.mac : null,
