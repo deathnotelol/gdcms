@@ -153,6 +153,7 @@ export class DocumentsController {
       versionId,
       query.reason,
       'download',
+      { ipAddress: req.ip ?? req.socket.remoteAddress ?? null, userAgent: req.get('user-agent') ?? null },
     );
     this.sendFile(res, payload);
   }
@@ -172,6 +173,7 @@ export class DocumentsController {
       versionId,
       query.reason,
       'preview',
+      { ipAddress: req.ip ?? req.socket.remoteAddress ?? null, userAgent: req.get('user-agent') ?? null },
     );
     this.sendFile(res, payload);
   }
