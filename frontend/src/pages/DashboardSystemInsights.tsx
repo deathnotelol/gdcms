@@ -82,7 +82,7 @@ export function DashboardSystemInsights() {
             <ul className="dashboard-activity-list">
               {audit.map((item) => (
                 <li key={item.id}>
-                  <span className="dashboard-activity-icon"><Icon name="activity" size={16} /></span>
+                  <span className="dashboard-activity-icon"><Icon name="dashboard" size={16} /></span>
                   <div>
                     <strong>{item.description || item.action}</strong>
                     <small>{item.actor?.fullName || item.actor?.username || t('System')} · {item.entity_type}{item.entity_id ? ` #${item.entity_id}` : ''}</small>
