@@ -26,6 +26,9 @@ export class User {
   @Column({ name: 'full_name', length: 150 })
   fullName: string;
 
+  @Column({ type: 'varchar', length: 150, nullable: true })
+  position: string | null;
+
   @Column({ unique: true, nullable: true, length: 150 })
   email: string;
 
