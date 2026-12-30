@@ -938,4 +938,22 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'Unavailable period': 'Unavailable period',
   'လုပ်ငန်းဆောင်ရွက်မှု အကျဉ်းချုပ်': 'Operational Overview',
 
+
+  'ရွေးထားသော ကာလအတွင်း Assignment Requests': 'Assignment Requests in selected period',
+  'အချိန်ကာလ {p0} ခုအနက် {p1} ခု ရရှိနိုင်ပါသည်': '{p1} of {p0} periods available',
+  'တောင်းဆိုမှု ၀ ခု': '0 assignment requests',
+  'ရွေးထားသော ကာလအတွင်း တောင်းဆိုမှု မရှိပါ။': 'No requests in the selected period.',
+  'အချိန်ကာလအလိုက် Assignment Request အရေအတွက်': 'Assignment Request counts by period',
+  'မရနိုင်ပါ': 'Unavailable',
+  'Network Overview': 'Network Overview',
+  'FortiGate DHCP မှ ရရှိသော Device အချက်အလက်များ': 'Device information reported by FortiGate DHCP',
+  'DHCP Device များ': 'DHCP devices',
+  'Interface / VLAN များ': 'Interfaces / VLANs',
+  'DHCP Lease တွင် တွေ့ရှိသော Device များသာ ပါဝင်သည်။ Static IP နှင့် Offline အခြေအနေကို ဤစာရင်းမှ မဆုံးဖြတ်ပါ။': 'Only devices found in DHCP leases are included. Static IP and offline status cannot be determined from this list.',
+  'Recent System Activities': 'Recent System Activities',
+  'Audit Trail မှ နောက်ဆုံးလုပ်ဆောင်ချက်များ': 'Latest actions from the Audit Trail',
+  'ပြသရန် လုပ်ဆောင်ချက် မရှိသေးပါ။': 'No activities to display yet.',
+  'အချို့ ဒေတာ မရနိုင်ပါ': 'Some data is unavailable',
+  'လုပ်ငန်းဆောင်ရွက်မှု အကျဉ်းချုပ်': 'Operational Overview',
+
 };
