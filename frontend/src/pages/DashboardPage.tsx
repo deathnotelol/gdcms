@@ -582,51 +582,55 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
   const available = points.filter((point) => point.value !== null);
   const total = available.reduce((sum, point) => sum + (point.value ?? 0), 0);
   const unavailable = points.length - available.length;
+  const allZero = available.length > 0 && total === 0 && unavailable === 0;
 
   return (
     <div className="admin-trend">
       <div className="admin-trend-summary">
         <div className="admin-trend-total">
-          <span>{t('ရရှိနိုင်သော Assignment Requests')}</span>
+          <span>{t('Assignment Requests in selected period')}</span>
           <strong>{total}</strong>
-          <small>{t('ရရှိနိုင်သော အချိန်ကာလ {p0} ခု', { p0: available.length })}</small>
+          <small>{t('{p0} of {p1} periods available', { p0: available.length, p1: points.length })}</small>
         </div>
         <div className="admin-trend-coverage">
-          <span>{t('ဒေတာ ရရှိမှု')}</span>
+          <span>{t('Data coverage')}</span>
           <strong>{available.length} / {points.length}</strong>
           <small>
             {unavailable > 0
-              ? t('အချိန်ကာလ {p0} ခုအတွက် ဒေတာ မရနိုင်ပါ', { p0: unavailable })
-              : t('အချိန်ကာလအားလုံး ရရှိနိုင်ပါသည်')}
+              ? t('{p0} periods unavailable', { p0: unavailable })
+              : t('All periods available')}
           </small>
         </div>
       </div>
+      {allZero ? (
+        <div className="admin-trend-zero-state" role="status">
+          <strong>{t('0 assignment requests')}</strong>
+          <span>{t('No requests in the selected period.')}</span>
+        </div>
+      ) : null}
       <div className="admin-trend-chart-shell">
         <div className="admin-trend-axis" aria-hidden="true">
           <span>{max}</span>
-          <span>{Math.ceil(max / 2)}</span>
+          <span>{max > 1 ? Math.ceil(max / 2) : ''}</span>
           <span>0</span>
         </div>
-        <div className="admin-trend-bars" role="group" aria-label={t('Assignment Request အချိန်ကာလအလိုက် အရေအတွက်')}>
+        <div className="admin-trend-bars" role="group" aria-label={t('Assignment Request counts by period')}>
           {points.map((point) => (
             <div className="admin-trend-col" key={`${point.from}-${point.to}`}>
               <div className="admin-trend-bar-area">
                 <span className="admin-trend-value">
                   {point.value === null ? '—' : point.value}
                 </span>
-                <div className="admin-trend-bar-wrap">
+                <div className={`admin-trend-bar-wrap ${point.value === 0 ? 'is-zero' : ''}`}>
                   {point.value === null ? (
-                    <span
-                      className="admin-trend-bar admin-trend-bar-unavailable"
-                      title={t('ဒေတာ မရနိုင်ပါ')}
-                    />
-                  ) : (
+                    <span className="admin-trend-bar admin-trend-bar-unavailable" title={t('Data unavailable')} />
+                  ) : point.value > 0 ? (
                     <span
                       className="admin-trend-bar"
-                      style={{ height: `${point.value === 0 ? 0 : Math.max(5, (point.value / max) * 100)}%` }}
-                      title={`${point.value} ${t('တောင်းဆိုမှုများ')}`}
+                      style={{ height: `${Math.max(5, (point.value / max) * 100)}%` }}
+                      title={`${point.value} ${t('requests')}`}
                     />
-                  )}
+                  ) : null}
                 </div>
               </div>
               <span className="admin-trend-label" title={point.label}>{point.label}</span>
@@ -634,6 +638,16 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
           ))}
         </div>
       </div>
+      <ul className="admin-trend-mobile-list" aria-label={t('Assignment Request counts by period')}>
+        {points.map((point) => (
+          <li key={`mobile-${point.from}-${point.to}`}>
+            <span>{point.label}</span>
+            <strong className={point.value === null ? 'is-unavailable' : ''}>
+              {point.value === null ? t('Unavailable') : point.value}
+            </strong>
+          </li>
+        ))}
+      </ul>
       <div className="admin-trend-legend">
         <span>
           <i className="admin-trend-swatch admin-trend-swatch-actual" aria-hidden="true" />
@@ -641,7 +655,7 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
         </span>
         <span>
           <i className="admin-trend-swatch admin-trend-swatch-unavailable" aria-hidden="true" />
-          {t('ဒေတာ မရနိုင်သော ကာလ')}
+          {t('Unavailable period')}
         </span>
       </div>
     </div>
@@ -2114,8 +2128,7 @@ function AdminDashboardPage() {
 
       <section aria-labelledby="admin-future-kpis">
         <div className="admin-section-heading">
-          <h2 id="admin-future-kpis">{t('လုပ်ငန်းဆောင်ရွက်မှု မော်ဂျူးများ')}</h2>
-          <Badge variant="neutral">{t('လာမည့် လုပ်ဆောင်ချက်')}</Badge>
+          <h2 id="admin-future-kpis">{t('လုပ်ငန်းဆောင်ရွက်မှု အကျဉ်းချုပ်')}</h2>
         </div>
         <div className="admin-kpi-grid">
           <KpiTile
