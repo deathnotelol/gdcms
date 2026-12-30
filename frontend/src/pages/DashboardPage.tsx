@@ -547,11 +547,14 @@ function SectionBarChart({ rows }: { rows: SectionRow[] }) {
         return (
           <li key={row.key}>
             <div className="admin-bar-head">
-              <span>
+              <span className="admin-bar-name">
                 {row.label}
                 {row.code ? <small> · {row.code}</small> : null}
               </span>
-              <strong>{row.total}</strong>
+              <span className="admin-bar-counts">
+                <strong>{row.active} {t('အသက်ဝင်')}</strong>
+                <strong>{row.total - row.active} {t('အသက်မဝင်')}</strong>
+              </span>
             </div>
             <div
               className="admin-bar-track"
@@ -886,10 +889,11 @@ function DashboardPlaceholderPanel({
 }) {
   return (
     <DashboardPanel id={id} className="admin-panel-full" title={title} subtitle={subtitle}>
-      <div className="admin-role-stack">
-        <Alert variant="warning" density="compact">
-          {t('အမှုနှင့် စာရွက်စာတမ်း ခွဲခြမ်းစိတ်ဖြာမှု မရနိုင်ပါ')}
-        </Alert>
+      <details className="admin-future-details">
+        <summary>
+          <span>{t('စီစဉ်ထားသော စွမ်းဆောင်ရည်များ')}</span>
+          <span className="admin-future-count">{ROLE_FUTURE_CARDS.length}</span>
+        </summary>
         <div className="admin-future-grid">
           {ROLE_FUTURE_CARDS.map((card) => (
             <FutureCard
@@ -904,7 +908,7 @@ function DashboardPlaceholderPanel({
             />
           ))}
         </div>
-      </div>
+      </details>
     </DashboardPanel>
   );
 }
@@ -2307,32 +2311,36 @@ function AdminDashboardPage() {
 
       <DashboardPanel
         id="admin-future-capabilities"
-        className="admin-panel-full"
-        title={t('စနစ် စီမံခန့်ခွဲမှုနှင့် လာမည့် လုပ်ဆောင်ချက်များ')}
-        subtitle={t('လက်ရှိတွင် ဖတ်ရှုနိုင်သော စနစ် ကျန်းမာရေး API မရှိပါ။ အောက်ပါကတ်များသည် စီမံထားသော လုပ်ဆောင်ချက်များသာ ဖြစ်ပါသည်။')}
+        className="admin-panel-full admin-future-panel"
+        title={t('နောက်ထပ် စနစ်စွမ်းဆောင်ရည်များ')}
+        subtitle={t('လက်ရှိ Dashboard တွင် မရရှိသေးသော စောင့်ကြည့်ရေးနှင့် အဆင့်မြင့်လုပ်ဆောင်ချက်များ')}
       >
-        <Alert variant="warning" density="compact">
-          {t('စနစ် ကျန်းမာရေး အချက်အလက် မရနိုင်ပါ')}
-        </Alert>
-        <div className="admin-future-grid">
-          {futureCards.map((card) => (
-            <FutureCard
-              key={card.title}
-              icon={card.icon}
-              title={t(card.title)}
-              label={
-                card.planned
-                  ? t('စီမံထားသော လုပ်ဆောင်ချက်')
-                  : t('လာမည့် လုပ်ဆောင်ချက်')
-              }
-            />
-          ))}
-        </div>
+        <details className="admin-future-details">
+          <summary>
+            <span>{t('စီစဉ်ထားသော စွမ်းဆောင်ရည်များ')}</span>
+            <span className="admin-future-count">{futureCards.length}</span>
+          </summary>
+          <div className="admin-future-grid">
+            {futureCards.map((card) => (
+              <FutureCard
+                key={card.title}
+                icon={card.icon}
+                title={t(card.title)}
+                label={
+                  card.planned
+                    ? t('စီမံထားသော လုပ်ဆောင်ချက်')
+                    : t('လာမည့် လုပ်ဆောင်ချက်')
+                }
+              />
+            ))}
+          </div>
+        </details>
       </DashboardPanel>
 
       <div className="admin-panel-grid">
         <DashboardPanel
           id="admin-shortcuts"
+          className="admin-panel-full"
           title={t('လျှင်မြန်စွာ ဝင်ရောက်ရန်')}
           subtitle={t('ခွင့်ပြုထားသော စာမျက်နှာများသာ')}
         >
@@ -2351,18 +2359,7 @@ function AdminDashboardPage() {
           </ul>
         </DashboardPanel>
 
-        <DashboardPanel
-          id="admin-reminders"
-          title={t('စီမံခန့်ခွဲမှု သတိပေးချက်များ')}
-          subtitle={t('သတိပေးချက် ရင်းမြစ် မရှိသေးပါ')}
-          action={<Badge variant="neutral">{t('လာမည့် လုပ်ဆောင်ချက်')}</Badge>}
-        >
-          <EmptyState
-            variant="workspace"
-            title={t('သတိပေးချက် ရင်းမြစ် မရှိသေးပါ')}
-            description={t('လာမည့် ပြင်ဆင်မှု သို့မဟုတ် ရက်မှတ်တို့ကို မှန်းဆ၍ မပြသပါ။')}
-          />
-        </DashboardPanel>
+
       </div>
     </div>
   );
