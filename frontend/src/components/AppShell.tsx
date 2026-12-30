@@ -266,7 +266,7 @@ export function AppShell() {
               aria-pressed={theme === 'dark'}
               title={theme === 'light' ? 'Dark theme' : 'Light theme'}
             >
-              <Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} />
+              <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
             </button>
             <div
               className="lang-switch"
