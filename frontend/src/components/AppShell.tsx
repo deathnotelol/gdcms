@@ -24,6 +24,10 @@ import {
 } from '../lib/caseDetailTitle';
 import { COPY, ROLE_CONTEXT, t } from '../lib/i18n';
 import { Breadcrumbs, Icon, type BreadcrumbItem } from './ui';
+import { apiRequest } from '../lib/api';
+
+type NotificationItem = { id: number; event_type: string; title: string; message: string; target_path: string; is_read: boolean; created_at: string };
+type NotificationList = { items: NotificationItem[]; unread_count: number };
 
 export function AppShell() {
   const { session, logout } = useAuth();
@@ -41,6 +45,8 @@ export function AppShell() {
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationList>({ items: [], unread_count: 0 });
   const [collapsedGroups, setCollapsedGroups] = useState<
     Set<NavGroupId>
   >(() => new Set());
@@ -83,6 +89,21 @@ export function AppShell() {
       });
     }
   }, [location.pathname, navItems]);
+
+  useEffect(() => {
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const result = await apiRequest<NotificationList>('/notifications');
+        if (active) setNotifications(result);
+      } catch {
+        // Keep the workspace usable if notifications are temporarily unavailable.
+      }
+    };
+    void loadNotifications();
+    const timer = window.setInterval(loadNotifications, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [session?.user.id, location.pathname]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
@@ -258,6 +279,40 @@ export function AppShell() {
           </div>
 
           <div className="topbar-right">
+            <div className="notification-menu">
+              <button type="button" className="button button-ghost button-icon notification-trigger" aria-label={t('အသိပေးချက်များ')} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}>
+                <Icon name="bell" />
+                {notifications.unread_count > 0 ? <span className="notification-count">{notifications.unread_count > 99 ? '99+' : notifications.unread_count}</span> : null}
+              </button>
+              {notificationsOpen ? (
+                <div className="notification-dropdown">
+                  <div className="notification-dropdown-header">
+                    <strong>{t('အသိပေးချက်များ')}</strong>
+                    <button type="button" className="button button-ghost button-sm" disabled={notifications.unread_count === 0} onClick={async () => {
+                      await apiRequest('/notifications/read-all', { method: 'PATCH' });
+                      setNotifications((current) => ({ ...current, unread_count: 0, items: current.items.map((item) => ({ ...item, is_read: true })) }));
+                    }}>{t('အားလုံးဖတ်ပြီး')}</button>
+                  </div>
+                  <div className="notification-list">
+                    {notifications.items.length === 0 ? <p className="notification-empty">{t('အသိပေးချက် မရှိသေးပါ')}</p> : notifications.items.map((item) => (
+                      <button key={item.id} type="button" className={`notification-item${item.is_read ? '' : ' notification-item-unread'}`} onClick={async () => {
+                        if (!item.is_read) {
+                          await apiRequest(`/notifications/${item.id}/read`, { method: 'PATCH' });
+                          setNotifications((current) => ({ ...current, unread_count: Math.max(0, current.unread_count - 1), items: current.items.map((entry) => entry.id === item.id ? { ...entry, is_read: true } : entry) }));
+                        }
+                        setNotificationsOpen(false);
+                        const target = item.target_path.startsWith('/') && !item.target_path.startsWith('//') ? item.target_path : '/dashboard';
+                        navigate(target);
+                      }}>
+                        <span className="notification-item-title">{item.title}</span>
+                        <span className="notification-item-message">{item.message}</span>
+                        <span className="notification-item-date">{formatUtcDateTime(item.created_at)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
             <button
               type="button"
               className="button button-ghost button-icon theme-toggle"
