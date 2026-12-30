@@ -8040,3 +8040,62 @@ body {
     min-width: 390px;
   }
 }
+
+
+/* Dashboard refinement: zero states, compact mobile trend and clearer section data. */
+.admin-trend-zero-state {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .7rem .9rem;
+  border: 1px solid #cfe4d7;
+  border-radius: 9px;
+  color: #14532d;
+  background: #f3faf5;
+}
+.admin-trend-zero-state strong {
+  font-size: .92rem;
+  font-variant-numeric: tabular-nums;
+}
+.admin-trend-zero-state span {
+  color: #426b50;
+  font-size: .8rem;
+}
+.admin-trend-bar-wrap.is-zero {
+  background: transparent;
+  border-color: transparent;
+  border-bottom: 2px solid #94a3b8;
+  border-radius: 0;
+}
+.admin-trend-mobile-list {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.admin-trend-mobile-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .7rem .85rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: .82rem;
+}
+.admin-trend-mobile-list li:last-child { border-bottom: 0; }
+.admin-trend-mobile-list strong {
+  min-width: 2rem;
+  color: var(--brand-900);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.admin-trend-mobile-list strong.is-unavailable { color: var(--warning-700); }
+@media (max-width: 600px) {
+  .admin-trend-chart-shell { display: none; }
+  .admin-trend-mobile-list { display: block; }
+  .admin-trend-zero-state { align-items: flex-start; flex-direction: column; gap: .15rem; }
+}
