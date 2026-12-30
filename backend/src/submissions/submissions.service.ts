@@ -1352,6 +1352,22 @@ export class SubmissionsService {
 
     const saved = await manager.save(Submission, submission);
 
+    // A reviewer decision completes the pending review notification for this
+    // Assistant Secretary. Keep the notification record for history, but clear
+    // its unread state so the bell badge updates on the next refresh.
+    if (submission.requested_classification !== null && submission.requested_classification !== undefined) {
+      await manager.getRepository(Notification)
+        .createQueryBuilder()
+        .update(Notification)
+        .set({ is_read: true, read_at: () => 'UTC_TIMESTAMP(6)' })
+        .where('user_id = :userId AND event_type = :eventType AND target_path = :targetPath AND is_read = 0', {
+          userId: scope.user.id,
+          eventType: 'classification_request_submitted',
+          targetPath: `/submissions?open=${saved.id}`,
+        })
+        .execute();
+    }
+
     // Decision notifications go only to the original requester.
     if (submission.requested_classification !== null && submission.requested_classification !== undefined && Number(saved.created_by) !== Number(scope.user.id)) {
       const eventType = targetStatus === SubmissionStatus.APPROVED
