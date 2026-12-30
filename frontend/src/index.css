@@ -8972,3 +8972,87 @@ body {
   color: #d0dbea;
   background: #263a52;
 }
+
+
+/* Cross-module dark theme completion. Preserve each workspace's layout and
+   only normalize its visual surfaces, controls, tables and detail regions. */
+:root[data-theme='dark'] .app-content .case-file-list-workspace,
+:root[data-theme='dark'] .app-content .document-list-workspace,
+:root[data-theme='dark'] .app-content .archive-search-workspace,
+:root[data-theme='dark'] .app-content .audit-detail-workspace,
+:root[data-theme='dark'] .app-content .submission-workspace,
+:root[data-theme='dark'] .app-content .users-workspace,
+:root[data-theme='dark'] .app-content .roles-workspace,
+:root[data-theme='dark'] .app-content .security-workspace {
+  color: var(--ink);
+  background-color: var(--canvas);
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(.filter-bar-workspace, .advanced-filter-panel, .filter-panel, .list-panel, .results-panel, .table-panel, .detail-panel, .summary-panel, .audit-detail-overview, .audit-detail-section, .audit-detail-changes, .audit-detail-technical, .case-file-card, .document-card, .submission-card, .user-card, .role-card, .security-card) {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .16);
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(.filter-bar-workspace, .advanced-filter-panel, .filter-panel, .list-panel, .results-panel, .table-panel, .detail-panel, .summary-panel) :is(h1, h2, h3, h4, label, p, span, strong, small) {
+  color: inherit;
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(input:not([type='checkbox']):not([type='radio']):not([type='file']), select, textarea, .form-control, .form-select, .search-input) {
+  color: var(--ink);
+  background-color: #101e30;
+  border-color: var(--line-strong);
+  color-scheme: dark;
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(input, select, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(table, .table, .data-table, .data-table-workspace) {
+  color: var(--ink-soft);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(table, .table, .data-table, .data-table-workspace) :is(th, thead th) {
+  color: var(--ink);
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(table, .table, .data-table, .data-table-workspace) td {
+  color: var(--ink-soft);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(.table-responsive, .table-wrap, .table-wrap-workspace, .case-file-list-table-wrap) {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(.card-header, .card-footer, .panel-header, .panel-footer, .modal-header, .modal-footer) {
+  color: var(--ink);
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(.empty-state, .empty-state-workspace, .empty-panel, .info-panel, .scope-note-workspace) {
+  color: var(--ink-soft);
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .audit-detail-workspace, .submission-workspace, .users-workspace, .roles-workspace, .security-workspace) :is(.button-secondary, .button-ghost, .button-outline) {
+  color: var(--ink-soft);
+  background: var(--surface-subtle);
+  border-color: var(--line-strong);
+}
+
+/* Ensure native browser controls and popups follow the selected theme. */
+:root[data-theme='dark'] .app-content {
+  color-scheme: dark;
+}
