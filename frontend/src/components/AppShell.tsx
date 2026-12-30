@@ -24,6 +24,10 @@ import {
 } from '../lib/caseDetailTitle';
 import { COPY, ROLE_CONTEXT, t } from '../lib/i18n';
 import { Breadcrumbs, Icon, type BreadcrumbItem } from './ui';
+import { apiRequest } from '../lib/api';
+
+type NotificationItem = { id: number; event_type: string; title: string; message: string; target_path: string; is_read: boolean; created_at: string };
+type NotificationList = { items: NotificationItem[]; unread_count: number };
 
 export function AppShell() {
   const { session, logout } = useAuth();
@@ -35,8 +39,14 @@ export function AppShell() {
     getCaseDetailLabelVersion,
     getCaseDetailLabelVersion,
   );
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = window.localStorage.getItem('gdcms-theme');
+    return saved === 'dark' ? 'dark' : 'light';
+  });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationList>({ items: [], unread_count: 0 });
   const [collapsedGroups, setCollapsedGroups] = useState<
     Set<NavGroupId>
   >(() => new Set());
@@ -53,6 +63,11 @@ export function AppShell() {
       to: index === crumbs.length - 1 ? undefined : crumb.to,
     }));
   }, [location.pathname, detailLabelVersion]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem('gdcms-theme', theme);
+  }, [theme]);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -74,6 +89,21 @@ export function AppShell() {
       });
     }
   }, [location.pathname, navItems]);
+
+  useEffect(() => {
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const result = await apiRequest<NotificationList>('/notifications');
+        if (active) setNotifications(result);
+      } catch {
+        // Keep the workspace usable if notifications are temporarily unavailable.
+      }
+    };
+    void loadNotifications();
+    const timer = window.setInterval(loadNotifications, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [session?.user.id, location.pathname]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
@@ -227,7 +257,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <div className="app-main">
+      <div className="app-main" data-theme={theme}>
         <header className="topbar">
           <div className="topbar-left">
             <button
@@ -249,6 +279,50 @@ export function AppShell() {
           </div>
 
           <div className="topbar-right">
+            <div className="notification-menu">
+              <button type="button" className="button button-ghost button-icon notification-trigger" aria-label={t('အသိပေးချက်များ')} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}>
+                <span aria-hidden="true">🔔</span>
+                {notifications.unread_count > 0 ? <span className="notification-count">{notifications.unread_count > 99 ? '99+' : notifications.unread_count}</span> : null}
+              </button>
+              {notificationsOpen ? (
+                <div className="notification-dropdown">
+                  <div className="notification-dropdown-header">
+                    <strong>{t('အသိပေးချက်များ')}</strong>
+                    <button type="button" className="button button-ghost button-sm" disabled={notifications.unread_count === 0} onClick={async () => {
+                      await apiRequest('/notifications/read-all', { method: 'PATCH' });
+                      setNotifications((current) => ({ ...current, unread_count: 0, items: current.items.map((item) => ({ ...item, is_read: true })) }));
+                    }}>{t('အားလုံးဖတ်ပြီး')}</button>
+                  </div>
+                  <div className="notification-list">
+                    {notifications.items.length === 0 ? <p className="notification-empty">{t('အသိပေးချက် မရှိသေးပါ')}</p> : notifications.items.map((item) => (
+                      <button key={item.id} type="button" className={`notification-item${item.is_read ? '' : ' notification-item-unread'}`} onClick={async () => {
+                        if (!item.is_read) {
+                          await apiRequest(`/notifications/${item.id}/read`, { method: 'PATCH' });
+                          setNotifications((current) => ({ ...current, unread_count: Math.max(0, current.unread_count - 1), items: current.items.map((entry) => entry.id === item.id ? { ...entry, is_read: true } : entry) }));
+                        }
+                        setNotificationsOpen(false);
+                        const target = item.target_path.startsWith('/') && !item.target_path.startsWith('//') ? item.target_path : '/dashboard';
+                        navigate(target);
+                      }}>
+                        <span className="notification-item-title">{item.title}</span>
+                        <span className="notification-item-message">{item.message}</span>
+                        <span className="notification-item-date">{formatUtcDateTime(item.created_at)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="button button-ghost button-icon theme-toggle"
+              onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+              aria-label={theme === 'light' ? t('အမှောင် Theme သို့ ပြောင်းရန်') : t('အလင်း Theme သို့ ပြောင်းရန်')}
+              aria-pressed={theme === 'dark'}
+              title={theme === 'light' ? 'Dark theme' : 'Light theme'}
+            >
+              <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
+            </button>
             <div
               className="lang-switch"
               role="group"

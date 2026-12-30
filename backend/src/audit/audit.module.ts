@@ -16,6 +16,8 @@ import { AuditExportsController } from './audit-exports.controller';
 import { AuditExportsService } from './audit-exports.service';
 import { AuditTrailController } from './audit-trail.controller';
 import { AuditTrailService } from './audit-trail.service';
+import { UserDepartmentAssignment } from '../user-department-assignments/user-department-assignment.entity/user-department-assignment.entity';
+import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { AuditTrailService } from './audit-trail.service';
       AuditLog,
       AuditLogIntegrityCheck,
       AuditExportLog,
+      UserDepartmentAssignment,
+      UserSectionAssignment,
       // The integrity service appends immutable security events on failure.
       // Registering the entities directly avoids a circular module import.
       SecurityEvent,

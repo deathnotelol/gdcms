@@ -16,6 +16,7 @@ import {
 } from 'typeorm';
 
 import { AuditService } from '../audit/audit.service';
+import { Notification } from '../notifications/notification.entity';
 import {
   DocumentAccessService,
   Step6Actor,
@@ -522,6 +523,25 @@ export class SubmissionsService {
       const saved = await manager.save(Submission, submission);
       saved.parent_submission_id = saved.id;
       const rooted = await manager.save(Submission, saved);
+
+      // Notify only the currently mapped Assistant Secretary for this Department.
+      // Notification copy intentionally omits document identifiers and classification.
+      const reviewers: Array<{ user_id: number }> = await manager.query(
+        'SELECT asm.user_id FROM assistant_secretary_mappings asm INNER JOIN users u ON u.id = asm.user_id WHERE asm.department_id = ? AND asm.end_date IS NULL AND u.is_active = 1',
+        [rooted.department_id],
+      );
+      for (const reviewer of reviewers) {
+        if (Number(reviewer.user_id) === Number(rooted.created_by)) continue;
+        await manager.save(Notification, manager.create(Notification, {
+          user_id: Number(reviewer.user_id),
+          event_type: 'classification_request_submitted',
+          title: 'Classification request awaiting review',
+          message: 'A document classification request requires your department review.',
+          target_path: `/submissions?open=${rooted.id}`,
+          is_read: false,
+          read_at: null,
+        }));
+      }
 
       await this.recordStatusChange(manager, rooted.id, null, SubmissionStatus.IN_REVIEW, scope.user.id, input.reason, input.notes);
       await this.auditService.createCritical({
@@ -1331,6 +1351,48 @@ export class SubmissionsService {
     }
 
     const saved = await manager.save(Submission, submission);
+
+    // A reviewer decision completes the pending review notification for this
+    // Assistant Secretary. Keep the notification record for history, but clear
+    // its unread state so the bell badge updates on the next refresh.
+    if (submission.requested_classification !== null && submission.requested_classification !== undefined) {
+      await manager.getRepository(Notification)
+        .createQueryBuilder()
+        .update(Notification)
+        .set({ is_read: true, read_at: () => 'UTC_TIMESTAMP(6)' })
+        .where('user_id = :userId AND event_type = :eventType AND target_path = :targetPath AND is_read = 0', {
+          userId: scope.user.id,
+          eventType: 'classification_request_submitted',
+          targetPath: `/submissions?open=${saved.id}`,
+        })
+        .execute();
+    }
+
+    // Decision notifications go only to the original requester.
+    if (submission.requested_classification !== null && submission.requested_classification !== undefined && Number(saved.created_by) !== Number(scope.user.id)) {
+      const eventType = targetStatus === SubmissionStatus.APPROVED
+        ? 'classification_request_approved'
+        : targetStatus === SubmissionStatus.REJECTED
+          ? 'classification_request_rejected'
+          : targetStatus === SubmissionStatus.RETURNED
+            ? 'classification_request_returned'
+            : 'submission_decision';
+      await manager.save(Notification, manager.create(Notification, {
+        user_id: Number(saved.created_by),
+        event_type: eventType,
+        title: targetStatus === SubmissionStatus.APPROVED
+          ? 'Your classification request was approved'
+          : targetStatus === SubmissionStatus.REJECTED
+            ? 'Your classification request was rejected'
+            : targetStatus === SubmissionStatus.RETURNED
+              ? 'Your classification request was returned'
+              : 'Your submission was updated',
+        message: 'There is an update to a request you submitted. Open Submissions to review it.',
+        target_path: `/submissions?open=${saved.id}`,
+        is_read: false,
+        read_at: null,
+      }));
+    }
 
     await this.recordStatusChange(
       manager,

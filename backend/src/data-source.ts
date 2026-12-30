@@ -36,6 +36,7 @@ import { Submission } from './submissions/submission.entity/submission.entity';
 import { SubmissionRoutingHistory } from './submissions/submission.entity/submission-routing-history.entity/submission-routing-history.entity';
 import { SubmissionStatusHistory } from './submissions/submission.entity/submission-status-history.entity/submission-status-history.entity';
 import { User } from './users/user.entity';
+import { Notification } from './notifications/notification.entity';
 import { UserDepartmentAssignment } from './user-department-assignments/user-department-assignment.entity/user-department-assignment.entity';
 import { UserSectionAssignment } from './user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
 
@@ -50,6 +51,7 @@ export const AppDataSource = new DataSource({
 
   entities: [
     User,
+    Notification,
     Department,
     Role,
     Section,

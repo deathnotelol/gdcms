@@ -20,6 +20,7 @@ export function toSafeAuditLog(value: AuditLog): SafeAuditLogDto {
   return {
     id: value.id,
     user_id: value.user_id ?? null,
+    actor: toSafeStep6User((value as any).user),
     action: value.action,
     entity_type: value.entity_type,
     entity_id: value.entity_id ?? null,

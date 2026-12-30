@@ -13,6 +13,14 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'အမှုများ': 'Cases',
   'အမှုဖိုင်များ': 'Case Files',
   'အဝင်စာ စီမံခန့်ခွဲမှု': 'Incoming Letters',
+  'အဝင်စာ': 'Incoming Letter',
+  'အဝင်စာအားလုံး': 'All Incoming Letters',
+  'အဝင်စာမှတ်တမ်း': 'Incoming Letter record',
+  'အဝင်စာ မတွေ့ပါ': 'No Incoming Letters found',
+  'ကြိုတင်ကြည့်ရှုရန်': 'Preview',
+  'ဖိုင်ရယူရန်': 'Download',
+  'ရှာဖွေမှုသည် လက်ရှိ စာမျက်နှာအတွင်းသာ ဖြစ်ပါသည်။ ဆာဗာစစ်ထုတ်မှုအတွက် အခြေအနေ၊ အမျိုးအစားခွဲခြားမှု၊ ID နှင့် ရက်စွဲများကို အသုံးပြုပါ။': 'This search applies only to the current page. Use Status, Classification, ID, and dates for server-side filtering.',
+  'ဆာဗာမှ စာမျက်နှာခွဲ၍ ပြန်လည်ရရှိသော အဝင်စာများ။ ဖော်ပြချိန်များကို Asia/Yangon (MMT) ဖြင့် ပြသထားပါသည်။': 'Server-paginated Incoming Letters. Display times are shown in Asia/Yangon (MMT).',
   'လက်ခံရရှိသော အဝင်စာများကို မှတ်ပုံတင်ပြီး သက်ဆိုင်ရာဌာန၊ ဌာနခွဲနှင့် အမှုသို့ ချိတ်ဆက်၍ လုပ်ငန်းလမ်းကြောင်း သတ်မှတ်နိုင်ပါသည်။': 'Register received letters and route them to the appropriate Department, Section, and Case.',
   'အဝင်စာ မှတ်တမ်း': 'Incoming Letter records',
   'လမ်းကြောင်းခွဲခြင်း': 'Routing',
@@ -22,7 +30,8 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'အမှုဖိုင်စာရင်းသို့ ပြန်သွားရန်': 'Back to Case File list',
   'မိဘအမှု အသေးစိတ်ကို ကြည့်ရန်': 'View parent Case details',
   'စာရွက်စာတမ်း မော်ကွန်း': 'Document Archive',
-  'PDF Viewer': 'PDF Viewer',
+  'PDF ကြည့်ရှုရန်': 'PDF Viewer',
+  'PDF ကို Browser အသစ်တွင် ဖွင့်ရန်': 'Open PDF in Browser',
   'ဖန်သားပြင်အပြည့်ဖြင့် ကြည့်ရန်': 'View full screen',
   'ပုံမှန်အရွယ်သို့ ပြန်ရန်': 'Exit full screen',
   'PDF စာရွက်စာတမ်း ဖတ်ရှုရန်': 'Read PDF document',
@@ -912,4 +921,47 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'မိမိဌာန၏ တာဝန်ကျ Section အတွင်းရှိ သို့မဟုတ် မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။': 'You can view Cases in your assigned Section or Cases assigned to you.',
   'မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။': 'You can view Cases assigned to you.',
   'ဝင်ရောက်ခွင့်နှင့် လုပ်ငန်းစဉ်စည်းမျဉ်းများအလိုက် အမှုများကို ဆာဗာက စစ်ထုတ်ပြသပါသည်။': 'Cases are filtered according to your access and workflow rules.',
+  'ရှာဖွေမှု ရလဒ်များ': 'Search results',
+
+  'အသိပေးချက်များ': 'Notifications',
+  'အားလုံးဖတ်ပြီး': 'Mark all as read',
+  'အသိပေးချက် မရှိသေးပါ': 'No notifications yet.',
+
+  // Dashboard language consistency and chart states.
+  'Assignment Requests in selected period': 'Assignment Requests in selected period',
+  '{p0} of {p1} periods available': '{p0} of {p1} periods available',
+  'Data coverage': 'Data coverage',
+  '{p0} periods unavailable': '{p0} periods unavailable',
+  'All periods available': 'All periods available',
+  '0 assignment requests': '0 assignment requests',
+  'No requests in the selected period.': 'No requests in the selected period.',
+  'Assignment Request counts by period': 'Assignment Request counts by period',
+  'Data unavailable': 'Data unavailable',
+  'requests': 'requests',
+  'Unavailable': 'Unavailable',
+  'Unavailable period': 'Unavailable period',
+  'လုပ်ငန်းဆောင်ရွက်မှု အကျဉ်းချုပ်': 'Operational Overview',
+
+
+  'ရွေးထားသော ကာလအတွင်း Assignment Requests': 'Assignment Requests in selected period',
+  'အချိန်ကာလ {p0} ခုအနက် {p1} ခု ရရှိနိုင်ပါသည်': '{p1} of {p0} periods available',
+  'တောင်းဆိုမှု ၀ ခု': '0 assignment requests',
+  'ရွေးထားသော ကာလအတွင်း တောင်းဆိုမှု မရှိပါ။': 'No requests in the selected period.',
+  'အချိန်ကာလအလိုက် Assignment Request အရေအတွက်': 'Assignment Request counts by period',
+
+  'Network Overview': 'Network Overview',
+  'FortiGate DHCP မှ ရရှိသော Device အချက်အလက်များ': 'Device information reported by FortiGate DHCP',
+  'DHCP Device များ': 'DHCP devices',
+  'Interface / VLAN များ': 'Interfaces / VLANs',
+  'DHCP Lease တွင် တွေ့ရှိသော Device များသာ ပါဝင်သည်။ Static IP နှင့် Offline အခြေအနေကို ဤစာရင်းမှ မဆုံးဖြတ်ပါ။': 'Only devices found in DHCP leases are included. Static IP and offline status cannot be determined from this list.',
+  'Recent System Activities': 'Recent System Activities',
+  'Audit Trail မှ နောက်ဆုံးလုပ်ဆောင်ချက်များ': 'Latest actions from the Audit Trail',
+  'ပြသရန် လုပ်ဆောင်ချက် မရှိသေးပါ။': 'No activities to display yet.',
+
+
+
+
+  'စီစဉ်ထားသော စွမ်းဆောင်ရည်များ': 'Planned capabilities',
+  'နောက်ထပ် စနစ်စွမ်းဆောင်ရည်များ': 'Additional system capabilities',
+
 };

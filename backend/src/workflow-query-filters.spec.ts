@@ -5,7 +5,6 @@ import { validateSync } from 'class-validator';
 
 import { CaseFileQueryDto } from './case-management/dto/case-file-query.dto/case-file-query.dto';
 import { CaseQueryDto } from './case-management/dto/case-query.dto/case-query.dto';
-import { SecurityClassification } from './security-classification.enum';
 import { toSafeStep6CaseFileSummary } from './document-access/step6-shared.mapper';
 import { DocumentQueryDto } from './documents/dto/document-query.dto/document-query.dto';
 import { buildEscapedLikePattern } from './query-text-filter.util';
@@ -53,14 +52,8 @@ describe('Phase 4 workflow list text filters', () => {
     expect(dto.file_name).toBe('Survey report');
   });
 
-  it('accepts canonical and legacy Case File classification filters', () => {
-    const canonical = expectValid(CaseFileQueryDto, {
-      classification: 'confidential',
-    });
-    const legacy = expectValid(CaseFileQueryDto, { classification: 'normal' });
-
-    expect(canonical.classification).toBe(SecurityClassification.CONFIDENTIAL);
-    expect(legacy.classification).toBe(SecurityClassification.INTERNAL);
+  it('does not expose a Case File classification filter after classification moved to document versions', () => {
+    expect(new CaseFileQueryDto()).not.toHaveProperty('classification');
   });
 
   it('accepts and trims all Document list text filters', () => {

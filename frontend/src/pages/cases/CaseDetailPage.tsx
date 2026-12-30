@@ -81,6 +81,7 @@ export function CaseDetailPage() {
 
       <WorkflowTrail
         active={0}
+        caseId={caseId}
         note={t('ဤအမှုအောက်တွင် အမှုဖိုင်များနှင့် သက်ဆိုင်ရာ စာရွက်စာတမ်းများကို ဆက်လက်ကြည့်ရှုနိုင်ပါသည်။')}
       />
 

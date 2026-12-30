@@ -51,6 +51,7 @@ type UserFormState = {
   username: string;
   password: string;
   fullName: string;
+  position: string;
   email: string;
   departmentId: string;
   roleId: string;
@@ -63,6 +64,7 @@ const EMPTY_FORM: UserFormState = {
   username: '',
   password: '',
   fullName: '',
+  position: '',
   email: '',
   departmentId: '',
   roleId: '',
@@ -295,6 +297,7 @@ export function UsersPage() {
       username: user.username,
       password: '',
       fullName: user.fullName,
+      position: user.position ?? '',
       email: user.email ?? '',
       departmentId: user.departmentId ? String(user.departmentId) : '',
       roleId: user.roleId ? String(user.roleId) : '',
@@ -377,6 +380,7 @@ export function UsersPage() {
       const body: CreateUserBody = {
         username,
         fullName,
+        position: form.position.trim(),
         roleId,
         password,
         reason,
@@ -395,6 +399,7 @@ export function UsersPage() {
       const body: UpdateUserBody = {
         username,
         fullName,
+        position: form.position.trim(),
         roleId,
         reason,
         email: optionalEmail(form.email) ?? null,
@@ -763,6 +768,9 @@ export function UsersPage() {
               onChange={(event) => updateForm('password', event.target.value)}
             />
           </Field>
+          <Field label={t('ရာထူး')} htmlFor="user-form-position">
+            <input id="user-form-position" value={form.position} maxLength={150} onChange={(event) => updateForm('position', event.target.value)} placeholder={t('ရာထူး ထည့်ပါ။')} />
+          </Field>
           <Field label={t('အီးမေးလ်')} htmlFor="user-form-email">
             <input
               id="user-form-email"
@@ -910,6 +918,7 @@ export function UsersPage() {
                 { label: 'ID', value: <span className="cell-pill">#{detail.id}</span> },
                 { label: t('အသုံးပြုသူအမည်'), value: `@${detail.username}` },
                 { label: t('အမည်'), value: detail.fullName },
+                { label: t('ရာထူး'), value: detail.position ?? COPY.none },
                 { label: t('အီးမေးလ်'), value: detail.email ?? COPY.none },
                 {
                   label: t('ဌာန'),

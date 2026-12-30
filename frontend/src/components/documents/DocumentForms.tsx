@@ -6,6 +6,7 @@ import { useDocumentOptions } from '../../hooks/useDocumentOptions';
 import { saveBinaryFile, type ApiBlobResponse } from '../../lib/api';
 import { classificationLabel } from '../../lib/step6';
 import { COPY, t } from '../../lib/i18n';
+import { displayOriginalFilename } from '../../lib/displayOriginalFilename';
 import {
   formatFileSize,
   isPreviewableMime,
@@ -978,12 +979,14 @@ export function PreviewDocumentDialog({
   const previewUrlRef = useRef<string | null>(null);
   const pdfViewerRef = useRef<HTMLElement | null>(null);
   const [pdfFullscreen, setPdfFullscreen] = useState(false);
-  const [viewerError, setViewerError] = useState<string | null>(null);
+  const [pdfExpanded, setPdfExpanded] = useState(false);
   const { busy, error, run } = useAction();
 
   useEffect(() => {
     function handleFullscreenChange() {
-      setPdfFullscreen(document.fullscreenElement === pdfViewerRef.current);
+      const isFullscreen = document.fullscreenElement === pdfViewerRef.current;
+      setPdfFullscreen(isFullscreen);
+      if (isFullscreen) setPdfExpanded(false);
     }
 
     document.addEventListener('fullscreenchange', handleFullscreenChange);
@@ -994,20 +997,36 @@ export function PreviewDocumentDialog({
     const viewer = pdfViewerRef.current;
     if (!viewer) return;
 
-    setViewerError(null);
-    try {
-      if (document.fullscreenElement === viewer) {
+    if (pdfExpanded) {
+      setPdfExpanded(false);
+      return;
+    }
+
+    if (document.fullscreenElement === viewer) {
+      try {
         await document.exitFullscreen();
-      } else {
-        await viewer.requestFullscreen();
+      } catch {
+        setPdfExpanded(true);
       }
+      return;
+    }
+
+    if (!document.fullscreenEnabled || typeof viewer.requestFullscreen !== 'function') {
+      setPdfExpanded(true);
+      return;
+    }
+
+    try {
+      await viewer.requestFullscreen();
     } catch {
-      setViewerError(t('ဖန်သားပြင်အပြည့်ဖြင့် ဖွင့်၍ မရပါ။ Browser ခွင့်ပြုချက်ကို စစ်ဆေးပါ။'));
+      // Some embedded browsers deny the Fullscreen API. Keep the document usable
+      // with an in-page expanded view instead of leaving a dead control.
+      setPdfExpanded(true);
     }
   }
 
   function clearPreview() {
-    setViewerError(null);
+    setPdfExpanded(false);
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
@@ -1114,7 +1133,7 @@ export function PreviewDocumentDialog({
       ) : (
         <div className="document-preview-pane">
           <p className="case-helper-text">
-            {preview.filename} · {preview.mimeType}
+            {displayOriginalFilename(preview.filename)} · {preview.mimeType}
           </p>
           {!previewable ? (
             <Alert variant="warning" title={t('Inline Preview မရနိုင်ပါ')}>
@@ -1124,15 +1143,15 @@ export function PreviewDocumentDialog({
           {preview.mimeType === 'application/pdf' && preview.url ? (
             <section
               ref={pdfViewerRef}
-              className="pdf-viewer-shell"
-              aria-label={t('PDF Viewer')}
+              className={`pdf-viewer-shell${pdfExpanded ? ' is-expanded' : ''}`}
+              aria-label={t('PDF ကြည့်ရှုရန်')}
             >
               <div className="pdf-viewer-toolbar">
                 <div className="pdf-viewer-title">
                   <span className="badge badge-info">PDF</span>
                   <div>
-                    <strong>{t('PDF Viewer')}</strong>
-                    <span>{preview.filename}</span>
+                    <strong>{t('PDF ကြည့်ရှုရန်')}</strong>
+                    <span>{displayOriginalFilename(preview.filename)}</span>
                   </div>
                 </div>
                 <button
@@ -1140,25 +1159,29 @@ export function PreviewDocumentDialog({
                   className="button button-secondary button-small"
                   onClick={() => void togglePdfFullscreen()}
                   aria-label={
-                    pdfFullscreen
+                    (pdfFullscreen || pdfExpanded)
                       ? t('ပုံမှန်အရွယ်သို့ ပြန်ရန်')
                       : t('ဖန်သားပြင်အပြည့်ဖြင့် ကြည့်ရန်')
                   }
                 >
-                  {pdfFullscreen
+                  {(pdfFullscreen || pdfExpanded)
                     ? t('ပုံမှန်အရွယ်သို့ ပြန်ရန်')
                     : t('ဖန်သားပြင်အပြည့်ဖြင့် ကြည့်ရန်')}
                 </button>
+                <a
+                  className="button button-primary button-small pdf-viewer-open-link"
+                  href={preview.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t('PDF ကို Browser အသစ်တွင် ဖွင့်ရန်')}
+                >
+                  {t('PDF ကို Browser အသစ်တွင် ဖွင့်ရန်')}
+                </a>
               </div>
-              {viewerError ? (
-                <Alert variant="warning" title={t('PDF Viewer')}>
-                  {viewerError}
-                </Alert>
-              ) : null}
               <iframe
                 className="document-preview-frame"
                 src={preview.url}
-                title={preview.filename}
+                title={displayOriginalFilename(preview.filename)}
                 aria-label={t('PDF စာရွက်စာတမ်း ဖတ်ရှုရန်')}
                 allowFullScreen
               />
@@ -1169,7 +1192,7 @@ export function PreviewDocumentDialog({
             <img
               className="document-preview-image"
               src={preview.url}
-              alt={preview.filename}
+              alt={displayOriginalFilename(preview.filename)}
             />
           ) : null}
           {preview.mimeType === 'text/plain' ? (

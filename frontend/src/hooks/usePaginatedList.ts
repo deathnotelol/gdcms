@@ -20,6 +20,7 @@ export function usePaginatedList<T>(
   const [data, setData] = useState<T[]>([]);
   const [pagination, setPagination] = useState(createPagination());
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -28,6 +29,7 @@ export function usePaginatedList<T>(
   useEffect(() => {
     if (!enabled) {
       setLoading(false);
+      setHasLoaded(false);
       return;
     }
 
@@ -35,6 +37,7 @@ export function usePaginatedList<T>(
     let active = true;
 
     setLoading(true);
+    setHasLoaded(false);
     setError(null);
 
     fetcher(JSON.parse(queryKey) as QueryParams, controller.signal)
@@ -44,12 +47,14 @@ export function usePaginatedList<T>(
         }
         setData(response.data ?? []);
         setPagination(response.pagination ?? createPagination());
+        setHasLoaded(true);
       })
       .catch((caught: unknown) => {
         if (!active || controller.signal.aborted) {
           return;
         }
         setError(getErrorMessage(caught));
+        setHasLoaded(true);
         setData([]);
         setPagination(createPagination());
       })
@@ -69,5 +74,5 @@ export function usePaginatedList<T>(
     setReloadToken((token) => token + 1);
   }, []);
 
-  return { data, pagination, loading, error, reload };
+  return { data, pagination, loading, hasLoaded, error, reload };
 }

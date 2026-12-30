@@ -24,6 +24,7 @@ import { SecurityEventsModule } from './security-events/security-events.module';
 import { SecurityBlockInterceptor } from './security-events/security-block.interceptor';
 import { InternalResponseSanitizerInterceptor } from './internal-response-sanitizer.interceptor';
 import { UtcSessionInitializer } from './database/utc-session.initializer';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -76,6 +77,8 @@ import { UtcSessionInitializer } from './database/utc-session.initializer';
     ArchivesModule,
 
     SecurityEventsModule,
+
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

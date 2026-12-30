@@ -13,6 +13,7 @@ import {
 export interface SafeAuditLogDto {
   id: number;
   user_id: number | null;
+  actor: SafeStep6UserDto | null;
   action: string;
   entity_type: string;
   entity_id: number | null;

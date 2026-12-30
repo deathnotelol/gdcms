@@ -44,6 +44,7 @@ type ProfileUser = {
   username: string;
   fullName: string;
   email: string | null;
+  position: string | null;
 };
 
 function isDuplicateEntryError(error: unknown): boolean {
@@ -165,6 +166,7 @@ export class UsersService {
         username: data.username,
         password: await bcrypt.hash(data.password, 12),
         fullName: data.fullName,
+        position: data.position?.trim() || null,
         email: data.email,
         departmentId: data.departmentId,
         roleId: data.roleId,
@@ -602,10 +604,11 @@ export class UsersService {
     data: UpdateProfileDto,
   ): Promise<ProfileUser> {
     const hasFullName = data.fullName !== undefined;
+    const hasPosition = data.position !== undefined;
     const hasEmail = data.email !== undefined;
     const hasPassword = data.password !== undefined;
 
-    if (!hasFullName && !hasEmail && !hasPassword) {
+    if (!hasFullName && !hasPosition && !hasEmail && !hasPassword) {
       throw new BadRequestException(
         'Provide at least one profile field to update.',
       );
@@ -628,6 +631,9 @@ export class UsersService {
 
       if (hasFullName) {
         user.fullName = data.fullName!;
+      }
+      if (data.position !== undefined) {
+        user.position = data.position.trim() || null;
       }
       if (hasEmail) {
         user.email = data.email!;
@@ -666,6 +672,7 @@ export class UsersService {
         username: savedUser.username,
         fullName: savedUser.fullName,
         email: savedUser.email ?? null,
+        position: savedUser.position ?? null,
       };
     });
   }
@@ -948,6 +955,7 @@ export class UsersService {
       id: user.id,
       username: user.username,
       fullName: user.fullName,
+      position: user.position ?? null,
       email: user.email ?? null,
       departmentId: user.departmentId ?? null,
       roleId: user.roleId,

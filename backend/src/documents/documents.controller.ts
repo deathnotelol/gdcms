@@ -14,10 +14,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Response } from 'express';
+import { Request as ExpressRequest, Response } from 'express';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Step6Actor } from '../document-access/document-access.service';
+import { FortigateNetworkMetadataService } from './fortigate-network-metadata.service';
 import { UploadedDocumentFile } from '../storage/document-file-validation';
 import { loadDocumentStorageConfig } from '../storage/document-storage.config';
 
@@ -35,7 +38,7 @@ import { UploadDocumentVersionDto } from './dto/upload-document-version.dto/uplo
 import { UpdateDocumentDto } from './dto/update-document.dto/update-document.dto';
 import { UpdateDocumentOcrDto } from './dto/update-document-ocr.dto/update-document-ocr.dto';
 
-interface AuthenticatedRequest extends Request {
+interface AuthenticatedRequest extends ExpressRequest {
   user: Step6Actor & {
     username: string;
     roleId: number;
@@ -56,7 +59,18 @@ const FILE_UPLOAD_OPTIONS = {
 @Controller('documents')
 @UseGuards(JwtAuthGuard)
 export class DocumentsController {
-  constructor(private readonly documentsService: DocumentsService) {}
+  constructor(
+    private readonly documentsService: DocumentsService,
+    private readonly fortigateMetadata: FortigateNetworkMetadataService,
+  ) {}
+
+  // GET /api/documents/network-overview — system-administrator dashboard only
+  @Get('network-overview')
+  @UseGuards(RolesGuard)
+  @Roles('system_administrator')
+  getNetworkOverview() {
+    return this.fortigateMetadata.getDashboardOverview();
+  }
 
   // POST /api/documents/upload — multipart field: file
   @Post('upload')
@@ -114,6 +128,7 @@ export class DocumentsController {
       null,
       query.reason,
       'download',
+      { ipAddress: req.ip ?? req.socket.remoteAddress ?? null, userAgent: req.get('user-agent') ?? null },
     );
     this.sendFile(res, payload);
   }
@@ -132,6 +147,7 @@ export class DocumentsController {
       null,
       query.reason,
       'preview',
+      { ipAddress: req.ip ?? req.socket.remoteAddress ?? null, userAgent: req.get('user-agent') ?? null },
     );
     this.sendFile(res, payload);
   }
@@ -151,6 +167,7 @@ export class DocumentsController {
       versionId,
       query.reason,
       'download',
+      { ipAddress: req.ip ?? req.socket.remoteAddress ?? null, userAgent: req.get('user-agent') ?? null },
     );
     this.sendFile(res, payload);
   }
@@ -170,6 +187,7 @@ export class DocumentsController {
       versionId,
       query.reason,
       'preview',
+      { ipAddress: req.ip ?? req.socket.remoteAddress ?? null, userAgent: req.get('user-agent') ?? null },
     );
     this.sendFile(res, payload);
   }

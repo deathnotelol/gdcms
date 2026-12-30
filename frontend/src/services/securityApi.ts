@@ -12,6 +12,13 @@ export interface SecurityPage<T> {
   };
 }
 
+export interface FortigateNetworkOverview {
+  deviceCount: number;
+  vlanCount: number;
+  vlans: Array<{ name: string; vlanId: string | null; deviceCount: number }>;
+  devices: Array<{ ip: string | null; mac: string | null; hostname: string | null; networkInterface: string | null; vlanId: string | null }>;
+}
+
 export interface SecurityEventRow {
   id: number;
   event_type: string;
@@ -45,11 +52,16 @@ export interface SecurityRuleRow {
 export interface AuditTrailRow {
   id: number;
   user_id: number | null;
+  actor: { id: number; username: string; fullName: string; position: string | null; roleCode: string | null; departmentId: number | null; departmentName: string | null; sectionName: string | null } | null;
   action: string;
   entity_type: string;
   entity_id: number | null;
   description: string | null;
   created_at: string;
+  old_values?: Record<string, unknown> | null;
+  new_values?: Record<string, unknown> | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
 }
 
 export interface AuditExportRow {
@@ -83,11 +95,17 @@ export interface SecurityListQuery {
 }
 
 export const securityApi = {
+  networkOverview(signal?: AbortSignal) {
+    return apiRequest<FortigateNetworkOverview>('/documents/network-overview', { signal });
+  },
   events(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<SecurityEventRow>>('/security-events', { query: { ...query }, signal });
   },
   auditTrail(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<AuditTrailRow>>('/audit-trail', { query: { ...query }, signal });
+  },
+  auditTrailDetail(id: number, signal?: AbortSignal) {
+    return apiRequest<AuditTrailRow>(`/audit-trail/${id}`, { signal });
   },
   rules(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<SecurityRuleRow>>('/security-event-rules', { query: { ...query }, signal });

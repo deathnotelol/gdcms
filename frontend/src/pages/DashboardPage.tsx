@@ -19,7 +19,8 @@ import {
   StatusBadge,
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { getErrorMessage } from '../lib/api';
+import { DashboardSystemInsights } from './DashboardSystemInsights';
+import { apiRequest, getErrorMessage } from '../lib/api';
 import {
   DISPLAY_TIME_ZONE,
   formatUtcDate,
@@ -546,11 +547,14 @@ function SectionBarChart({ rows }: { rows: SectionRow[] }) {
         return (
           <li key={row.key}>
             <div className="admin-bar-head">
-              <span>
+              <span className="admin-bar-name">
                 {row.label}
                 {row.code ? <small> · {row.code}</small> : null}
               </span>
-              <strong>{row.total}</strong>
+              <span className="admin-bar-counts">
+                <strong>{row.active} {t('အသက်ဝင်')}</strong>
+                <strong>{row.total - row.active} {t('အသက်မဝင်')}</strong>
+              </span>
             </div>
             <div
               className="admin-bar-track"
@@ -578,42 +582,83 @@ function SectionBarChart({ rows }: { rows: SectionRow[] }) {
 
 function TrendChart({ points }: { points: TrendPoint[] }) {
   const max = Math.max(1, ...points.map((point) => point.value ?? 0));
+  const available = points.filter((point) => point.value !== null);
+  const total = available.reduce((sum, point) => sum + (point.value ?? 0), 0);
+  const unavailable = points.length - available.length;
+  const allZero = available.length > 0 && total === 0 && unavailable === 0;
 
   return (
     <div className="admin-trend">
-      <div className="admin-trend-bars">
-        {points.map((point) => (
-          <div className="admin-trend-col" key={`${point.from}-${point.to}`}>
-            <div className="admin-trend-bar-wrap">
-              <span
-                className={`admin-trend-bar${
-                  point.value === null ? ' admin-trend-bar-unavailable' : ''
-                }`}
-                style={{
-                  height:
-                    point.value === null
-                      ? '100%'
-                      : `${Math.max(4, (point.value / max) * 100)}%`,
-                }}
-                title={
-                  point.value === null
-                    ? t('ဒေတာ မရနိုင်ပါ')
-                    : `${point.value} ${t('တောင်းဆိုမှုများ')}`
-                }
-              />
-            </div>
-            <span className="admin-trend-label">{point.label}</span>
-          </div>
-        ))}
+      <div className="admin-trend-summary">
+        <div className="admin-trend-total">
+          <span>{t('ရွေးထားသော ကာလအတွင်း Assignment Requests')}</span>
+          <strong>{total}</strong>
+          <small>{t('အချိန်ကာလ {p0} ခုအနက် {p1} ခု ရရှိနိုင်ပါသည်', { p0: points.length, p1: available.length })}</small>
+        </div>
+        <div className="admin-trend-coverage">
+          <span>{t('ဒေတာ ရရှိမှု')}</span>
+          <strong>{available.length} / {points.length}</strong>
+          <small>
+            {unavailable > 0
+              ? t('အချိန်ကာလ {p0} ခုအတွက် ဒေတာ မရနိုင်ပါ', { p0: unavailable })
+              : t('အချိန်ကာလအားလုံး ရရှိနိုင်ပါသည်')}
+          </small>
+        </div>
       </div>
+      {allZero ? (
+        <div className="admin-trend-zero-state" role="status">
+          <strong>{t('တောင်းဆိုမှု ၀ ခု')}</strong>
+          <span>{t('ရွေးထားသော ကာလအတွင်း တောင်းဆိုမှု မရှိပါ။')}</span>
+        </div>
+      ) : null}
+      <div className="admin-trend-chart-shell">
+        <div className="admin-trend-axis" aria-hidden="true">
+          <span>{max}</span>
+          <span>{max > 1 ? Math.ceil(max / 2) : ''}</span>
+          <span>0</span>
+        </div>
+        <div className="admin-trend-bars" role="group" aria-label={t('အချိန်ကာလအလိုက် Assignment Request အရေအတွက်')}>
+          {points.map((point) => (
+            <div className="admin-trend-col" key={`${point.from}-${point.to}`}>
+              <div className="admin-trend-bar-area">
+                <span className="admin-trend-value">
+                  {point.value === null ? '—' : point.value}
+                </span>
+                <div className={`admin-trend-bar-wrap ${point.value === 0 ? 'is-zero' : ''}`}>
+                  {point.value === null ? (
+                    <span className="admin-trend-bar admin-trend-bar-unavailable" title={t('ဒေတာ မရနိုင်ပါ')} />
+                  ) : point.value > 0 ? (
+                    <span
+                      className="admin-trend-bar"
+                      style={{ height: `${Math.max(5, (point.value / max) * 100)}%` }}
+                      title={`${point.value} ${t('တောင်းဆိုမှုများ')}`}
+                    />
+                  ) : null}
+                </div>
+              </div>
+              <span className="admin-trend-label" title={point.label}>{point.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <ul className="admin-trend-mobile-list" aria-label={t('အချိန်ကာလအလိုက် Assignment Request အရေအတွက်')}>
+        {points.map((point) => (
+          <li key={`mobile-${point.from}-${point.to}`}>
+            <span>{point.label}</span>
+            <strong className={point.value === null ? 'is-unavailable' : ''}>
+              {point.value === null ? t('မရနိုင်ပါ') : point.value}
+            </strong>
+          </li>
+        ))}
+      </ul>
       <div className="admin-trend-legend">
         <span>
           <i className="admin-trend-swatch admin-trend-swatch-actual" aria-hidden="true" />
-          Assignment Requests
+          {t('Assignment Requests')}
         </span>
         <span>
           <i className="admin-trend-swatch admin-trend-swatch-unavailable" aria-hidden="true" />
-          {t('Cases, Case Files, Documents — မရနိုင်သေးပါ')}
+          {t('ဒေတာ မရနိုင်သော ကာလ')}
         </span>
       </div>
     </div>
@@ -844,10 +889,11 @@ function DashboardPlaceholderPanel({
 }) {
   return (
     <DashboardPanel id={id} className="admin-panel-full" title={title} subtitle={subtitle}>
-      <div className="admin-role-stack">
-        <Alert variant="warning" density="compact">
-          {t('အမှုနှင့် စာရွက်စာတမ်း ခွဲခြမ်းစိတ်ဖြာမှု မရနိုင်ပါ')}
-        </Alert>
+      <details className="admin-future-details">
+        <summary>
+          <span>{t('စီစဉ်ထားသော စွမ်းဆောင်ရည်များ')}</span>
+          <span className="admin-future-count">{ROLE_FUTURE_CARDS.length}</span>
+        </summary>
         <div className="admin-future-grid">
           {ROLE_FUTURE_CARDS.map((card) => (
             <FutureCard
@@ -862,7 +908,7 @@ function DashboardPlaceholderPanel({
             />
           ))}
         </div>
-      </div>
+      </details>
     </DashboardPanel>
   );
 }
@@ -1861,6 +1907,18 @@ function AdminDashboardPage() {
     (signal) => loadTrend(buckets, signal),
     [rangeKey, window.from, window.to],
   );
+  const casesCountResource = useDashboardResource(
+    (signal) => apiRequest<PaginatedResponse<unknown>>('/cases', { query: { page: 1, limit: 1 }, signal }),
+    [],
+  );
+  const caseFilesCountResource = useDashboardResource(
+    (signal) => apiRequest<PaginatedResponse<unknown>>('/case-files', { query: { page: 1, limit: 1 }, signal }),
+    [],
+  );
+  const documentsCountResource = useDashboardResource(
+    (signal) => apiRequest<PaginatedResponse<unknown>>('/documents', { query: { page: 1, limit: 1 }, signal }),
+    [],
+  );
 
   const users = usersResource.data ?? [];
   const departments = departmentsResource.data ?? [];
@@ -2074,30 +2132,36 @@ function AdminDashboardPage() {
 
       <section aria-labelledby="admin-future-kpis">
         <div className="admin-section-heading">
-          <h2 id="admin-future-kpis">{t('လုပ်ငန်းဆောင်ရွက်မှု မော်ဂျူးများ')}</h2>
-          <Badge variant="neutral">{t('လာမည့် လုပ်ဆောင်ချက်')}</Badge>
+          <h2 id="admin-future-kpis">{t('လုပ်ငန်းဆောင်ရွက်မှု အကျဉ်းချုပ်')}</h2>
         </div>
         <div className="admin-kpi-grid">
           <KpiTile
             icon="cases"
             label={t('စုစုပေါင်း အမှု')}
-            value={t('လာမည့် လုပ်ဆောင်ချက်')}
+            value={casesCountResource.data?.pagination.total ?? null}
             tone="slate"
-            note={t('ယုံကြည်စိတ်ချရသော စနစ်တကျ API မရနိုင်ပါ')}
+            loading={casesCountResource.loading}
+            error={casesCountResource.error}
+            onRetry={casesCountResource.reload}
           />
           <KpiTile
             icon="inbox"
             label={t('စုစုပေါင်း အမှုဖိုင်')}
-            value={t('လာမည့် လုပ်ဆောင်ချက်')}
+            value={caseFilesCountResource.data?.pagination.total ?? null}
             tone="slate"
-            note={t('ယုံကြည်စိတ်ချရသော စနစ်တကျ API မရနိုင်ပါ')}
+            loading={caseFilesCountResource.loading}
+            error={caseFilesCountResource.error}
+            onRetry={caseFilesCountResource.reload}
           />
           <KpiTile
             icon="documents"
-            label={t('စုစုပေါင်း စာရွက်စာတမ်း')}
-            value={t('လာမည့် လုပ်ဆောင်ချက်')}
+            label={t('မြင်ခွင့်ရှိသော စာရွက်စာတမ်း')}
+            value={documentsCountResource.data?.pagination.total ?? null}
             tone="slate"
-            note={t('ယုံကြည်စိတ်ချရသော စနစ်တကျ API မရနိုင်ပါ')}
+            note={t('လက်ရှိ Role ၏ ခွင့်ပြုချက်အတွင်း')}
+            loading={documentsCountResource.loading}
+            error={documentsCountResource.error}
+            onRetry={documentsCountResource.reload}
           />
           <KpiTile
             icon="inbox"
@@ -2196,22 +2260,9 @@ function AdminDashboardPage() {
         </ResourceContent>
       </DashboardPanel>
 
-      <div className="admin-panel-grid">
-        <DashboardPanel
-          id="admin-recent-activity"
-          title={t('မကြာသေးမီ လုပ်ဆောင်ချက်များ')}
-          subtitle={t('စာရင်းစစ် လမ်းကြောင်းကို ဖတ်ရှုနိုင်သော API မရှိသေးပါ')}
-          action={<Badge variant="neutral">{t('မရနိုင်သေးပါ')}</Badge>}
-        >
-          <EmptyState
-            variant="workspace"
-            title={t('စာရင်းစစ် လမ်းကြောင်း API မရနိုင်ပါ')}
-            description={t(
-              'စနစ်တကျ လုပ်ဆောင်ချက် feed ကို ဖတ်ရှုနိုင်သော API မရှိသေးပါ။ မှန်းဆထားသော လုပ်ဆောင်ချက်များ မပြသပါ။',
-            )}
-          />
-        </DashboardPanel>
+      <DashboardSystemInsights />
 
+      <div className="admin-panel-grid">
         <DashboardPanel
           id="admin-assignment-overview"
           title={t('တာဝန်ခွဲဝေမှုနှင့် တောင်းဆိုမှု အကျဉ်းချုပ်')}
@@ -2260,32 +2311,36 @@ function AdminDashboardPage() {
 
       <DashboardPanel
         id="admin-future-capabilities"
-        className="admin-panel-full"
-        title={t('စနစ် စီမံခန့်ခွဲမှုနှင့် လာမည့် လုပ်ဆောင်ချက်များ')}
-        subtitle={t('လက်ရှိတွင် ဖတ်ရှုနိုင်သော စနစ် ကျန်းမာရေး API မရှိပါ။ အောက်ပါကတ်များသည် စီမံထားသော လုပ်ဆောင်ချက်များသာ ဖြစ်ပါသည်။')}
+        className="admin-panel-full admin-future-panel"
+        title={t('နောက်ထပ် စနစ်စွမ်းဆောင်ရည်များ')}
+        subtitle={t('လက်ရှိ Dashboard တွင် မရရှိသေးသော စောင့်ကြည့်ရေးနှင့် အဆင့်မြင့်လုပ်ဆောင်ချက်များ')}
       >
-        <Alert variant="warning" density="compact">
-          {t('စနစ် ကျန်းမာရေး အချက်အလက် မရနိုင်ပါ')}
-        </Alert>
-        <div className="admin-future-grid">
-          {futureCards.map((card) => (
-            <FutureCard
-              key={card.title}
-              icon={card.icon}
-              title={t(card.title)}
-              label={
-                card.planned
-                  ? t('စီမံထားသော လုပ်ဆောင်ချက်')
-                  : t('လာမည့် လုပ်ဆောင်ချက်')
-              }
-            />
-          ))}
-        </div>
+        <details className="admin-future-details">
+          <summary>
+            <span>{t('စီစဉ်ထားသော စွမ်းဆောင်ရည်များ')}</span>
+            <span className="admin-future-count">{futureCards.length}</span>
+          </summary>
+          <div className="admin-future-grid">
+            {futureCards.map((card) => (
+              <FutureCard
+                key={card.title}
+                icon={card.icon}
+                title={t(card.title)}
+                label={
+                  card.planned
+                    ? t('စီမံထားသော လုပ်ဆောင်ချက်')
+                    : t('လာမည့် လုပ်ဆောင်ချက်')
+                }
+              />
+            ))}
+          </div>
+        </details>
       </DashboardPanel>
 
       <div className="admin-panel-grid">
         <DashboardPanel
           id="admin-shortcuts"
+          className="admin-panel-full"
           title={t('လျှင်မြန်စွာ ဝင်ရောက်ရန်')}
           subtitle={t('ခွင့်ပြုထားသော စာမျက်နှာများသာ')}
         >
@@ -2304,18 +2359,7 @@ function AdminDashboardPage() {
           </ul>
         </DashboardPanel>
 
-        <DashboardPanel
-          id="admin-reminders"
-          title={t('စီမံခန့်ခွဲမှု သတိပေးချက်များ')}
-          subtitle={t('သတိပေးချက် ရင်းမြစ် မရှိသေးပါ')}
-          action={<Badge variant="neutral">{t('လာမည့် လုပ်ဆောင်ချက်')}</Badge>}
-        >
-          <EmptyState
-            variant="workspace"
-            title={t('သတိပေးချက် ရင်းမြစ် မရှိသေးပါ')}
-            description={t('လာမည့် ပြင်ဆင်မှု သို့မဟုတ် ရက်မှတ်တို့ကို မှန်းဆ၍ မပြသပါ။')}
-          />
-        </DashboardPanel>
+
       </div>
     </div>
   );

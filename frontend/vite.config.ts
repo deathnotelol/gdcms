@@ -13,6 +13,29 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: backendTarget,
           changeOrigin: true,
+          configure: (proxy) => {
+            const proxyEvents = proxy as unknown as {
+              on: (
+                event: 'proxyReq',
+                listener: (
+                  proxyReq: { setHeader(name: string, value: string): void },
+                  req: { socket: { remoteAddress?: string } },
+                ) => void,
+              ) => void;
+            };
+
+            proxyEvents.on('proxyReq', (proxyReq, req) => {
+              // Use the TCP peer observed by Vite, not a client-supplied
+              // X-Forwarded-For value. The backend trusts loopback proxies only.
+              const remoteAddress = req.socket.remoteAddress;
+              if (remoteAddress) {
+                proxyReq.setHeader(
+                  'X-Forwarded-For',
+                  remoteAddress.replace(/^::ffff:/i, ''),
+                );
+              }
+            });
+          },
         },
       },
     },

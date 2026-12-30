@@ -153,7 +153,7 @@ export function IncomingLetterListPanel({
     },
     {
       key: 'classification',
-      header: 'Classification / Status',
+      header: t('အမျိုးအစားခွဲခြားမှု / အခြေအနေ'),
       render: (row) => (
         <Step6CellStack
           primary={<ClassificationBadge classification={row.classification} />}
@@ -223,7 +223,7 @@ export function IncomingLetterListPanel({
       <Step6ScopeNotice roleCode={roleCode} />
       {filters.search ? (
         <p className="case-helper-text">
-          “{filters.search}” {t('ရှာဖွေမှုသည် လက်ရှိ စာမျက်နှာအတွင်းသာ ဖြစ်ပါသည်။ ဆာဗာစစ်ထုတ်မှုအတွက် Status၊ Classification၊ ID နှင့် ရက်စွဲများကို အသုံးပြုပါ။')}
+          “{filters.search}” {t('ရှာဖွေမှုသည် လက်ရှိ စာမျက်နှာအတွင်းသာ ဖြစ်ပါသည်။ ဆာဗာစစ်ထုတ်မှုအတွက် အခြေအနေ၊ အမျိုးအစားခွဲခြားမှု၊ ID နှင့် ရက်စွဲများကို အသုံးပြုပါ။')}
         </p>
       ) : null}
       <section className="card case-card">
@@ -231,7 +231,7 @@ export function IncomingLetterListPanel({
           <div>
             <h2 className="card-title">{t('အဝင်စာများ')}</h2>
             <p className="card-subtitle">
-              {t('ဆာဗာမှ စာမျက်နှာခွဲ၍ ပြန်လည်ရရှိသော Incoming Letters။ ဖော်ပြချိန်များကို Asia/Yangon (MMT) ဖြင့် ပြသထားပါသည်။')}
+              {t('ဆာဗာမှ စာမျက်နှာခွဲ၍ ပြန်လည်ရရှိသော အဝင်စာများ။ ဖော်ပြချိန်များကို Asia/Yangon (MMT) ဖြင့် ပြသထားပါသည်။')}
             </p>
           </div>
         </div>
@@ -243,7 +243,7 @@ export function IncomingLetterListPanel({
               columns={columns}
               data={visibleRows}
               rowKey={(row) => row.id}
-              emptyTitle={t('Incoming Letter မတွေ့ပါ')}
+              emptyTitle={t('အဝင်စာ မတွေ့ပါ')}
               emptyDescription={t('စစ်ထုတ်မှုများကို ပြင်ဆင်ပြီး ထပ်မံကြည့်ရှုပါ။')}
             />
           ) : null}

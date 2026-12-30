@@ -108,6 +108,7 @@ describe('UsersService.updateProfile (self-service)', () => {
       username: 'profile_user',
       fullName: 'Updated Name',
       email: 'original@example.com',
+      position: null,
     });
     expect(auditService.createCritical).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -117,6 +118,17 @@ describe('UsersService.updateProfile (self-service)', () => {
       }),
       expect.anything(),
     );
+  });
+
+  it('updates the optional Position and clears it when an empty value is supplied', async () => {
+    const { service, repository } = buildService();
+
+    const result = await service.updateProfile(CURRENT_USER_ID, dto({ position: 'ဦးစီးအရာရှိ' }));
+    expect(repository.save.mock.calls[0][0].position).toBe('ဦးစီးအရာရှိ');
+    expect(result.position).toBe('ဦးစီးအရာရှိ');
+
+    await service.updateProfile(CURRENT_USER_ID, dto({ position: '' }));
+    expect(repository.save.mock.calls[1][0].position).toBeNull();
   });
 
   it('updates email, normalizes it, and excludes the current user from the uniqueness check', async () => {
@@ -259,7 +271,7 @@ describe('UsersService.updateProfile (self-service)', () => {
     );
 
     expect(Object.keys(result).sort()).toEqual(
-      ['email', 'fullName', 'id', 'username'].sort(),
+      ['email', 'fullName', 'id', 'position', 'username'].sort(),
     );
     expect(result).not.toHaveProperty('password');
     expect(result).not.toHaveProperty('roleId');
@@ -315,6 +327,7 @@ describe('PATCH /users/me/profile HTTP behavior', () => {
         username: 'profile_user',
         fullName: 'Updated Name',
         email: 'updated@example.com',
+        position: null,
       }),
     },
   ) {
@@ -424,6 +437,7 @@ describe('PATCH /users/me/profile HTTP behavior', () => {
       username: 'profile_user',
       fullName: 'Updated Name',
       email: 'updated@example.com',
+      position: null,
     });
     expect(response.body).not.toHaveProperty('password');
   });

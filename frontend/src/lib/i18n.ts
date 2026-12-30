@@ -147,7 +147,6 @@ const PRESERVED_TERMS: Record<string, string> = {
   'ဌာန': 'Department',
   'ဌာနခွဲ': 'Section',
   'စနစ်အတွင်းအဆင့်သတ်မှတ်ချက်': 'Role',
-  'အခြေအနေ': 'Status',
 };
 
 let activeLocale: Locale = readLocale();
