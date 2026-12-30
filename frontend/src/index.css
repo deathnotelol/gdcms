@@ -9155,3 +9155,48 @@ body {
   color: var(--ink);
   background: transparent;
 }
+
+
+/* Generic module card surfaces: legacy rules below the theme foundation set
+   fixed light colors, so override the complete card header/body typography. */
+:root[data-theme='dark'] .app-content .card {
+  color: var(--ink);
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .card > .card-header,
+:root[data-theme='dark'] .app-content .card > .card-footer,
+:root[data-theme='dark'] .app-content .card-header,
+:root[data-theme='dark'] .app-content .card-footer {
+  color: var(--ink);
+  background-color: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .card-title,
+:root[data-theme='dark'] .app-content .card-header .card-title,
+:root[data-theme='dark'] .app-content .card-subtitle,
+:root[data-theme='dark'] .app-content .card-header .card-subtitle {
+  color: var(--ink);
+}
+
+:root[data-theme='dark'] .app-content .card-subtitle,
+:root[data-theme='dark'] .app-content .card-header .card-subtitle {
+  color: var(--muted);
+}
+
+:root[data-theme='dark'] .app-content .card-body {
+  color: var(--ink-soft);
+  background-color: var(--surface);
+}
+
+:root[data-theme='dark'] .app-content .card-header .record-actions {
+  color: var(--ink);
+}
+
+:root[data-theme='dark'] .app-content .card-header .record-actions .button:not(.button-primary) {
+  color: var(--ink-soft);
+  background-color: var(--surface-muted);
+  border-color: var(--line-strong);
+}
