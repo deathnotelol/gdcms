@@ -9056,3 +9056,102 @@ body {
 :root[data-theme='dark'] .app-content {
   color-scheme: dark;
 }
+
+
+/* Final targeted cleanup: pagination bars and organization overview surfaces. */
+:root[data-theme='dark'] .app-content .pagination,
+:root[data-theme='dark'] .app-content .pagination-workspace,
+:root[data-theme='dark'] .app-content .case-card .pagination,
+:root[data-theme='dark'] .app-content .document-list-workspace .card.case-card .pagination,
+:root[data-theme='dark'] .app-content .case-file-list-workspace .pagination {
+  color: var(--ink-soft);
+  background: var(--surface-subtle);
+  border-top-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .pagination-summary {
+  color: var(--muted);
+}
+
+:root[data-theme='dark'] .app-content .pagination-page {
+  color: var(--ink-soft);
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+:root[data-theme='dark'] .app-content .pagination-page:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-muted);
+  border-color: var(--brand-500);
+}
+
+:root[data-theme='dark'] .app-content .pagination-page-active {
+  color: #ffffff;
+  background: var(--brand-700);
+  border-color: var(--brand-700);
+}
+
+:root[data-theme='dark'] .org-workspace-exec .org-exec-kpi {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .org-workspace-exec .org-exec-kpi-icon {
+  color: #9ccaff;
+  background: #1c3858;
+}
+
+:root[data-theme='dark'] .org-workspace-exec .org-exec-kpi-amber .org-exec-kpi-icon {
+  color: #f4d69b;
+  background: #3a2d19;
+}
+
+:root[data-theme='dark'] .org-workspace-exec .org-exec-kpi-slate .org-exec-kpi-icon {
+  color: #c4d0df;
+  background: #263a52;
+}
+
+:root[data-theme='dark'] .org-workspace-exec .org-exec-kpi-label,
+:root[data-theme='dark'] .org-workspace-exec .org-exec-kpi-body strong,
+:root[data-theme='dark'] .org-workspace-exec .org-exec-panel-head h2,
+:root[data-theme='dark'] .org-workspace-exec .org-exec-panel-head p {
+  color: var(--ink-soft);
+}
+
+:root[data-theme='dark'] .org-workspace-exec .tabs {
+  border-bottom-color: var(--line);
+  background: transparent;
+}
+
+:root[data-theme='dark'] .org-workspace-exec .tab {
+  color: var(--ink-soft);
+  background: var(--surface-subtle);
+}
+
+:root[data-theme='dark'] .org-workspace-exec .tab:hover:not(.tab-active) {
+  color: var(--ink);
+  background: var(--surface-muted);
+}
+
+:root[data-theme='dark'] .org-workspace-exec .tab-active {
+  color: #ffffff;
+  background: #2563a6;
+  border-bottom-color: #5ba2e4;
+}
+
+:root[data-theme='dark'] .org-workspace-exec .tab-count {
+  color: #f4d69b;
+  background: #3a2d19;
+}
+
+:root[data-theme='dark'] .org-workspace-exec .tab-active .tab-count {
+  color: #17304c;
+  background: #d9eaff;
+}
+
+:root[data-theme='dark'] .org-workspace-exec .org-exec-panel,
+:root[data-theme='dark'] .org-workspace-exec .org-exec-panel-head {
+  color: var(--ink);
+  background: transparent;
+}
