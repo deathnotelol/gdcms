@@ -956,4 +956,8 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
 
 
 
+
+  'စီစဉ်ထားသော စွမ်းဆောင်ရည်များ': 'Planned capabilities',
+  'နောက်ထပ် စနစ်စွမ်းဆောင်ရည်များ': 'Additional system capabilities',
+
 };
