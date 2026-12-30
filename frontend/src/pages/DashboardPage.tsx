@@ -588,24 +588,24 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
     <div className="admin-trend">
       <div className="admin-trend-summary">
         <div className="admin-trend-total">
-          <span>{t('Assignment Requests in selected period')}</span>
+          <span>{t('ရွေးထားသော ကာလအတွင်း Assignment Requests')}</span>
           <strong>{total}</strong>
-          <small>{t('{p0} of {p1} periods available', { p0: available.length, p1: points.length })}</small>
+          <small>{t('အချိန်ကာလ {p0} ခုအနက် {p1} ခု ရရှိနိုင်ပါသည်', { p0: points.length, p1: available.length })}</small>
         </div>
         <div className="admin-trend-coverage">
-          <span>{t('Data coverage')}</span>
+          <span>{t('ဒေတာ ရရှိမှု')}</span>
           <strong>{available.length} / {points.length}</strong>
           <small>
             {unavailable > 0
-              ? t('{p0} periods unavailable', { p0: unavailable })
-              : t('All periods available')}
+              ? t('အချိန်ကာလ {p0} ခုအတွက် ဒေတာ မရနိုင်ပါ', { p0: unavailable })
+              : t('အချိန်ကာလအားလုံး ရရှိနိုင်ပါသည်')}
           </small>
         </div>
       </div>
       {allZero ? (
         <div className="admin-trend-zero-state" role="status">
-          <strong>{t('0 assignment requests')}</strong>
-          <span>{t('No requests in the selected period.')}</span>
+          <strong>{t('တောင်းဆိုမှု ၀ ခု')}</strong>
+          <span>{t('ရွေးထားသော ကာလအတွင်း တောင်းဆိုမှု မရှိပါ။')}</span>
         </div>
       ) : null}
       <div className="admin-trend-chart-shell">
@@ -614,7 +614,7 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
           <span>{max > 1 ? Math.ceil(max / 2) : ''}</span>
           <span>0</span>
         </div>
-        <div className="admin-trend-bars" role="group" aria-label={t('Assignment Request counts by period')}>
+        <div className="admin-trend-bars" role="group" aria-label={t('အချိန်ကာလအလိုက် Assignment Request အရေအတွက်')}>
           {points.map((point) => (
             <div className="admin-trend-col" key={`${point.from}-${point.to}`}>
               <div className="admin-trend-bar-area">
@@ -623,12 +623,12 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
                 </span>
                 <div className={`admin-trend-bar-wrap ${point.value === 0 ? 'is-zero' : ''}`}>
                   {point.value === null ? (
-                    <span className="admin-trend-bar admin-trend-bar-unavailable" title={t('Data unavailable')} />
+                    <span className="admin-trend-bar admin-trend-bar-unavailable" title={t('ဒေတာ မရနိုင်ပါ')} />
                   ) : point.value > 0 ? (
                     <span
                       className="admin-trend-bar"
                       style={{ height: `${Math.max(5, (point.value / max) * 100)}%` }}
-                      title={`${point.value} ${t('requests')}`}
+                      title={`${point.value} ${t('တောင်းဆိုမှုများ')}`}
                     />
                   ) : null}
                 </div>
@@ -638,12 +638,12 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
           ))}
         </div>
       </div>
-      <ul className="admin-trend-mobile-list" aria-label={t('Assignment Request counts by period')}>
+      <ul className="admin-trend-mobile-list" aria-label={t('အချိန်ကာလအလိုက် Assignment Request အရေအတွက်')}>
         {points.map((point) => (
           <li key={`mobile-${point.from}-${point.to}`}>
             <span>{point.label}</span>
             <strong className={point.value === null ? 'is-unavailable' : ''}>
-              {point.value === null ? t('Unavailable') : point.value}
+              {point.value === null ? t('မရနိုင်ပါ') : point.value}
             </strong>
           </li>
         ))}
@@ -655,7 +655,7 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
         </span>
         <span>
           <i className="admin-trend-swatch admin-trend-swatch-unavailable" aria-hidden="true" />
-          {t('Unavailable period')}
+          {t('ဒေတာ မရနိုင်သော ကာလ')}
         </span>
       </div>
     </div>
