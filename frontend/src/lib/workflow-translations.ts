@@ -922,4 +922,20 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။': 'You can view Cases assigned to you.',
   'ဝင်ရောက်ခွင့်နှင့် လုပ်ငန်းစဉ်စည်းမျဉ်းများအလိုက် အမှုများကို ဆာဗာက စစ်ထုတ်ပြသပါသည်။': 'Cases are filtered according to your access and workflow rules.',
   'ရှာဖွေမှု ရလဒ်များ': 'Search results',
+
+  // Dashboard language consistency and chart states.
+  'Assignment Requests in selected period': 'Assignment Requests in selected period',
+  '{p0} of {p1} periods available': '{p0} of {p1} periods available',
+  'Data coverage': 'Data coverage',
+  '{p0} periods unavailable': '{p0} periods unavailable',
+  'All periods available': 'All periods available',
+  '0 assignment requests': '0 assignment requests',
+  'No requests in the selected period.': 'No requests in the selected period.',
+  'Assignment Request counts by period': 'Assignment Request counts by period',
+  'Data unavailable': 'Data unavailable',
+  'requests': 'requests',
+  'Unavailable': 'Unavailable',
+  'Unavailable period': 'Unavailable period',
+  'လုပ်ငန်းဆောင်ရွက်မှု အကျဉ်းချုပ်': 'Operational Overview',
+
 };
