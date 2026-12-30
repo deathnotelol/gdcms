@@ -953,7 +953,7 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'Recent System Activities': 'Recent System Activities',
   'Audit Trail မှ နောက်ဆုံးလုပ်ဆောင်ချက်များ': 'Latest actions from the Audit Trail',
   'ပြသရန် လုပ်ဆောင်ချက် မရှိသေးပါ။': 'No activities to display yet.',
-  'အချို့ ဒေတာ မရနိုင်ပါ': 'Some data is unavailable',
+
 
 
 };
