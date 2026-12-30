@@ -7850,3 +7850,193 @@ body {
     padding: .6rem .65rem;
   }
 }
+
+
+/* Advanced Analytics trend chart: clear hierarchy, readable periods and values. */
+.admin-trend {
+  gap: 1rem;
+}
+.admin-trend-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: .85rem;
+}
+.admin-trend-total,
+.admin-trend-coverage {
+  display: grid;
+  align-content: center;
+  gap: .28rem;
+  min-width: 0;
+  min-height: 104px;
+  padding: .9rem 1.05rem;
+  border: 1px solid #dce6f0;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #f8fbff 0%, #eef4fa 100%);
+}
+.admin-trend-total > span,
+.admin-trend-coverage > span {
+  color: var(--muted-strong);
+  font-size: .76rem;
+  font-weight: 650;
+}
+.admin-trend-total > strong {
+  color: var(--brand-900);
+  font-size: 1.85rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.admin-trend-coverage > strong {
+  color: var(--ink);
+  font-size: 1.3rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.admin-trend-total > small,
+.admin-trend-coverage > small {
+  color: var(--muted);
+  font-size: .73rem;
+  line-height: 1.4;
+}
+.admin-trend-chart-shell {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: .55rem;
+  min-width: 0;
+  padding: .9rem .85rem .65rem .45rem;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+}
+.admin-trend-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.35rem 0 1.85rem;
+  color: #8793a3;
+  font-size: .68rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.admin-trend-bars {
+  position: relative;
+  height: 232px;
+  gap: clamp(.45rem, 1.8vw, 1.1rem);
+  padding: .25rem .2rem 0;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent calc(50% - .5px),
+    #edf1f5 calc(50% - .5px),
+    #edf1f5 50%,
+    transparent calc(50% + .5px)
+  );
+  border-bottom: 1px solid #cbd5e1;
+}
+.admin-trend-col {
+  z-index: 1;
+  gap: .6rem;
+}
+.admin-trend-bar-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .45rem;
+  min-height: 0;
+}
+.admin-trend-value {
+  min-height: 1rem;
+  color: var(--ink);
+  font-size: .78rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.admin-trend-bar-wrap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: min(100%, 3.1rem);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(to top, #f1f5f9, #f8fafc);
+  border: 1px solid #e6edf4;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+}
+.admin-trend-bar {
+  width: 100%;
+  min-height: 0;
+  background: linear-gradient(180deg, #4b91d1 0%, #1d4ed8 100%);
+  border-radius: 7px 7px 0 0;
+  box-shadow: 0 2px 7px rgba(29, 78, 216, .16);
+  transition: height .2s ease;
+}
+.admin-trend-bar-unavailable {
+  height: 100%;
+  background: repeating-linear-gradient(
+    135deg,
+    #fff5df 0,
+    #fff5df 7px,
+    #f7e8c6 7px,
+    #f7e8c6 14px
+  );
+  border: 1px dashed #d99a24;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  box-shadow: none;
+  opacity: .9;
+}
+.admin-trend-label {
+  width: 100%;
+  min-height: 1.7rem;
+  color: var(--muted-strong);
+  font-size: .7rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.admin-trend-legend {
+  gap: .75rem 1.25rem;
+  padding: .15rem .1rem;
+  font-size: .75rem;
+}
+.admin-trend-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+@media (max-width: 760px) {
+  .admin-trend-summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: .6rem;
+  }
+  .admin-trend-total,
+  .admin-trend-coverage {
+    min-height: 96px;
+    padding: .75rem;
+  }
+  .admin-trend-chart-shell {
+    overflow-x: auto;
+    padding-right: .65rem;
+  }
+  .admin-trend-bars {
+    min-width: 430px;
+    height: 210px;
+  }
+  .admin-trend-axis {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: #fff;
+  }
+}
+@media (max-width: 420px) {
+  .admin-trend-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-trend-bars {
+    min-width: 390px;
+  }
+}
