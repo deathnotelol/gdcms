@@ -527,7 +527,7 @@ export class SubmissionsService {
       // Notify only the currently mapped Assistant Secretary for this Department.
       // Notification copy intentionally omits document identifiers and classification.
       const reviewers: Array<{ user_id: number }> = await manager.query(
-        'SELECT user_id FROM assistant_secretary_mappings WHERE department_id = ? AND end_date IS NULL',
+        'SELECT asm.user_id FROM assistant_secretary_mappings asm INNER JOIN users u ON u.id = asm.user_id WHERE asm.department_id = ? AND asm.end_date IS NULL AND u.is_active = 1',
         [rooted.department_id],
       );
       for (const reviewer of reviewers) {
@@ -1353,7 +1353,7 @@ export class SubmissionsService {
     const saved = await manager.save(Submission, submission);
 
     // Decision notifications go only to the original requester.
-    if (Number(saved.created_by) !== Number(scope.user.id)) {
+    if (submission.requested_classification !== null && submission.requested_classification !== undefined && Number(saved.created_by) !== Number(scope.user.id)) {
       const eventType = targetStatus === SubmissionStatus.APPROVED
         ? 'classification_request_approved'
         : targetStatus === SubmissionStatus.REJECTED
