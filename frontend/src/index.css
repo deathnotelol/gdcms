@@ -8912,3 +8912,63 @@ body {
 :root[data-theme='dark'] .app-content .org-workspace :is(input, select, textarea)::placeholder {
   color: var(--muted);
 }
+
+
+/* Root cause fix: .org-workspace defines its own light palette, which has
+   higher cascade priority than :root theme tokens. Rebind that local palette
+   explicitly in dark mode so Cases, Case Files and Organization inherit it. */
+:root[data-theme='dark'] .org-workspace {
+  --brand-950: #071426;
+  --brand-900: #0d1b2e;
+  --brand-800: #142b46;
+  --brand-700: #4b91d1;
+  --brand-600: #5ba2e4;
+  --brand-500: #78b5eb;
+  --brand-100: #203b59;
+  --brand-50: #192f49;
+  --canvas: #0b1626;
+  --surface: #142235;
+  --surface-subtle: #182a40;
+  --surface-muted: #20334b;
+  --line: #26364a;
+  --line-strong: #354860;
+  --ink: #e5edf7;
+  --ink-soft: #c4d0df;
+  --muted: #93a4b8;
+  --muted-strong: #b4c2d2;
+  --success-100: #173b2c;
+  --success-800: #86d6a5;
+  --warning-100: #44351d;
+  --warning-700: #f1c36b;
+  --danger-700: #f07884;
+  --action-primary: #347fc7;
+  --action-primary-hover: #2563a6;
+  --action-outline: #17283d;
+  --action-danger: #e65b6a;
+}
+
+:root[data-theme='dark'] .org-workspace .button-secondary {
+  color: var(--ink-soft);
+  background: var(--surface-subtle);
+  border-color: var(--line-strong);
+}
+
+:root[data-theme='dark'] .org-workspace .button-secondary:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-muted);
+}
+
+:root[data-theme='dark'] .org-workspace .badge-success {
+  color: #a9e5bd;
+  background: #173b2c;
+}
+
+:root[data-theme='dark'] .org-workspace .badge-warning {
+  color: #f4d69b;
+  background: #3a2d19;
+}
+
+:root[data-theme='dark'] .org-workspace .badge-neutral {
+  color: #d0dbea;
+  background: #263a52;
+}
