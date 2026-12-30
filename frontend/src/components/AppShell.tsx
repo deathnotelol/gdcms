@@ -35,6 +35,10 @@ export function AppShell() {
     getCaseDetailLabelVersion,
     getCaseDetailLabelVersion,
   );
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = window.localStorage.getItem('gdcms-theme');
+    return saved === 'dark' ? 'dark' : 'light';
+  });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<
@@ -53,6 +57,11 @@ export function AppShell() {
       to: index === crumbs.length - 1 ? undefined : crumb.to,
     }));
   }, [location.pathname, detailLabelVersion]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem('gdcms-theme', theme);
+  }, [theme]);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -227,7 +236,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <div className="app-main">
+      <div className="app-main" data-theme={theme}>
         <header className="topbar">
           <div className="topbar-left">
             <button
@@ -249,6 +258,16 @@ export function AppShell() {
           </div>
 
           <div className="topbar-right">
+            <button
+              type="button"
+              className="button button-ghost button-icon theme-toggle"
+              onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+              aria-label={theme === 'light' ? t('အမှောင် Theme သို့ ပြောင်းရန်') : t('အလင်း Theme သို့ ပြောင်းရန်')}
+              aria-pressed={theme === 'dark'}
+              title={theme === 'light' ? 'Dark theme' : 'Light theme'}
+            >
+              <Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} />
+            </button>
             <div
               className="lang-switch"
               role="group"
