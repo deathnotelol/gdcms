@@ -7651,3 +7651,202 @@ body {
 @media (max-width: 760px) {
   .dashboard-system-insights { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Network Overview refinement: balanced panels, consistent metric tiles, contained scrolling. */
+.dashboard-system-insights {
+  align-items: stretch;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.dashboard-system-insights > .admin-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.dashboard-system-insights > .admin-panel > .admin-panel-header {
+  flex: 0 0 auto;
+  min-height: 92px;
+  align-items: center;
+  padding: 1.1rem 1.25rem;
+}
+.dashboard-system-insights > .admin-panel > .card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1.15rem 1.25rem 1.2rem;
+}
+.dashboard-network-stats {
+  flex: 0 0 auto;
+  gap: .85rem;
+  margin-bottom: 1rem;
+}
+.dashboard-network-stats > div {
+  min-height: 96px;
+  align-content: center;
+  padding: .9rem 1rem;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #f8fbff 0%, #eef4fa 100%);
+  border-color: #dce6f0;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
+}
+.dashboard-network-stats span {
+  font-weight: 600;
+  line-height: 1.45;
+}
+.dashboard-network-stats strong {
+  font-size: clamp(1.55rem, 2vw, 1.9rem);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-vlan-list {
+  flex: 1 1 auto;
+  min-height: 150px;
+  max-height: 340px;
+  gap: .55rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .15rem .35rem .4rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: #b8c7d8 transparent;
+}
+.dashboard-vlan-list::-webkit-scrollbar,
+.dashboard-activity-list::-webkit-scrollbar {
+  width: 7px;
+}
+.dashboard-vlan-list::-webkit-scrollbar-thumb,
+.dashboard-activity-list::-webkit-scrollbar-thumb {
+  background: #b8c7d8;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+.dashboard-vlan-row {
+  flex: 0 0 auto;
+  min-height: 58px;
+  padding: .7rem .85rem;
+  border: 1px solid #e3eaf1;
+  border-radius: 9px;
+  background: #fbfcfe;
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+.dashboard-vlan-row:hover {
+  background: #f4f8fc;
+  border-color: #cbdbea;
+  transform: translateY(-1px);
+}
+.dashboard-vlan-row > span {
+  gap: .2rem;
+}
+.dashboard-vlan-row > span > strong {
+  color: var(--ink);
+  font-size: .86rem;
+  font-weight: 650;
+}
+.dashboard-vlan-row small {
+  font-size: .73rem;
+}
+.dashboard-vlan-row > strong {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.35rem;
+  min-height: 2rem;
+  padding: .2rem .55rem;
+  color: var(--brand-800);
+  background: var(--brand-100);
+  border: 1px solid #d4e3f1;
+  border-radius: 7px;
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-system-insights .admin-chart-note {
+  flex: 0 0 auto;
+  margin-top: .85rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+  line-height: 1.55;
+}
+.dashboard-activity-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 430px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .1rem .35rem .35rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: #b8c7d8 transparent;
+}
+.dashboard-activity-list li {
+  min-height: 76px;
+  padding: .65rem .7rem;
+  border: 1px solid #e7edf3;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+.dashboard-activity-icon {
+  width: 2.15rem;
+  height: 2.15rem;
+  background: var(--brand-50);
+  border: 1px solid #dce8f3;
+  border-radius: 9px;
+}
+.dashboard-activity-list li > div {
+  align-content: center;
+  gap: .25rem;
+}
+.dashboard-activity-list strong {
+  line-height: 1.45;
+}
+.dashboard-activity-list small {
+  line-height: 1.45;
+}
+@media (min-width: 761px) {
+  .dashboard-system-insights > .admin-panel {
+    min-height: 560px;
+  }
+}
+@media (max-width: 760px) {
+  .dashboard-system-insights {
+    grid-auto-rows: auto;
+    gap: 1rem;
+  }
+  .dashboard-system-insights > .admin-panel {
+    height: auto;
+    min-height: 0;
+  }
+  .dashboard-system-insights > .admin-panel > .admin-panel-header {
+    min-height: 0;
+    padding: 1rem;
+  }
+  .dashboard-system-insights > .admin-panel > .card-body {
+    padding: 1rem;
+  }
+  .dashboard-network-stats > div {
+    min-height: 88px;
+    padding: .75rem;
+  }
+  .dashboard-vlan-list {
+    min-height: 120px;
+    max-height: 280px;
+  }
+  .dashboard-activity-list {
+    max-height: 340px;
+  }
+}
+@media (max-width: 420px) {
+  .dashboard-network-stats {
+    gap: .55rem;
+  }
+  .dashboard-network-stats span {
+    font-size: .72rem;
+  }
+  .dashboard-vlan-row {
+    min-height: 54px;
+    padding: .6rem .65rem;
+  }
+}
