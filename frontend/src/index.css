@@ -8177,3 +8177,28 @@ body {
   .admin-bar-head { align-items: flex-start; flex-direction: column; gap: .35rem; }
   .admin-bar-counts { justify-content: flex-start; }
 }
+
+
+/* Prefer natural panel height over nested scroll regions on the Dashboard. */
+.dashboard-system-insights {
+  align-items: start;
+  grid-auto-rows: auto;
+}
+.dashboard-system-insights > .admin-panel {
+  height: auto;
+  overflow: visible;
+}
+.dashboard-vlan-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
+.dashboard-activity-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
