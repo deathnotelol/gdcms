@@ -944,7 +944,7 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'တောင်းဆိုမှု ၀ ခု': '0 assignment requests',
   'ရွေးထားသော ကာလအတွင်း တောင်းဆိုမှု မရှိပါ။': 'No requests in the selected period.',
   'အချိန်ကာလအလိုက် Assignment Request အရေအတွက်': 'Assignment Request counts by period',
-  'မရနိုင်ပါ': 'Unavailable',
+
   'Network Overview': 'Network Overview',
   'FortiGate DHCP မှ ရရှိသော Device အချက်အလက်များ': 'Device information reported by FortiGate DHCP',
   'DHCP Device များ': 'DHCP devices',
@@ -954,6 +954,6 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'Audit Trail မှ နောက်ဆုံးလုပ်ဆောင်ချက်များ': 'Latest actions from the Audit Trail',
   'ပြသရန် လုပ်ဆောင်ချက် မရှိသေးပါ။': 'No activities to display yet.',
   'အချို့ ဒေတာ မရနိုင်ပါ': 'Some data is unavailable',
-  'လုပ်ငန်းဆောင်ရွက်မှု အကျဉ်းချုပ်': 'Operational Overview',
+
 
 };
