@@ -8817,3 +8817,98 @@ body {
 :root:not([data-theme='dark']) .app-content :is(.page-section-header, .page-section-head, .filter-bar-header, .workspace-panel-header) {
   border-bottom-color: #e8edf3;
 }
+
+
+/* ==========================================================================
+   System-wide dark surface correction — legacy module primitives.
+   The earlier token pass missed older generic classes used by Case and
+   several administration workspaces. Scope to the application content.
+   ========================================================================== */
+:root[data-theme='dark'] .app-content .org-workspace,
+:root[data-theme='dark'] .app-content .page-header,
+:root[data-theme='dark'] .app-content .page-header-workspace,
+:root[data-theme='dark'] .app-content .filter-bar,
+:root[data-theme='dark'] .app-content .case-card,
+:root[data-theme='dark'] .app-content .case-card > .card-header,
+:root[data-theme='dark'] .app-content .case-card > .card-body,
+:root[data-theme='dark'] .app-content .case-card > .card-footer,
+:root[data-theme='dark'] .app-content .org-section-workspace,
+:root[data-theme='dark'] .app-content .org-section-workspace > .card-header,
+:root[data-theme='dark'] .app-content .org-section-workspace > .card-body,
+:root[data-theme='dark'] .app-content .table-wrap,
+:root[data-theme='dark'] .app-content .table-wrap-workspace {
+  color: var(--ink);
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.page-header h1, .page-header p, .page-header-workspace h1, .page-header-workspace p, .card-title, .card-subtitle, .section-title, .subheading, label, dt, dd) {
+  color: var(--ink);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.filter-bar, .filter-bar-workspace, .progressive-filters, .advanced-filter-panel, .scope-note-workspace) {
+  color: var(--ink-soft);
+  background-color: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.data-table, .data-table-workspace) {
+  color: var(--ink-soft);
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.data-table, .data-table-workspace) thead th {
+  color: var(--ink);
+  background-color: #1b2b40;
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.data-table, .data-table-workspace) tbody td,
+:root[data-theme='dark'] .app-content .org-workspace :is(.data-table, .data-table-workspace) tbody tr {
+  color: var(--ink-soft);
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.data-table, .data-table-workspace) tbody tr:hover td {
+  background-color: var(--surface-subtle);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.case-card, .card, .modal, .modal-content) {
+  color: var(--ink);
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.card-header, .card-footer, .modal-header, .modal-footer) {
+  color: var(--ink);
+  background-color: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.cell-muted, .case-helper-text, .text-muted, .muted) {
+  color: var(--muted);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.pagination, .pagination-workspace) {
+  color: var(--ink-soft);
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .org-workspace :is(.button-secondary, .button-ghost, .button-outline) {
+  color: var(--ink);
+  background-color: var(--surface-subtle);
+  border-color: var(--line-strong);
+}
+
+/* Form controls use the same surface and text contrast in every module. */
+:root[data-theme='dark'] .app-content .org-workspace :is(input:not([type='checkbox']):not([type='radio']):not([type='file']), select, textarea, .searchable-select-control, .searchable-select-input) {
+  color: var(--ink);
+  background-color: #101e30;
+  border-color: var(--line-strong);
+}
+:root[data-theme='dark'] .app-content .org-workspace :is(input, select, textarea)::placeholder {
+  color: var(--muted);
+}
