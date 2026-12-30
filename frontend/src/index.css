@@ -8669,3 +8669,151 @@ body {
   background: var(--surface-subtle);
 }
 
+
+
+/* ==========================================================================
+   Theme consistency pass — shared workspaces and module surfaces.
+   Keep module layouts intact while replacing legacy fixed-white surfaces.
+   ========================================================================== */
+
+:root[data-theme='dark'] .app-content > *,
+:root[data-theme='dark'] .app-content .page-section,
+:root[data-theme='dark'] .app-content .page-section-workspace,
+:root[data-theme='dark'] .app-content .filter-bar-workspace,
+:root[data-theme='dark'] .app-content .advanced-filter-panel,
+:root[data-theme='dark'] .app-content .workspace-context,
+:root[data-theme='dark'] .app-content .workspace-panel,
+:root[data-theme='dark'] .app-content .org-panel,
+:root[data-theme='dark'] .app-content .org-tree-panel,
+:root[data-theme='dark'] .app-content .org-detail-panel,
+:root[data-theme='dark'] .app-content .case-card,
+:root[data-theme='dark'] .app-content .case-detail-card,
+:root[data-theme='dark'] .app-content .case-file-card,
+:root[data-theme='dark'] .app-content .document-card,
+:root[data-theme='dark'] .app-content .archive-panel,
+:root[data-theme='dark'] .app-content .submission-panel,
+:root[data-theme='dark'] .app-content .user-panel,
+:root[data-theme='dark'] .app-content .security-panel {
+  color: var(--ink);
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content .page-section-header,
+:root[data-theme='dark'] .app-content .page-section-head,
+:root[data-theme='dark'] .app-content .filter-bar-header,
+:root[data-theme='dark'] .app-content .workspace-panel-header,
+:root[data-theme='dark'] .app-content .case-card-header,
+:root[data-theme='dark'] .app-content .document-card-header,
+:root[data-theme='dark'] .app-content .panel-heading {
+  color: var(--ink);
+  background-color: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.form-control, .form-select, .search-input, .date-input, input:not([type='checkbox']):not([type='radio']):not([type='file']), select, textarea) {
+  color: var(--ink);
+  background-color: #101e30;
+  border-color: var(--line-strong);
+}
+
+:root[data-theme='dark'] .app-content :is(input, select, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+:root[data-theme='dark'] .app-content :is(.data-table, .table, table) {
+  color: var(--ink-soft);
+  border-color: var(--line);
+  background-color: var(--surface);
+}
+
+:root[data-theme='dark'] .app-content :is(.data-table, .table, table) :is(th, thead) {
+  color: var(--ink);
+  background-color: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.data-table, .table, table) td {
+  color: var(--ink-soft);
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.data-table, .table, table) tbody tr:hover td {
+  background-color: var(--surface-subtle);
+}
+
+:root[data-theme='dark'] .app-content :is(.modal, .modal-content, .dialog, .dialog-content, .popover, .dropdown-menu, .select-menu) {
+  color: var(--ink);
+  background-color: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--shadow-lg);
+}
+
+:root[data-theme='dark'] .app-content :is(.modal-header, .modal-footer, .dialog-header, .dialog-footer) {
+  color: var(--ink);
+  background-color: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.empty-state, .empty-panel, .info-panel, .help-panel, .summary-panel) {
+  color: var(--ink-soft);
+  background-color: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .app-content :is(.muted, .text-muted, .form-hint, .field-hint, .helper-text, .page-description, .section-description) {
+  color: var(--muted);
+}
+
+:root[data-theme='dark'] .app-content :is(.badge-neutral, .status-neutral, .tag-neutral) {
+  color: #d0dbea;
+  background-color: #263a52;
+  border-color: #3a506b;
+}
+
+:root[data-theme='dark'] .app-content :is(.badge-success, .status-success, .tag-success) {
+  color: #a9e5bd;
+  background-color: #173b2c;
+  border-color: #28583d;
+}
+
+:root[data-theme='dark'] .app-content :is(.badge-warning, .status-warning, .tag-warning) {
+  color: #f4d69b;
+  background-color: #3a2d19;
+  border-color: #66502a;
+}
+
+:root[data-theme='dark'] .app-content :is(.badge-danger, .status-danger, .tag-danger) {
+  color: #ffb3ba;
+  background-color: #45242c;
+  border-color: #71313d;
+}
+
+:root[data-theme='dark'] .app-content :is(.button-secondary, .button-ghost, .button-outline) {
+  color: var(--ink-soft);
+  background-color: var(--surface-subtle);
+  border-color: var(--line-strong);
+}
+
+:root[data-theme='dark'] .app-content :is(.button-secondary, .button-ghost, .button-outline):hover {
+  color: var(--ink);
+  background-color: var(--surface-muted);
+}
+
+:root[data-theme='dark'] .app-content :is(.org-workspace, .case-workspace, .case-file-list-workspace, .document-list-workspace, .archive-search-workspace, .submission-workspace, .user-workspace, .security-workspace) :is(.page-section, .page-section-workspace, .filter-bar-workspace, .workspace-panel, .org-panel) {
+  color: var(--ink);
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+/* Shared light-theme finish: clean canvas, crisp white cards, restrained elevation. */
+:root:not([data-theme='dark']) .app-content :is(.page-section, .page-section-workspace, .filter-bar-workspace, .workspace-panel, .org-panel, .case-card, .document-card, .archive-panel, .submission-panel, .user-panel, .security-panel) {
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 10px rgba(15, 39, 68, .045);
+}
+
+:root:not([data-theme='dark']) .app-content :is(.page-section-header, .page-section-head, .filter-bar-header, .workspace-panel-header) {
+  border-bottom-color: #e8edf3;
+}
