@@ -65,6 +65,7 @@ import type {
   SubmissionType,
 } from '../../types/submissions';
 import type { QueryParams } from '../../types/api';
+import { useSearchParams } from 'react-router-dom';
 
 const DEFAULT_FILTERS: SubmissionListQuery = {
   search: '',
@@ -138,11 +139,22 @@ function lineageDecision(item: SubmissionLineageSummary | null | undefined) {
 
 export function SubmissionsPage() {
   const { session } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const roleCode = session?.user.roleCode;
   const [filters, setFilters] = useState<SubmissionListQuery>(DEFAULT_FILTERS);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
   const [resubmitting, setResubmitting] = useState<SubmissionRecord | null>(null);
+
+  useEffect(() => {
+    const openId = Number(searchParams.get('open'));
+    if (Number.isInteger(openId) && openId > 0) {
+      setSelectedId(openId);
+      const next = new URLSearchParams(searchParams);
+      next.delete('open');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const canMutate = canManageSubmissionWorkflow(roleCode);
   const canReview = canReviewSubmission(roleCode);
