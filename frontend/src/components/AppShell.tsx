@@ -281,7 +281,7 @@ export function AppShell() {
           <div className="topbar-right">
             <div className="notification-menu">
               <button type="button" className="button button-ghost button-icon notification-trigger" aria-label={t('အသိပေးချက်များ')} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}>
-                <Icon name="bell" />
+                <span aria-hidden="true">🔔</span>
                 {notifications.unread_count > 0 ? <span className="notification-count">{notifications.unread_count > 99 ? '99+' : notifications.unread_count}</span> : null}
               </button>
               {notificationsOpen ? (
