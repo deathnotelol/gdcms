@@ -8524,3 +8524,148 @@ body {
 :root[data-theme='dark'] .admin-bar-counts strong:first-child { color: #9be0b2; background: #173b2c; }
 :root[data-theme='dark'] .admin-bar-counts strong:last-child { color: #f1c36b; background: #44351d; }
 
+/* Theme contrast fixes: keep the header control integrated with the green bar
+   and replace fixed light alert/surface colors when dark mode is active. */
+.topbar .theme-toggle,
+.topbar .theme-toggle:hover,
+.topbar .theme-toggle:focus-visible {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  color: #fff;
+  background: rgba(255, 255, 255, .13);
+  border: 1px solid rgba(255, 255, 255, .34);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.topbar .theme-toggle:hover {
+  background: rgba(255, 255, 255, .23);
+}
+.topbar .theme-toggle span {
+  display: block;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+:root[data-theme='dark'] .topbar .theme-toggle,
+:root[data-theme='dark'] .topbar .theme-toggle:hover,
+:root[data-theme='dark'] .topbar .theme-toggle:focus-visible {
+  color: #f7d783;
+  background: rgba(11, 22, 38, .28);
+  border-color: rgba(255, 255, 255, .38);
+}
+:root[data-theme='dark'] .alert-info {
+  color: #c6ddfb;
+  background: #172d47;
+  border-color: #315477;
+}
+:root[data-theme='dark'] .alert-success {
+  color: #b7e8c6;
+  background: #173528;
+  border-color: #28583d;
+}
+:root[data-theme='dark'] .alert-warning {
+  color: #f4d69b;
+  background: #3a2d19;
+  border-color: #6a5127;
+}
+:root[data-theme='dark'] .alert-error {
+  color: #ffc0c5;
+  background: #3b2029;
+  border-color: #6a3441;
+}
+:root[data-theme='dark'] .alert-icon {
+  color: #0b1626;
+  background: #9bcaff;
+}
+:root[data-theme='dark'] .alert-icon span {
+  color: #0b1626;
+}
+
+/* Common workspace surfaces should follow the selected theme instead of
+   retaining hard-coded white panels. */
+:root[data-theme='dark'] .page-section,
+:root[data-theme='dark'] .page-section-workspace,
+:root[data-theme='dark'] .filter-bar-workspace,
+:root[data-theme='dark'] .advanced-filter-panel,
+:root[data-theme='dark'] .workspace-context,
+:root[data-theme='dark'] .workspace-panel,
+:root[data-theme='dark'] .org-panel,
+:root[data-theme='dark'] .org-tree-panel,
+:root[data-theme='dark'] .org-detail-panel {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: none;
+}
+:root[data-theme='dark'] .page-section-header,
+:root[data-theme='dark'] .page-section-head,
+:root[data-theme='dark'] .filter-bar-header,
+:root[data-theme='dark'] .workspace-panel-header {
+  color: var(--ink);
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+:root[data-theme='dark'] .page-section p,
+:root[data-theme='dark'] .page-section label,
+:root[data-theme='dark'] .page-section-workspace p,
+:root[data-theme='dark'] .filter-bar-workspace label {
+  color: var(--ink-soft);
+}
+:root[data-theme='dark'] .org-exec-kpi,
+:root[data-theme='dark'] .org-tree-dept.is-selected,
+:root[data-theme='dark'] .org-tree-section.is-selected {
+  color: var(--ink);
+  background: var(--surface-subtle);
+  border-color: var(--line-strong);
+}
+:root[data-theme='dark'] .org-workspace .button-secondary {
+  color: var(--ink-soft);
+  background: var(--surface-subtle);
+  border-color: var(--line-strong);
+}
+:root[data-theme='dark'] .org-workspace .badge-success {
+  color: #b7e8c6;
+  background: #173528;
+}
+:root[data-theme='dark'] .org-workspace .badge-warning {
+  color: #f4d69b;
+  background: #3a2d19;
+}
+:root[data-theme='dark'] .org-workspace .badge-neutral {
+  color: #c4d0df;
+  background: #20334b;
+}
+:root[data-theme='dark'] .case-file-list-workspace .filter-bar-workspace,
+:root[data-theme='dark'] .case-file-list-workspace .page-section,
+:root[data-theme='dark'] .case-file-list-workspace .page-section-workspace {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+}
+:root[data-theme='dark'] .case-file-list-workspace .page-section-header {
+  color: var(--ink);
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+:root[data-theme='dark'] .case-file-list-workspace .case-search-control input {
+  color: var(--ink);
+  background: #101e30;
+  border-color: var(--line-strong);
+}
+:root[data-theme='dark'] .case-file-list-workspace .data-table thead th {
+  color: var(--ink-soft);
+  background: #1b2b40;
+  border-color: var(--line);
+}
+:root[data-theme='dark'] .case-file-list-workspace .data-table td {
+  color: var(--ink-soft);
+  background: var(--surface);
+  border-color: var(--line);
+}
+:root[data-theme='dark'] .case-file-list-workspace .data-table tbody tr:hover td {
+  background: var(--surface-subtle);
+}
+
