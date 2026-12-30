@@ -12,6 +12,13 @@ export interface SecurityPage<T> {
   };
 }
 
+export interface FortigateNetworkOverview {
+  deviceCount: number;
+  vlanCount: number;
+  vlans: Array<{ name: string; vlanId: string | null; deviceCount: number }>;
+  devices: Array<{ ip: string | null; mac: string | null; hostname: string | null; networkInterface: string | null; vlanId: string | null }>;
+}
+
 export interface SecurityEventRow {
   id: number;
   event_type: string;
@@ -88,6 +95,9 @@ export interface SecurityListQuery {
 }
 
 export const securityApi = {
+  networkOverview(signal?: AbortSignal) {
+    return apiRequest<FortigateNetworkOverview>('/documents/network-overview', { signal });
+  },
   events(query: SecurityListQuery = {}, signal?: AbortSignal) {
     return apiRequest<SecurityPage<SecurityEventRow>>('/security-events', { query: { ...query }, signal });
   },

@@ -20,6 +20,46 @@ export class FortigateNetworkMetadataService {
   private leaseCache: { expiresAt: number; records: any[] } | null = null;
   private leaseRequest: Promise<any> | null = null;
 
+  async getDashboardOverview(): Promise<{
+    deviceCount: number;
+    vlanCount: number;
+    vlans: Array<{ name: string; vlanId: string | null; deviceCount: number }>;
+    devices: Array<{ ip: string | null; mac: string | null; hostname: string | null; networkInterface: string | null; vlanId: string | null }>;
+  }> {
+    const baseUrl = process.env.FORTIGATE_API_URL?.trim();
+    const token = process.env.FORTIGATE_API_TOKEN?.trim();
+    if (!baseUrl || !token) throw new Error('FortiGate API is not configured.');
+    const url = new URL('/api/v2/monitor/system/dhcp', baseUrl);
+    url.searchParams.set('vdom', process.env.FORTIGATE_VDOM?.trim() || 'root');
+    const records = await this.getLeases(url, token);
+    const devices = records
+      .filter((item: any) => !item?.status || String(item.status).toLowerCase() === 'leased')
+      .map((item: any) => {
+        const networkInterface = typeof item?.interface === 'string' ? item.interface : null;
+        const vlanId = networkInterface?.match(/\bVLAN\s*[-_ ]?(\d+)\b/i)?.[1] ?? null;
+        return {
+          ip: typeof item?.ip === 'string' ? item.ip : null,
+          mac: typeof item?.mac === 'string' ? item.mac : null,
+          hostname: typeof item?.hostname === 'string' ? item.hostname : null,
+          networkInterface,
+          vlanId,
+        };
+      });
+    const vlanMap = new Map<string, { name: string; vlanId: string | null; deviceCount: number }>();
+    for (const device of devices) {
+      const name = device.networkInterface || 'Unknown interface';
+      const current = vlanMap.get(name) ?? { name, vlanId: device.vlanId, deviceCount: 0 };
+      current.deviceCount += 1;
+      vlanMap.set(name, current);
+    }
+    return {
+      deviceCount: devices.length,
+      vlanCount: vlanMap.size,
+      vlans: [...vlanMap.values()].sort((a, b) => a.name.localeCompare(b.name)),
+      devices: devices.slice(0, 100).sort((a, b) => (a.ip ?? '').localeCompare(b.ip ?? '')),
+    };
+  }
+
   async lookupClient(ipAddress: string | null): Promise<FortigateClientMetadata> {
     const unavailable: FortigateClientMetadata = {
       mac: null,

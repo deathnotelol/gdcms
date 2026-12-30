@@ -17,7 +17,10 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Request as ExpressRequest, Response } from 'express';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Step6Actor } from '../document-access/document-access.service';
+import { FortigateNetworkMetadataService } from './fortigate-network-metadata.service';
 import { UploadedDocumentFile } from '../storage/document-file-validation';
 import { loadDocumentStorageConfig } from '../storage/document-storage.config';
 
@@ -56,7 +59,18 @@ const FILE_UPLOAD_OPTIONS = {
 @Controller('documents')
 @UseGuards(JwtAuthGuard)
 export class DocumentsController {
-  constructor(private readonly documentsService: DocumentsService) {}
+  constructor(
+    private readonly documentsService: DocumentsService,
+    private readonly fortigateMetadata: FortigateNetworkMetadataService,
+  ) {}
+
+  // GET /api/documents/network-overview — system-administrator dashboard only
+  @Get('network-overview')
+  @UseGuards(RolesGuard)
+  @Roles('system_administrator')
+  getNetworkOverview() {
+    return this.fortigateMetadata.getDashboardOverview();
+  }
 
   // POST /api/documents/upload — multipart field: file
   @Post('upload')
