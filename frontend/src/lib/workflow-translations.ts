@@ -923,6 +923,10 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'ဝင်ရောက်ခွင့်နှင့် လုပ်ငန်းစဉ်စည်းမျဉ်းများအလိုက် အမှုများကို ဆာဗာက စစ်ထုတ်ပြသပါသည်။': 'Cases are filtered according to your access and workflow rules.',
   'ရှာဖွေမှု ရလဒ်များ': 'Search results',
 
+  'အသိပေးချက်များ': 'Notifications',
+  'အားလုံးဖတ်ပြီး': 'Mark all as read',
+  'အသိပေးချက် မရှိသေးပါ': 'No notifications yet.',
+
   // Dashboard language consistency and chart states.
   'Assignment Requests in selected period': 'Assignment Requests in selected period',
   '{p0} of {p1} periods available': '{p0} of {p1} periods available',
