@@ -315,9 +315,8 @@ const RAW_NAV_ITEMS: readonly NavItem[] = [
     description: t("တင်သွင်းမှုများကို လမ်းကြောင်းခွဲပြီး မျိုးရိုးနှင့် ပြန်လည်တင်ပြမှု မှတ်တမ်းများ စီမံပါ။"),
     icon: 'submissions',
     group: 'operations',
-    roles: ALL_ROLES,
+    roles: ['assistant_secretary', 'officer', 'staff'],
     step: 5,
-    hidden: true,
     capabilities: [
       t("တင်သွင်းမှု လမ်းကြောင်းခွဲခြားမှု"),
       t("မျိုးရိုး မှတ်တမ်း"),
