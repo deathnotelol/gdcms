@@ -67,7 +67,7 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
           <h3>{t('အခြား Section မှ Document ဝင်ရောက်ခွင့်')}</h3>
           <p>{t('Preview နှင့် Download အတွက်သာ သတ်မှတ်ကာလအတွင်း ခွင့်ပြုချက်တောင်းခံနိုင်ပါသည်။')}</p>
         </div>
-        {isStaff ? (
+        {(isStaff || isOfficer) ? (
           <button type="button" className="button button-secondary button-small" onClick={() => open('request')}>
             {t('ဝင်ရောက်ခွင့် တောင်းရန်')}
           </button>
@@ -78,7 +78,7 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
       {!loading && items.length === 0 ? <p className="case-empty">{t('Cross-Section access request မရှိသေးပါ။')}</p> : null}
       {items.map((item) => {
         const active = item.status === 'approved' && !!item.expires_at && new Date(item.expires_at).getTime() > Date.now();
-        const ownRequest = isStaff && item.requested_by > 0;
+        const ownRequest = item.is_requester === true;
         return (
           <div className="detail-row" key={item.id}>
             <div>
@@ -95,7 +95,7 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
                 </>
               ) : null}
               {isOfficer && active ? <button type="button" className="button button-secondary button-small" onClick={() => open('revoke', item)}>{t('ခွင့်ပြုချက် ရုပ်သိမ်းရန်')}</button> : null}
-              {isStaff && ownRequest && active ? <button type="button" className="button button-secondary button-small" onClick={() => open('renew', item)}>{t('သက်တမ်းတိုး တောင်းရန်')}</button> : null}
+              {ownRequest && active ? <button type="button" className="button button-secondary button-small" onClick={() => open('renew', item)}>{t('သက်တမ်းတိုး တောင်းရန်')}</button> : null}
             </div>
           </div>
         );
