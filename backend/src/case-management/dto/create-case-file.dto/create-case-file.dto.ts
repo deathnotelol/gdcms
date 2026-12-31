@@ -1,8 +1,9 @@
 import { Transform } from 'class-transformer';
-import { CasePriority } from '../../case-management.enums';
+import { CaseFileStatus, CasePriority } from '../../case-management.enums';
 import {
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -39,6 +40,10 @@ export class CreateCaseFileDto {
   @IsString()
   @MaxLength(5000)
   description?: string;
+
+  @IsOptional()
+  @IsIn([CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED])
+  status?: CaseFileStatus;
 
   @IsOptional()
   @IsEnum(CasePriority)
