@@ -30,6 +30,7 @@ export class CreateCrossSectionDocumentAccess1799020000000 implements MigrationI
         INDEX `idx_cross_access_owner_section_status` (`owner_section_id`, `status`),
         INDEX `idx_cross_access_parent` (`renewal_of_id`),
         CONSTRAINT `fk_cross_access_document` FOREIGN KEY (`document_id`) REFERENCES `documents` (`id`) ON DELETE RESTRICT,
+        CONSTRAINT `fk_cross_access_department` FOREIGN KEY (`department_id`) REFERENCES `departments` (`id`) ON DELETE RESTRICT,
         CONSTRAINT `fk_cross_access_owner_section` FOREIGN KEY (`owner_section_id`) REFERENCES `sections` (`id`) ON DELETE RESTRICT,
         CONSTRAINT `fk_cross_access_requester_section` FOREIGN KEY (`requester_section_id`) REFERENCES `sections` (`id`) ON DELETE RESTRICT,
         CONSTRAINT `fk_cross_access_requester` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
