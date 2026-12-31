@@ -864,8 +864,7 @@ export class DocumentsService {
       if (['officer', 'staff'].includes(scope.roleCode)) {
         const inOwnerSection = scope.sectionId !== null &&
           Number(scope.sectionId) === Number(ownerSectionId);
-        const assignedToSelf = Number(document.created_by) === Number(scope.user.id);
-        if (!inOwnerSection && !assignedToSelf) {
+        if (!inOwnerSection) {
           const hasGrant = await this.crossSectionAccess.hasActiveGrant(
             manager, document.id, scope.user.id, ownerSectionId,
           );
