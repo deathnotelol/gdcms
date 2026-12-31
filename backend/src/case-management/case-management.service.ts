@@ -2648,6 +2648,12 @@ export class CaseManagementService {
         filterStatus: query.status,
       });
     }
+
+    if (query.priority !== undefined) {
+      qb.andWhere('file.priority = :filterPriority', {
+        filterPriority: query.priority,
+      });
+    }
   }
 
   private async paginate(
