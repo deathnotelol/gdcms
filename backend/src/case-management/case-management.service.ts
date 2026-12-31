@@ -2106,6 +2106,8 @@ export class CaseManagementService {
         'fileCase.department_id',
         'fileCase.section_id',
       ])
+      .leftJoin('file.responsibleSection', 'responsibleSection')
+      .addSelect(this.safeSectionSelect('responsibleSection'))
       .leftJoin('file.creator', 'creator')
       .addSelect(this.safeUserSelect('creator'))
       .leftJoin('creator.role', 'creatorRole')
