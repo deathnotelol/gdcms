@@ -221,15 +221,15 @@ const CASE_FILE_TRANSITIONS_FALLBACK: Record<
   CaseFileStatus,
   readonly CaseFileStatus[]
 > = {
-  active: ['in_progress', 'completed'],
-  draft: ['in_progress', 'completed'],
+  active: [],
+  draft: [],
   in_progress: ['completed'],
-  pending: ['in_progress', 'completed'],
-  pending_external: ['in_progress', 'completed'],
+  pending: [],
+  pending_external: [],
   completed: [],
-  closed: ['in_progress', 'completed'],
-  reopened: ['in_progress', 'completed'],
-  archived: ['in_progress', 'completed'],
+  closed: [],
+  reopened: [],
+  archived: [],
 };
 
 type CaseFileWorkflowRecord = {
@@ -264,14 +264,23 @@ export function caseFileWorkflowTargets(
     return [];
   }
 
+  // The approved operational lifecycle has exactly two states:
+  // In Progress -> Completed. Older workflow hints may still be returned by
+  // a stale API process or retained on legacy records, so never expose those
+  // retired statuses as selectable UI targets.
   const allowed =
     record?.workflow?.allowed_status_transitions ??
     CASE_FILE_TRANSITIONS_FALLBACK[status] ??
     [];
   const manager = canManageCases(roleCode);
 
+  if (status !== 'in_progress') {
+    return [];
+  }
+
   return allowed.filter(
     (target) =>
+      target === 'completed' &&
       target !== status &&
       (manager || !CASE_FILE_APPROVAL_STATUSES_FALLBACK.includes(target)),
   );
