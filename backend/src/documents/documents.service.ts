@@ -236,6 +236,8 @@ export class DocumentsService {
       {
         alias: 'document',
         assigneeColumn: 'created_by',
+        sectionColumn: 'caseFile.responsible_section_id',
+        enforceSectionScope: false,
         allowExecutiveTopSecretAcrossDepartments: true,
       },
     );
@@ -334,7 +336,10 @@ export class DocumentsService {
       this.documentRepository.manager,
       documentId,
     );
-    this.access.assertReadScope(this.documentScopeResource(document), scope);
+    this.access.assertReadScope(
+      { ...this.documentScopeResource(document), section_id: null },
+      scope,
+    );
 
     if (query.classification !== undefined) {
       this.access.assertViewClassification(
@@ -488,7 +493,13 @@ export class DocumentsService {
         manager,
         input.documentId,
       );
-      this.access.assertWriteScope(this.documentScopeResource(document), scope);
+      this.access.assertWriteScope(
+        {
+          ...this.documentScopeResource(document),
+          section_id: await this.getCaseFileOwnerSectionId(manager, document.case_file_id),
+        },
+        scope,
+      );
       this.assertDocumentMutable(document);
 
       const classification = input.classification ?? document.classification;
@@ -604,7 +615,13 @@ export class DocumentsService {
         manager,
         input.documentId,
       );
-      this.access.assertWriteScope(this.documentScopeResource(document), scope);
+      this.access.assertWriteScope(
+        {
+          ...this.documentScopeResource(document),
+          section_id: await this.getCaseFileOwnerSectionId(manager, document.case_file_id),
+        },
+        scope,
+      );
       this.assertDocumentMutable(document);
 
       const classification = input.classification ?? document.classification;
@@ -740,7 +757,13 @@ export class DocumentsService {
         manager,
         input.documentId,
       );
-      this.access.assertWriteScope(this.documentScopeResource(document), scope);
+      this.access.assertWriteScope(
+        {
+          ...this.documentScopeResource(document),
+          section_id: await this.getCaseFileOwnerSectionId(manager, document.case_file_id),
+        },
+        scope,
+      );
       this.assertDocumentMutable(document);
 
       const oldValues = { title: document.title };
@@ -811,10 +834,17 @@ export class DocumentsService {
         );
       }
 
-      const documentResource = this.documentScopeResource(document);
+      const ownerSectionId = await this.getCaseFileOwnerSectionId(
+        manager,
+        document.case_file_id,
+      );
+      const documentResource = {
+        ...this.documentScopeResource(document),
+        section_id: ownerSectionId,
+      };
       const versionResource: Step6ScopedResource = {
         department_id: document.department_id,
-        section_id: document.section_id,
+        section_id: ownerSectionId,
         assigned_to_id: document.created_by,
         classification: version.classification,
         created_by: version.uploaded_by,
@@ -1186,10 +1216,33 @@ export class DocumentsService {
     }
   }
 
+  private async getCaseFileOwnerSectionId(
+    manager: EntityManager,
+    caseFileId: number | null,
+  ): Promise<number | null> {
+    if (!caseFileId) {
+      throw new ForbiddenException(
+        'Document access requires a linked Case File owner.',
+      );
+    }
+    const caseFile = await manager.getRepository(CaseFile).findOne({
+      where: { id: caseFileId },
+      select: ['id', 'responsible_section_id'],
+    });
+    if (!caseFile || !caseFile.responsible_section_id) {
+      throw new ForbiddenException(
+        'The linked Case File has no Responsible Section.',
+      );
+    }
+    return Number(caseFile.responsible_section_id);
+  }
+
   private documentScopeResource(document: Document): Step6ScopedResource {
     return {
       department_id: document.department_id,
-      section_id: document.section_id,
+      // Metadata is Department-visible. Binary access and mutations inject
+      // the authoritative Case File owner Section explicitly.
+      section_id: null,
       assigned_to_id: document.created_by,
       classification: document.classification,
       created_by: document.created_by,
@@ -1267,7 +1320,7 @@ export class DocumentsService {
         Number(target.sectionId) !== Number(scope.sectionId)
       ) {
         throw new ForbiddenException(
-          'The target Section is outside your active Section scope.',
+          'The target Case File is not owned by your active Section.',
         );
       }
     }
@@ -1360,34 +1413,31 @@ export class DocumentsService {
       }
     }
 
-    this.access.assertReadScope(
-      {
-        department_id: parentCase.department_id,
-        section_id: parentCase.section_id,
-        assigned_to_id: parentCase.assigned_to_id,
-        created_by: parentCase.created_by,
-      },
-      scope,
-    );
-    this.access.assertReadScope(
-      {
-        department_id: parentCase.department_id,
-        section_id: parentCase.section_id,
-        assigned_to_id: parentCase.assigned_to_id,
-        created_by: caseFile.created_by,
-      },
-      scope,
-    );
-
-    const target = await this.access.validateRoutingTarget(
+    // Cases are Department-shared; the Case File is the authoritative
+    // Section owner for every Document created beneath it.
+    if (!this.access.isDepartmentInScope(scope, parentCase.department_id)) {
+      throw new ForbiddenException(
+        'The target Case File is outside your Department scope.',
+      );
+    }
+    if (!caseFile.responsible_section_id) {
+      throw new BadRequestException(
+        'The target Case File must have a Responsible Section before Documents can be added.',
+      );
+    }
+    const ownerSection = await this.access.getActiveSection(
       manager,
-      {
-        departmentId: parentCase.department_id,
-        sectionId: parentCase.section_id,
-        caseId: parentCase.id,
-      },
-      { casePolicy: 'document-linking' },
+      caseFile.responsible_section_id,
     );
+    if (Number(ownerSection.department_id) !== Number(parentCase.department_id)) {
+      throw new BadRequestException(
+        'The Case File Responsible Section must belong to the parent Case Department.',
+      );
+    }
+    const target = {
+      departmentId: parentCase.department_id,
+      sectionId: ownerSection.id,
+    };
 
     return {
       departmentId: target.departmentId as number,
