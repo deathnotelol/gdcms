@@ -1102,6 +1102,10 @@ export class CaseManagementService {
       // untouched; the forward numbering migration only reports anomalies.
       const caseFile = manager.create(CaseFile, {
         case_id: caseRecord.id,
+        // Case Files are Section-owned; the Case itself remains Department-wide.
+        // The actor's active Section is resolved from the authenticated scope,
+        // never accepted from a client-supplied ownership field.
+        responsible_section_id: scope.sectionId,
         file_reference: numbering.file_number,
         sequence_no: numbering.sequence_no,
         file_number: numbering.file_number,
