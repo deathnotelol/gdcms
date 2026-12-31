@@ -1608,14 +1608,14 @@ export class CaseManagementService {
         );
       }
 
-      if (input.status !== CaseFileStatus.IN_PROGRESS && input.status !== CaseFileStatus.COMPLETED) {
-        throw new BadRequestException('Case File status must be In Progress or Completed.');
-      }
       const allowed = CASE_FILE_TRANSITIONS[caseFile.status] ?? [];
       if (!allowed.includes(input.status)) {
         throw new BadRequestException(
           `Cannot change Case File status from ${caseFile.status} to ${input.status}.`,
         );
+      }
+      if (input.status !== CaseFileStatus.IN_PROGRESS && input.status !== CaseFileStatus.COMPLETED) {
+        throw new BadRequestException('Case File status must be In Progress or Completed.');
       }
 
       this.assertCaseFileStatusPermission(input.status, scope);
