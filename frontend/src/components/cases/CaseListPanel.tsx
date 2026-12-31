@@ -290,7 +290,7 @@ export function CaseListPanel({
     },
     {
       key: 'dates',
-      header: t('ဖွင့်ချိန် / သတ်မှတ်ရက်'),
+      header: t('ဖွင့်ချိန်'),
       dataLabel: t('ရက်စွဲ'),
       width: '16%',
       render: (row) => (
