@@ -838,10 +838,6 @@ export class CaseManagementService {
       const scope = await this.resolveScope(actor, manager);
       this.assertRoutineMutationRole(scope);
       this.assertCanManageCases(scope);
-      if (input.status === CaseStatus.CANCELLED && scope.roleCode !== OFFICER) {
-        throw new ForbiddenException('Only an Officer may directly cancel a Case.');
-      }
-
       const caseRecord = await this.getCaseForMutation(manager, input.caseId);
       this.assertCaseDepartmentWriteScope(caseRecord, scope);
       this.assertCaseMutable(caseRecord);
@@ -1158,6 +1154,9 @@ export class CaseManagementService {
       const scope = await this.resolveScope(actor, manager);
       this.assertRoutineMutationRole(scope);
       this.assertCanManageCases(scope);
+      if (input.status === CaseStatus.CANCELLED && scope.roleCode !== OFFICER) {
+        throw new ForbiddenException('Only an Officer may directly cancel a Case.');
+      }
 
       const caseRecord = await this.getCaseForMutation(manager, input.caseId);
       this.assertCaseWriteScope(caseRecord, scope);
