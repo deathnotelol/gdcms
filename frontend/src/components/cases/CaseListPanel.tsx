@@ -29,6 +29,8 @@ import {
   CreateCaseFileDialog,
   UnassignCaseDialog,
   UpdateCaseDialog,
+  RequestCaseCancellationDialog,
+  ReviewCaseCancellationRequestsDialog,
 } from './CaseForms';
 import { CaseFileInlinePanel } from './CaseFileInlinePanel';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
@@ -117,7 +119,7 @@ export function CaseListPanel({
   const [caseFileReloads, setCaseFileReloads] = useState<
     Record<number, number>
   >({});
-  const [createCaseFor, setCreateCaseFor] = useState<CaseRecord | null>(null);
+  const [createCaseFor, setCreateCaseFor] = useState<CaseRecord | null>(null);\n  const [cancellationCase, setCancellationCase] = useState<CaseRecord | null>(null);\n  const [reviewCancellationsOpen, setReviewCancellationsOpen] = useState(false);
 
   const manager = canManageCases(roleCode);
   const editor = canEditCases(roleCode);
@@ -328,6 +330,15 @@ export function CaseListPanel({
             });
         }
 
+        if (roleCode === 'staff' && Number(row.assigned_to_id) === Number(userId)) {
+          actions.push({
+            label: t('ပယ်ဖျက်ရန် တောင်းဆို'),
+            icon: 'x-circle',
+            onClick: () => setCancellationCase(row),
+            disabled: !mutable,
+          });
+        }
+
         if (manager) {
           actions.push(
             {
@@ -434,6 +445,17 @@ export function CaseListPanel({
         open={Boolean(statusChanging)}
         record={statusChanging}
         onClose={() => setStatusChanging(null)}
+        onChanged={refreshAll}
+      />
+      <RequestCaseCancellationDialog
+        open={Boolean(cancellationCase)}
+        record={cancellationCase}
+        onClose={() => setCancellationCase(null)}
+        onChanged={refreshAll}
+      />
+      <ReviewCaseCancellationRequestsDialog
+        open={reviewCancellationsOpen}
+        onClose={() => setReviewCancellationsOpen(false)}
         onChanged={refreshAll}
       />
       <CreateCaseFileDialog
