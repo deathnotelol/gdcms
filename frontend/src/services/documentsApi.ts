@@ -298,6 +298,50 @@ export const incomingLettersApi = {
 /* Documents                                                                  */
 /* -------------------------------------------------------------------------- */
 
+export interface CrossSectionAccessRequest {
+  id: number;
+  document_id: number;
+  department_id: number;
+  owner_section_id: number;
+  requester_section_id: number;
+  requested_by: number;
+  status: 'pending' | 'approved' | 'rejected' | 'revoked';
+  requested_days: number;
+  reason: string;
+  reviewed_by: number | null;
+  reviewed_at: string | null;
+  decision_reason: string | null;
+  expires_at: string | null;
+  renewal_of_id: number | null;
+  revoked_at: string | null;
+  revocation_reason: string | null;
+  created_at: string;
+  document?: { id: number; document_number: string; title: string; classification: string };
+  ownerSection?: { id: number; name: string };
+  requesterSection?: { id: number; name: string };
+}
+
+export const crossSectionDocumentAccessApi = {
+  list(): Promise<CrossSectionAccessRequest[]> {
+    return apiRequest<CrossSectionAccessRequest[]>('/documents/access-requests');
+  },
+  request(documentId: number, reason: string): Promise<CrossSectionAccessRequest> {
+    return apiRequest<CrossSectionAccessRequest>(`/documents/${documentId}/access-requests`, { method: 'POST', body: { reason } });
+  },
+  approve(requestId: number, duration_days: number, reason: string): Promise<CrossSectionAccessRequest> {
+    return apiRequest<CrossSectionAccessRequest>(`/documents/access-requests/${requestId}/approve`, { method: 'PATCH', body: { duration_days, reason } });
+  },
+  reject(requestId: number, reason: string): Promise<CrossSectionAccessRequest> {
+    return apiRequest<CrossSectionAccessRequest>(`/documents/access-requests/${requestId}/reject`, { method: 'PATCH', body: { reason } });
+  },
+  renew(requestId: number, reason: string): Promise<CrossSectionAccessRequest> {
+    return apiRequest<CrossSectionAccessRequest>(`/documents/access-requests/${requestId}/renew`, { method: 'PATCH', body: { reason } });
+  },
+  revoke(requestId: number, reason: string): Promise<CrossSectionAccessRequest> {
+    return apiRequest<CrossSectionAccessRequest>(`/documents/access-requests/${requestId}/revoke`, { method: 'PATCH', body: { reason } });
+  },
+};
+
 export const documentsApi = {
   /** GET /api/documents — scope-filtered document ledger. */
   list(
