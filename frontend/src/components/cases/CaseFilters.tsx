@@ -27,7 +27,6 @@ import {
 import { caseTypesApi } from '../../services/caseManagementApi';
 import type {
   CaseListQuery,
-  CasePriority,
   CaseStatus,
   CaseTypeResponseDto,
 } from '../../types/case-management';
