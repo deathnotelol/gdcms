@@ -47,11 +47,11 @@ export class CasesController {
       {
         title: dto.title,
         description: dto.description,
-          caseTypeId: dto.case_type_id,
+        caseTypeId: dto.case_type_id,
         departmentId: dto.department_id,
         sectionId: dto.section_id,
         assigneeId: dto.assignee_id,
-            notes: dto.notes,
+        notes: dto.notes,
       },
       req.user,
     );
@@ -128,8 +128,8 @@ export class CasesController {
       {
         title: dto.title,
         description: dto.description,
-          caseTypeId: dto.case_type_id,
-            notes: dto.notes,
+        caseTypeId: dto.case_type_id,
+        notes: dto.notes,
       },
       req.user,
     );
