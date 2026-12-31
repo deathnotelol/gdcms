@@ -56,7 +56,6 @@ import {
   canManageCaseFileWorkflow,
   caseFileStatusLabel,
   caseSectionLabel,
-  caseSummaryLabel,
   generatedFileNumberLabel,
 } from '../../lib/case-management';
 import {
@@ -494,13 +493,13 @@ export function CaseFileListPanel({
           primary={
             <button
               type="button"
-              className="record-link"
+              className="record-link case-file-list-title"
               onClick={() => navigate(`/case-files/${row.id}`)}
             >
-              {generatedFileNumberLabel(row.file_number, row.file_reference)}
+              {row.file_name}
             </button>
           }
-          secondary={row.file_name}
+          secondary={generatedFileNumberLabel(row.file_number, row.file_reference)}
         />
       ),
     },
@@ -519,10 +518,10 @@ export function CaseFileListPanel({
                 onClick={() => navigate(`/cases/${row.case_id}`)}
                 title={t('မိဘအမှု အသေးစိတ်ကို ကြည့်ရန်')}
               >
-                {caseSummaryLabel(row.case)}
+                {row.case.title}
               </button>
             ) : (
-              caseSummaryLabel(row.case)
+              row.case.title
             )
           }
           secondary={row.case ? <CaseStatusBadge status={row.case.status} /> : null}
