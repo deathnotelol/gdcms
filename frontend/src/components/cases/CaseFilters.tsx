@@ -233,18 +233,18 @@ export function CaseFilters({
         search={
           <div className="case-search-fields">
             <SearchField
-              id="case-filter-case-number"
-              label={t('အမှုနံပါတ်')}
-              value={filters.case_number ?? ''}
-              placeholder={COPY.caseNumber}
-              onChange={(value) => onChange({ case_number: value, page: 1 })}
-            />
-            <SearchField
               id="case-filter-title"
               label={t('အမှုအကြောင်းအရာ')}
               value={filters.title ?? ''}
               placeholder={t('အမှုအကြောင်းအရာ ရိုက်ထည့်ပါ')}
               onChange={(value) => onChange({ title: value, page: 1 })}
+            />
+            <SearchField
+              id="case-filter-case-number"
+              label={t('အမှုနံပါတ်')}
+              value={filters.case_number ?? ''}
+              placeholder={COPY.caseNumber}
+              onChange={(value) => onChange({ case_number: value, page: 1 })}
             />
           </div>
         }
