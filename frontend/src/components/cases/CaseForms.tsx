@@ -51,6 +51,7 @@ import {
 import { caseLabel } from '../../lib/step6';
 import type {
   CaseFileRecord,
+  CaseCancellationRequest,
   CaseFileStatus,
   CasePriority,
   CaseRecord,
@@ -1241,6 +1242,107 @@ export function ChangeCaseStatusDialog({
           reasonHint={target ? caseTransitionHint(target) : undefined}
         />
       </form>
+    </Modal>
+  );
+}
+
+export function RequestCaseCancellationDialog({
+  open, record, onClose, onChanged,
+}: {
+  open: boolean;
+  record: CaseRecord | null;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [reason, setReason] = useState('');
+  const { busy, error, run } = useAction();
+  useEffect(() => { if (open) setReason(''); }, [open, record]);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!record || !reason.trim()) return;
+    const result = await run(
+      () => casesApi.requestCancellation(record.id, reason.trim()),
+      { title: t('Cancel Request တင်ပြီးပါပြီ') },
+    );
+    if (result) { onChanged(); onClose(); }
+  }
+  return (
+    <Modal open={open && Boolean(record)} onClose={onClose}
+      title={record ? t('အမှု {p0} ပယ်ဖျက်ရန် တောင်းဆိုခြင်း', { p0: record.case_number }) : t('Cancel Request')}
+      footer={<FormFooter busy={busy} onCancel={onClose} submitLabel={t('တောင်းဆိုရန်')} />}>
+      <form className="form-grid" onSubmit={submit}>
+        <FormAlert>{error}</FormAlert>
+        <Alert variant="info" title={t('Officer အတည်ပြုချက် လိုအပ်ပါသည်')}>
+          {t('Officer က အတည်ပြုမှသာ အမှုကို ပယ်ဖျက်မည်ဖြစ်ပြီး ဆုံးဖြတ်ချက်မချမချင်း လက်ရှိအခြေအနေ မပြောင်းပါ။')}
+        </Alert>
+        <Field label={COPY.reason} htmlFor="case-cancellation-reason" required>
+          <textarea id="case-cancellation-reason" value={reason} maxLength={500}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder={t('ပယ်ဖျက်လိုသည့် အကြောင်းပြချက်ကို ရေးပါ')} />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+export function ReviewCaseCancellationRequestsDialog({
+  open, onClose, onChanged,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [requests, setRequests] = useState<CaseCancellationRequest[]>([]);
+  const [reasonById, setReasonById] = useState<Record<number, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { busy, run } = useAction();
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setLoading(true); setError(null);
+    casesApi.cancellationRequests(controller.signal)
+      .then(setRequests)
+      .catch(() => { if (!controller.signal.aborted) setError(t('Cancel Request စာရင်း မရနိုင်ပါ')); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [open]);
+  async function decide(item: CaseCancellationRequest, decision: 'approved' | 'rejected') {
+    const reason = reasonById[item.id]?.trim();
+    if (!reason) { setError(t('ဆုံးဖြတ်ချက်အကြောင်းပြချက် ဖြည့်ပါ')); return; }
+    const result = await run(
+      () => casesApi.reviewCancellationRequest(item.id, decision, reason),
+      { title: decision === 'approved' ? t('Cancel Request အတည်ပြုပြီး') : t('Cancel Request ပယ်ချပြီး') },
+    );
+    if (result) {
+      setRequests((current) => current.filter((entry) => entry.id !== item.id));
+      onChanged();
+    }
+  }
+  return (
+    <Modal open={open} onClose={onClose} title={t('Cancel Request များ')}
+      footer={<button type="button" className="button button-secondary" onClick={onClose}>{COPY.close}</button>}>
+      <div className="form-grid">
+        {error ? <FormAlert>{error}</FormAlert> : null}
+        {loading ? <p>{t('တင်နေသည်…')}</p> : null}
+        {!loading && requests.length === 0 ? <Alert variant="info" title={t('Pending Request မရှိပါ')}>{t('စောင့်ဆိုင်းနေသော Cancel Request မရှိပါ။')}</Alert> : null}
+        {requests.map((item) => (
+          <section key={item.id} className="case-cancellation-request">
+            <strong>{t('Case')} #{item.case_id}</strong>
+            <p>{item.reason}</p>
+            <Field label={t('ဆုံးဖြတ်ချက်အကြောင်းပြချက်')} htmlFor={`cancel-decision-${item.id}`} required>
+              <textarea id={`cancel-decision-${item.id}`} value={reasonById[item.id] ?? ''}
+                maxLength={500} onChange={(event) => setReasonById((current) => ({ ...current, [item.id]: event.target.value }))} />
+            </Field>
+            <div className="form-actions">
+              <button type="button" className="button button-secondary" disabled={busy}
+                onClick={() => decide(item, 'rejected')}>{t('ပယ်ချရန်')}</button>
+              <button type="button" className="button button-primary" disabled={busy}
+                onClick={() => decide(item, 'approved')}>{t('အတည်ပြု၍ Cancel လုပ်ရန်')}</button>
+            </div>
+          </section>
+        ))}
+      </div>
     </Modal>
   );
 }
