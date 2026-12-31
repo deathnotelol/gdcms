@@ -446,9 +446,13 @@ export class SubmissionsService {
       if (!document || document.status !== DocumentStatus.ACTIVE) {
         throw new NotFoundException('Active Document not found.');
       }
+      const ownerCaseFile = document.case_file_id !== null
+        ? await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id)
+        : null;
+      const ownerSectionId = ownerCaseFile?.responsible_section_id ?? document.section_id;
       this.access.assertWriteScope({
         department_id: document.department_id,
-        section_id: document.section_id,
+        section_id: ownerSectionId,
         assigned_to_id: document.created_by,
         classification: document.classification,
         created_by: document.created_by,
@@ -507,7 +511,7 @@ export class SubmissionsService {
         case_file_id: document.case_file_id,
         document_id: document.id,
         department_id: document.department_id,
-        section_id: document.section_id,
+        section_id: ownerSectionId,
         created_by: scope.user.id,
         assigned_to_id: null,
         reason: input.reason.trim(),
@@ -1476,9 +1480,13 @@ export class SubmissionsService {
     if (!document || document.status !== DocumentStatus.ACTIVE) {
       throw new NotFoundException('The linked Document is no longer active.');
     }
+    const ownerCaseFile = document.case_file_id !== null
+      ? await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id)
+      : null;
+    const ownerSectionId = ownerCaseFile?.responsible_section_id ?? document.section_id;
     this.access.assertWriteScope({
       department_id: document.department_id,
-      section_id: document.section_id,
+      section_id: ownerSectionId,
       assigned_to_id: document.created_by,
       classification: document.classification,
       created_by: document.created_by,
@@ -1735,10 +1743,14 @@ export class SubmissionsService {
         throw new NotFoundException('Active Document not found.');
       }
 
+      const linkedCaseFile = document.case_file_id !== null
+        ? await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id)
+        : null;
+      const documentOwnerSectionId = linkedCaseFile?.responsible_section_id ?? document.section_id;
       this.access.assertReadScope(
         {
           department_id: document.department_id,
-          section_id: document.section_id,
+          section_id: documentOwnerSectionId,
           assigned_to_id: document.created_by,
           classification: document.classification,
           created_by: document.created_by,
@@ -1770,7 +1782,7 @@ export class SubmissionsService {
         departmentId = document.department_id;
       }
       if (sectionId === null) {
-        sectionId = document.section_id;
+        sectionId = documentOwnerSectionId;
       }
       if (input.classification === undefined) {
         classification = document.classification;
