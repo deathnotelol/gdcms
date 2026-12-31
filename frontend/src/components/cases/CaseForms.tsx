@@ -1328,7 +1328,7 @@ export function ReviewCaseCancellationRequestsDialog({
         {!loading && requests.length === 0 ? <Alert variant="info" title={t('Pending Request မရှိပါ')}>{t('စောင့်ဆိုင်းနေသော Cancel Request မရှိပါ။')}</Alert> : null}
         {requests.map((item) => (
           <section key={item.id} className="case-cancellation-request">
-            <strong>{t('Case')} #{item.case_id}</strong>
+            <strong>{item.case_number || t('အမှု')} — {item.case_title || ''}</strong>
             <p>{item.reason}</p>
             <Field label={t('ဆုံးဖြတ်ချက်အကြောင်းပြချက်')} htmlFor={`cancel-decision-${item.id}`} required>
               <textarea id={`cancel-decision-${item.id}`} value={reasonById[item.id] ?? ''}
