@@ -1321,7 +1321,7 @@ export function ReviewCaseCancellationRequestsDialog({
   }
   return (
     <Modal open={open} onClose={onClose} title={t('Cancel Request များ')}
-      footer={<button type="button" className="button button-secondary" onClick={onClose}>{COPY.close}</button>}>
+      footer={<button type="button" className="button button-secondary" onClick={onClose}>{t('ပိတ်ရန်')}</button>}>
       <div className="form-grid">
         {error ? <FormAlert>{error}</FormAlert> : null}
         {loading ? <p>{t('တင်နေသည်…')}</p> : null}
