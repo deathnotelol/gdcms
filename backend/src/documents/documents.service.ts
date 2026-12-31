@@ -26,6 +26,7 @@ import {
   Step6Scope,
   Step6ScopedResource,
 } from '../document-access/document-access.service';
+import { CrossSectionDocumentAccessService } from '../document-access/cross-section-document-access.service';
 import {
   SENSITIVE_CLASSIFICATIONS,
   SecurityClassification,
@@ -210,6 +211,7 @@ export class DocumentsService {
     private readonly dataSource: DataSource,
     private readonly storage: DocumentStorageService,
     private readonly numberingService: NumberingService,
+    private readonly crossSectionAccess: CrossSectionDocumentAccessService,
     private readonly fortigateMetadata?: FortigateNetworkMetadataService,
   ) {}
 
@@ -853,8 +855,25 @@ export class DocumentsService {
         created_by: version.uploaded_by,
       };
 
-      this.access.assertReadScope(documentResource, scope);
-      this.access.assertReadScope(versionResource, scope);
+      // First enforce Department and classification rules independently of
+      // Section ownership. A cross-Section grant can never bypass Top Secret
+      // or Department boundaries.
+      this.access.assertReadScope({ ...documentResource, section_id: null }, scope);
+      this.access.assertReadScope({ ...versionResource, section_id: null }, scope);
+
+      if (['officer', 'staff'].includes(scope.roleCode)) {
+        const inOwnerSection = scope.sectionId !== null &&
+          Number(scope.sectionId) === Number(ownerSectionId);
+        const assignedToSelf = Number(document.created_by) === Number(scope.user.id);
+        if (!inOwnerSection && !assignedToSelf) {
+          const hasGrant = await this.crossSectionAccess.hasActiveGrant(
+            manager, document.id, scope.user.id, ownerSectionId,
+          );
+          if (!hasGrant) {
+            throw new ForbiddenException('The Document is outside your Section scope and no active Cross-Section access grant exists.');
+          }
+        }
+      }
 
       if (mode === 'download') {
         this.access.assertDownloadClassification(
