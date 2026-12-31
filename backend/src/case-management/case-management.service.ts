@@ -1221,8 +1221,8 @@ export class CaseManagementService {
         .createQueryBuilder('section')
         .setLock('pessimistic_write')
         .where('section.id = :targetSectionId', { targetSectionId })
-        .andWhere('section.departmentId = :departmentId', { departmentId: caseRecord.department_id })
-        .andWhere('section.isActive = :active', { active: true })
+        .andWhere('section.department_id = :departmentId', { departmentId: caseRecord.department_id })
+        .andWhere('section.is_active = :active', { active: true })
         .getOne();
       if (!targetSection) {
         throw new BadRequestException('The target Section must be active and belong to the same Department.');
