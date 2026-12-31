@@ -39,24 +39,27 @@ export class CrossSectionDocumentAccessService {
       .leftJoin('request.ownerSection', 'owner').addSelect(['owner.id','owner.name'])
       .leftJoin('request.requesterSection', 'requesterSection').addSelect(['requesterSection.id','requesterSection.name'])
       .andWhere('request.department_id = :departmentId', { departmentId: scope.departmentId });
-    if (scope.roleCode === STAFF) {
-      qb.andWhere('request.requested_by = :userId', { userId: scope.user.id });
-    } else {
+    if (scope.roleCode === OFFICER) {
       const responsibleAssignment = await this.assignments.createQueryBuilder('assignment')
         .where('assignment.user_id = :userId AND assignment.section_id = :sectionId', { userId: scope.user.id, sectionId: scope.sectionId })
         .andWhere('assignment.end_date IS NULL AND assignment.is_responsible_officer = 1')
         .getOne();
-      if (!responsibleAssignment) return [];
-      qb.andWhere('request.owner_section_id = :sectionId', { sectionId: scope.sectionId });
+      if (responsibleAssignment) {
+        qb.andWhere('(request.requested_by = :userId OR request.owner_section_id = :sectionId)', { userId: scope.user.id, sectionId: scope.sectionId });
+      } else {
+        qb.andWhere('request.requested_by = :userId', { userId: scope.user.id });
+      }
+    } else {
+      qb.andWhere('request.requested_by = :userId', { userId: scope.user.id });
     }
-    return qb.orderBy('request.created_at', 'DESC').addOrderBy('request.id', 'DESC').getMany();
+    const items = await qb.orderBy('request.created_at', 'DESC').addOrderBy('request.id', 'DESC').getMany();
+    return items.map((item) => ({ ...item, is_requester: Number(item.requested_by) === Number(scope.user.id) }));
   }
 
   async requestAccess(actor: Step6Actor, documentId: number, reason: string) {
     return this.dataSource.transaction(async manager => {
       const scope = await this.access.resolveScope(actor, manager);
       this.assertOperationalSectionRole(scope);
-      if (scope.roleCode !== STAFF) throw new ForbiddenException('Only Staff can initiate cross-Section access requests.');
       this.validateReason(reason);
       const document = await this.getDocument(manager, documentId);
       const ownerSectionId = await this.getOwnerSectionId(manager, document);
