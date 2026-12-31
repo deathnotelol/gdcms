@@ -35,12 +35,14 @@ export class CrossSectionDocumentAccessService {
       .leftJoin('request.requesterSection', 'requesterSection').addSelect(['requesterSection.id','requesterSection.name'])
       .andWhere('request.department_id = :departmentId', { departmentId: scope.departmentId })
       .andWhere('document.classification <> :topSecret', { topSecret: SecurityClassification.TOP_SECRET });
+    let canDecideForSection = false;
     if (scope.roleCode === OFFICER) {
       const responsibleAssignment = await this.assignments.createQueryBuilder('assignment')
         .where('assignment.user_id = :userId AND assignment.section_id = :sectionId', { userId: scope.user.id, sectionId: scope.sectionId })
         .andWhere('assignment.end_date IS NULL AND assignment.is_responsible_officer = 1')
         .getOne();
       if (responsibleAssignment) {
+        canDecideForSection = true;
         qb.andWhere('(request.requested_by = :userId OR request.owner_section_id = :sectionId)', { userId: scope.user.id, sectionId: scope.sectionId });
       } else {
         qb.andWhere('request.requested_by = :userId', { userId: scope.user.id });
@@ -49,7 +51,11 @@ export class CrossSectionDocumentAccessService {
       qb.andWhere('request.requested_by = :userId', { userId: scope.user.id });
     }
     const items = await qb.orderBy('request.created_at', 'DESC').addOrderBy('request.id', 'DESC').getMany();
-    return items.map((item) => ({ ...item, is_requester: Number(item.requested_by) === Number(scope.user.id) }));
+    return items.map((item) => ({
+      ...item,
+      is_requester: Number(item.requested_by) === Number(scope.user.id),
+      is_owner_section_request: canDecideForSection && Number(item.owner_section_id) === Number(scope.sectionId),
+    }));
   }
 
   async requestAccess(actor: Step6Actor, documentId: number, reason: string) {
