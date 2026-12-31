@@ -52,6 +52,7 @@ import { caseLabel } from '../../lib/step6';
 import type {
   CaseFileRecord,
   CaseCancellationRequest,
+  CaseFileOperationalStatus,
   CaseFileStatus,
   CasePriority,
   CaseRecord,
@@ -1412,7 +1413,7 @@ const EMPTY_FILE_FORM = {
   fileName: '',
   description: '',
   priority: 'medium' as CasePriority,
-  status: 'in_progress' as CaseFileStatus,
+  status: 'in_progress' as CaseFileOperationalStatus,
   dueDate: '',
   dueDateNotes: '',
   notes: '',
