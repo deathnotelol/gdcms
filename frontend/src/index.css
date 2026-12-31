@@ -1282,6 +1282,13 @@ a {
   letter-spacing: -0.03em;
 }
 
+.case-file-page-title {
+  font-size: clamp(1.65rem, 3.2vw, 2.15rem) !important;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text);
+}
+
 .page-header p {
   max-width: 64ch;
   margin-top: 0.35rem;
