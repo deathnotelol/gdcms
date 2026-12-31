@@ -320,6 +320,28 @@ describe('Case and Case File container scope authorization', () => {
     expect(saved).toHaveLength(0);
   });
 
+  it('uses the Case File Responsible Section for writes, not the parent Case Section', () => {
+    const parentCase = makeCase({ section_id: 99 });
+    const ownedFile = makeCaseFile({ responsible_section_id: 5 });
+
+    expect(() =>
+      service.assertCaseDepartmentWriteScope(parentCase, OFFICER_SCOPE),
+    ).not.toThrow();
+    expect(() =>
+      service.assertCaseFileWriteScope(parentCase, ownedFile, OFFICER_SCOPE),
+    ).not.toThrow();
+    expect(() =>
+      service.assertCaseFileWriteScope(
+        parentCase,
+        makeCaseFile({ responsible_section_id: 99 }),
+        OFFICER_SCOPE,
+      ),
+    ).toThrow(/Responsible Section scope/i);
+    expect(() =>
+      service.assertCaseFileWriteScope(parentCase, ownedFile, ASSISTANT_SECRETARY_SCOPE),
+    ).not.toThrow();
+  });
+
   it('allows only the current Section Officer to transfer a Case File within the same Department', () => {
     const file = makeCaseFile({ responsible_section_id: 5 });
     expect(() =>
