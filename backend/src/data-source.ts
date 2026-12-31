@@ -10,6 +10,7 @@ import { AuditExportLog } from './audit/audit-export-log.entity/audit-export-log
 import { AuditLog } from './audit/audit-log.entity/audit-log.entity';
 import { AuditLogIntegrityCheck } from './audit/audit-log-integrity-check.entity/audit-log-integrity-check.entity';
 import { Case } from './case-management/case.entity/case.entity';
+import { CaseCancellationRequest } from './case-management/case-cancellation-request.entity';
 import { CaseAssignmentHistory } from './case-management/case.entity/case-assignment-history.entity/case-assignment-history.entity';
 import { CaseDueDateHistory } from './case-management/case.entity/case-due-date-history.entity/case-due-date-history.entity';
 import { CaseStatusHistory } from './case-management/case.entity/case-status-history.entity/case-status-history.entity';
@@ -72,6 +73,7 @@ export const AppDataSource = new DataSource({
     AssignmentRequest,
     AssignmentRequestStatusHistory,
     Case,
+    CaseCancellationRequest,
     CaseStatusHistory,
     CaseAssignmentHistory,
     CaseDueDateHistory,
