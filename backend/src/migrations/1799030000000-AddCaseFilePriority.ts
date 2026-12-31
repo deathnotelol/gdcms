@@ -9,7 +9,11 @@ export class AddCaseFilePriority1799030000000 implements MigrationInterface {
         "ALTER TABLE `case_files` ADD `priority` enum('low','medium','high','urgent') NOT NULL DEFAULT 'medium' AFTER `description`",
       );
     }
-    if (!(await queryRunner.hasIndex('case_files', 'idx_case_files_priority_status'))) {
+    const caseFilesTable = await queryRunner.getTable('case_files');
+    const hasPriorityIndex = caseFilesTable?.indices.some(
+      (index) => index.name === 'idx_case_files_priority_status',
+    );
+    if (caseFilesTable && !hasPriorityIndex) {
       await queryRunner.query(
         'CREATE INDEX `idx_case_files_priority_status` ON `case_files` (`priority`, `status`)',
       );
