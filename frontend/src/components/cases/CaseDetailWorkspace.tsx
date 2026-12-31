@@ -23,10 +23,8 @@ import {
   type ToolbarQuery,
 } from './CaseBits';
 import {
-  AssignCaseDialog,
   ChangeCaseStatusDialog,
   CreateCaseFileDialog,
-  UnassignCaseDialog,
   UpdateCaseDialog,
   RequestCaseCancellationDialog,
   ReviewCaseCancellationRequestsDialog,
@@ -135,8 +133,6 @@ export function CaseDetailWorkspace({
       : 'overview';
   const [tab, setTab] = useState<CaseTab>(initialTab);
   const [editOpen, setEditOpen] = useState(false);
-  const [assignOpen, setAssignOpen] = useState(false);
-  const [unassignOpen, setUnassignOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [createFileOpen, setCreateFileOpen] = useState(false);
   const [cancellationOpen, setCancellationOpen] = useState(false);
@@ -235,9 +231,8 @@ export function CaseDetailWorkspace({
 
   const mutable = isCaseMutable(record);
   const canEdit = canEditCases(roleCode) && mutable;
-  const canManageAssignments = manager && mutable;
   const canStatus = manager && transitionTargets(record.status).length > 0;
-  const canRequestCancellation = roleCode === 'staff' && Number(record.assigned_to_id) === Number(userId) && mutable;
+  const canRequestCancellation = roleCode === 'staff' && mutable;
   const canCreateFile =
     canCreateCaseFiles(roleCode) && canMutateCaseFileUnderCase(record.status);
 
@@ -351,25 +346,6 @@ export function CaseDetailWorkspace({
             >
               {COPY.update}
             </button>
-          ) : null}
-          {canManageAssignments ? (
-            <>
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                onClick={() => setAssignOpen(true)}
-              >
-                {t('တာဝန်ခွဲဝေရန်')}
-              </button>
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                onClick={() => setUnassignOpen(true)}
-                disabled={!record.assigned_to_id}
-              >
-                {t('တာဝန်ဖယ်ရှားရန်')}
-              </button>
-            </>
           ) : null}
           {canStatus ? (
             <button
@@ -840,18 +816,6 @@ export function CaseDetailWorkspace({
         record={record}
         onClose={() => setEditOpen(false)}
         onUpdated={refreshAll}
-      />
-      <AssignCaseDialog
-        open={assignOpen}
-        record={record}
-        onClose={() => setAssignOpen(false)}
-        onChanged={refreshAll}
-      />
-      <UnassignCaseDialog
-        open={unassignOpen}
-        record={record}
-        onClose={() => setUnassignOpen(false)}
-        onChanged={refreshAll}
       />
       <ChangeCaseStatusDialog
         open={statusOpen}
