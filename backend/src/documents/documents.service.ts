@@ -857,11 +857,20 @@ export class DocumentsService {
         created_by: version.uploaded_by,
       };
 
-      // First enforce Department and classification rules independently of
-      // Section ownership. A cross-Section grant can never bypass Top Secret
-      // or Department boundaries.
-      this.access.assertReadScope({ ...documentResource, section_id: scope.sectionId }, scope);
-      this.access.assertReadScope({ ...versionResource, section_id: scope.sectionId }, scope);
+      // Classification and Department boundaries are always enforced first.
+      // For Staff/Officers, Section ownership is then evaluated against the
+      // Case File owner. Do not call assertReadScope with the requester's own
+      // Section before checking a grant: that would reject valid cross-Section
+      // grants before they can be considered.
+      this.access.assertViewClassification(
+        scope, document.classification, document.department_id,
+      );
+      this.access.assertViewClassification(
+        scope, version.classification, document.department_id,
+      );
+      if (!this.access.isDepartmentInScope(scope, document.department_id)) {
+        throw new ForbiddenException('The Document is outside your Department scope.');
+      }
 
       if (['officer', 'staff'].includes(scope.roleCode)) {
         const inOwnerSection = scope.sectionId !== null &&
@@ -874,6 +883,11 @@ export class DocumentsService {
             throw new ForbiddenException('The Document is outside your Section scope and no active Cross-Section access grant exists.');
           }
         }
+      } else {
+        // Non-operational oversight roles retain their existing role-specific
+        // read policy; a cross-Section grant is not used to elevate them.
+        this.access.assertReadScope(documentResource, scope);
+        this.access.assertReadScope(versionResource, scope);
       }
 
       if (mode === 'download') {
