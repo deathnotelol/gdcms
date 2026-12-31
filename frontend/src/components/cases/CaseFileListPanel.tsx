@@ -149,7 +149,10 @@ function CaseFileFilters({
     toDate: filters.toDate,
   });
 
-  const statusOptions = optionsFromEntries(Object.entries(CASE_FILE_STATUS_LABELS));
+  const statusOptions = optionsFromEntries([
+    ['in_progress', CASE_FILE_STATUS_LABELS.in_progress],
+    ['completed', CASE_FILE_STATUS_LABELS.completed],
+  ]);
   const priorityOptions = optionsFromEntries(Object.entries(CASE_PRIORITY_LABELS));
   const caseOptions: SearchableSelectOption[] = lookups.cases.map((item) => ({
     value: String(item.id),
