@@ -13,13 +13,13 @@ export const CASE_FILE_METADATA_MUTABLE_STATUSES: readonly CaseFileStatus[] = [C
 export const CASE_FILE_TRANSITIONS: Readonly<
   Record<CaseFileStatus, readonly CaseFileStatus[]>
 > = {
-  [CaseFileStatus.ACTIVE]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
-  [CaseFileStatus.DRAFT]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.ACTIVE]: [],
+  [CaseFileStatus.DRAFT]: [],
   [CaseFileStatus.IN_PROGRESS]: [CaseFileStatus.COMPLETED],
-  [CaseFileStatus.PENDING]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
-  [CaseFileStatus.PENDING_EXTERNAL]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.PENDING]: [],
+  [CaseFileStatus.PENDING_EXTERNAL]: [],
   [CaseFileStatus.COMPLETED]: [],
-  [CaseFileStatus.CLOSED]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
-  [CaseFileStatus.REOPENED]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
-  [CaseFileStatus.ARCHIVED]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.CLOSED]: [],
+  [CaseFileStatus.REOPENED]: [],
+  [CaseFileStatus.ARCHIVED]: [],
 };
