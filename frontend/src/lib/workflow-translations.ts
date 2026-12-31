@@ -964,4 +964,18 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'စီစဉ်ထားသော စွမ်းဆောင်ရည်များ': 'Planned capabilities',
   'နောက်ထပ် စနစ်စွမ်းဆောင်ရည်များ': 'Additional system capabilities',
 
+
+  'တာဝန်ခံဌာနခွဲ': 'Responsible Section',
+  'တာဝန်ခံဌာနခွဲ ပြောင်းရန်': 'Transfer Responsible Section',
+  'တာဝန်ခံဌာနခွဲအသစ်': 'New Responsible Section',
+  'အမှုဖိုင် တာဝန်ခံဌာနခွဲ ပြောင်းရန်': 'Transfer Case File Ownership',
+  'အမှုဖိုင် တာဝန်ခံဌာနခွဲ ပြောင်းလဲပြီး': 'Case File ownership transferred',
+  'ပြောင်းရွှေ့ရသည့် အကြောင်းပြချက်': 'Reason for transfer',
+  'အတည်ပြု ပြောင်းရွှေ့ရန်': 'Confirm transfer',
+  'လုပ်ဆောင်နေသည်…': 'Processing…',
+  'ပိုင်ဆိုင်မှုမှတ်တမ်း': 'Ownership History',
+  'တာဝန်ခံဌာနခွဲ ပြောင်းရွှေ့မှု မှတ်တမ်း မရှိသေးပါ။': 'No ownership transfer history yet.',
+  'ဤအမှုဖိုင်နှင့် ၎င်းအောက်ရှိ Document အားလုံး၏ တာဝန်ခံဌာနခွဲကို တစ်ပြိုင်နက် ပြောင်းလဲမည်ဖြစ်ပြီး မှတ်တမ်းကို မဖျက်နိုင်အောင် သိမ်းဆည်းပါမည်။': 'This transfers the Case File and all linked Documents together. The transfer will be recorded in immutable history.',
+  'ပြောင်းရွှေ့နိုင်သော အသက်ဝင်ဌာနခွဲ မရှိပါ။': 'There are no active Sections available for transfer.',
+  'ဌာနခွဲစာရင်း ရယူ၍ မရပါ။': 'Unable to load Sections.',
 };
