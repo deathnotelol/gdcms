@@ -224,6 +224,7 @@ export function CaseFileDetailDialog({
     if (tab !== 'history' || !record) return;
     const controller = new AbortController();
     setOwnershipHistoryLoading(true);
+    setOwnershipHistory([]);
     setOwnershipHistoryError(null);
     caseFilesApi.ownershipHistory(record.id, controller.signal)
       .then(setOwnershipHistory)
