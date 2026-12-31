@@ -219,11 +219,36 @@ export interface CaseFileDueDateHistory {
   notes: string | null;
 }
 
+export interface CaseFileOwnershipHistory {
+  id: number;
+  from_section_id: number;
+  from_section_name: string;
+  to_section_id: number;
+  to_section_name: string;
+  actor_id: number;
+  actor_name: string;
+  reason: string;
+  created_at: string;
+}
+
+export interface CaseFileTransferTarget {
+  id: number;
+  name: string;
+  code: string;
+}
+
+export interface TransferCaseFileBody {
+  to_section_id: number;
+  reason: string;
+}
+
 /** List items carry an empty status_history array; only detail populates it. */
 export interface CaseFileRecord {
   id: number;
   case_id: number;
   case: SafeCaseSummary | null;
+  responsible_section_id: number | null;
+  responsible_section: SafeCaseSection | null;
   file_reference: string;
   sequence_no: number;
   file_number: string;
