@@ -17,7 +17,6 @@ import {
   type DataTableColumn,
 } from '../ui';
 import {
-  CasePriorityBadge,
   CaseStatusBadge,
   CellStack,
   SafeUserCell,
@@ -61,7 +60,6 @@ const DEFAULT_FILTERS: CaseListQuery = {
   case_number: '',
   title: '',
   status: '',
-  priority: '',
   case_type_id: '',
   numbering_year: '',
   sequence_no: '',
@@ -133,7 +131,6 @@ export function CaseListPanel({
       case_number: filters.case_number,
       title: filters.title,
       status: filters.status,
-      priority: filters.priority,
       case_type_id: filters.case_type_id,
       numbering_year: filters.numbering_year,
       sequence_no: filters.sequence_no,
@@ -149,7 +146,6 @@ export function CaseListPanel({
       filters.case_number,
       filters.title,
       filters.status,
-      filters.priority,
       filters.case_type_id,
       filters.numbering_year,
       filters.sequence_no,
@@ -278,7 +274,6 @@ export function CaseListPanel({
       render: (row) => (
         <div className="cell-badges">
           <CaseStatusBadge status={row.status} />
-          <CasePriorityBadge priority={row.priority} />
         </div>
       ),
     },
@@ -302,11 +297,6 @@ export function CaseListPanel({
       render: (row) => (
         <CellStack
           primary={formatUtcDateTime(row.opened_at)}
-          secondary={
-            row.due_date
-              ? t('သတ်မှတ်ရက် {p0}', { p0: formatUtcDate(row.due_date) })
-              : t('သတ်မှတ်ရက် မရှိပါ')
-          }
         />
       ),
     },
