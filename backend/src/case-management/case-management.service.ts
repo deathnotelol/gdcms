@@ -632,7 +632,6 @@ export class CaseManagementService {
         title: input.title.trim(),
         description: this.normalizeDescription(input.description),
         status: CaseStatus.OPEN,
-        priority: CasePriority.MEDIUM,
         department_id: target.departmentId,
         section_id: target.sectionId,
         created_by: scope.user.id,
@@ -640,8 +639,6 @@ export class CaseManagementService {
         assigned_by_id: target.assigneeId ? scope.user.id : null,
         assigned_at: target.assigneeId ? now : null,
         opened_at: now,
-        due_date: null,
-        due_date_notes: null,
         closed_at: null,
         reopened_at: null,
       });
@@ -2267,7 +2264,6 @@ export class CaseManagementService {
         'fileCase.case_type_id',
         'fileCase.title',
         'fileCase.status',
-        'fileCase.priority',
         'fileCase.department_id',
         'fileCase.section_id',
       ])
@@ -2716,7 +2712,6 @@ export class CaseManagementService {
       title: value.title,
       description: value.description ?? null,
       status: value.status,
-      priority: value.priority,
       department_id: value.department_id,
       section_id: value.section_id ?? null,
       created_by: value.created_by,
@@ -2724,7 +2719,6 @@ export class CaseManagementService {
       assigned_by_id: value.assigned_by_id ?? null,
       assigned_at: value.assigned_at ?? null,
       opened_at: value.opened_at,
-      due_date: value.due_date ?? null,
       closed_at: value.closed_at ?? null,
       reopened_at: value.reopened_at ?? null,
     };
