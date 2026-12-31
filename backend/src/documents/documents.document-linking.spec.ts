@@ -160,6 +160,7 @@ describe('BD-5 document linking Case status policy', () => {
       getCaseForDocumentLinking: jest.fn(),
       getActiveCase: jest.fn(),
       assertReadScope: jest.fn(),
+      isDepartmentInScope: jest.fn(() => true),
       validateRoutingTarget: jest.fn(async () => ({
         departmentId: 1,
         sectionId: 2,
@@ -221,8 +222,10 @@ describe('BD-5 document linking Case status policy', () => {
       assertOperational: jest.fn(),
       assertDescription: jest.fn(),
       assertWriteScope: jest.fn(),
+      isDepartmentInScope: jest.fn(() => true),
     };
     const service = makeDocumentsService(access);
+    jest.spyOn(service as any, 'getCaseFileOwnerSectionId').mockResolvedValue(2);
     const manager = {};
     (service as any).dataSource = {
       transaction: (work: (value: any) => Promise<any>) => work(manager),
