@@ -80,7 +80,7 @@ export class CrossSectionDocumentAccessService {
         renewal_of_id: null, revoked_by: null, revoked_at: null, revocation_reason: null,
       });
       const saved = await manager.save(request);
-      await this.notifyOwnerOfficers(manager, ownerSectionId, saved.id, 'cross_section_access_requested', 'Document access request', 'A Staff member requested access to a Document in your Section.');
+      await this.notifyOwnerOfficers(manager, ownerSectionId, saved.id, 'cross_section_access_requested', 'Document access request', 'A Staff or Officer requested access to a Document in your Section.');
       await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_REQUESTED', entity_type: 'cross_section_document_access_request', entity_id: saved.id, description: 'Cross-Section Document access requested.', old_values: null, new_values: this.snapshot(saved) }, manager);
       return saved;
     });
@@ -134,7 +134,7 @@ export class CrossSectionDocumentAccessService {
         expires_at: null, renewal_of_id: original.id, revoked_by: null, revoked_at: null, revocation_reason: null,
       });
       const saved = await manager.save(renewal);
-      await this.notifyOwnerOfficers(manager, original.owner_section_id, saved.id, 'cross_section_access_renewal_requested', 'Document access renewal', 'A Staff member requested to renew Document access.');
+      await this.notifyOwnerOfficers(manager, original.owner_section_id, saved.id, 'cross_section_access_renewal_requested', 'Document access renewal', 'A Staff or Officer requested to renew Document access.');
       await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_RENEWAL_REQUESTED', entity_type: 'cross_section_document_access_request', entity_id: saved.id, description: 'Cross-Section access renewal requested.', old_values: null, new_values: this.snapshot(saved) }, manager);
       return saved;
     });
