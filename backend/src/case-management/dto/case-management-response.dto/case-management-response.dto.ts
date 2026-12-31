@@ -106,7 +106,6 @@ export interface CaseResponseDto {
   title: string;
   description: string | null;
   status: CaseStatus;
-  priority: CasePriority;
   department_id: number;
   department: SafeCaseDepartmentDto | null;
   section_id: number | null;
