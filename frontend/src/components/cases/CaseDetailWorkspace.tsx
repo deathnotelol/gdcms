@@ -107,7 +107,6 @@ function DetailSection({
 export function CaseDetailWorkspace({
   caseId,
   roleCode,
-  userId,
   version = 0,
   reloadSignal = 0,
   variant = 'page',
