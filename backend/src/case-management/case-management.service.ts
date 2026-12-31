@@ -1013,7 +1013,7 @@ export class CaseManagementService {
       const saved = await requests.save(request);
       if (caseRecord.section_id) {
         const officers = await manager.query(
-          'SELECT usa.user_id FROM user_section_assignments usa INNER JOIN users u ON u.id = usa.user_id INNER JOIN roles r ON r.id = u.role_id WHERE usa.section_id = ? AND usa.is_active = 1 AND usa.is_responsible_officer = 1 AND u.is_active = 1 AND r.code = ?',
+          'SELECT usa.user_id FROM user_section_assignments usa INNER JOIN users u ON u.id = usa.user_id INNER JOIN roles r ON r.id = u.role_id WHERE usa.section_id = ? AND usa.end_date IS NULL AND usa.is_responsible_officer = 1 AND u.is_active = 1 AND r.code = ?',
           [caseRecord.section_id, OFFICER],
         );
         const notified = new Set<number>();
