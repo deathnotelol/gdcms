@@ -34,6 +34,7 @@ import {
   CASE_FILE_STATUS_LABELS,
   CASE_PRIORITY_LABELS,
   CASE_STATUS_LABELS,
+  canCreateCases,
   canManageCaseTypes,
   canMutateCaseFileUnderCase,
   caseFileWorkflowTargets,
@@ -213,15 +214,16 @@ export function CreateCaseDialog({
   const { session } = useAuth();
   const roleCode = session?.user.roleCode ?? null;
   const isOfficer = roleCode === 'officer';
+  const isStaff = roleCode === 'staff';
   const isAssistantSecretary = roleCode === 'assistant_secretary';
-  const scopedRole = isOfficer || isAssistantSecretary;
+  const scopedRole = isOfficer || isStaff || isAssistantSecretary;
   const authority = useCaseCreationAuthority(open, roleCode);
   const canOpenCaseTypes = canManageCaseTypes(roleCode);
 
   const selectedDepartmentId = numeric(form.departmentId) ?? null;
   const selectedSectionId = numeric(form.sectionId) ?? null;
   const assigneeOptions = useEligibleCaseAssignees(
-    open,
+    open && !isStaff,
     selectedSectionId,
     selectedDepartmentId,
   );
@@ -238,7 +240,7 @@ export function CreateCaseDialog({
       return;
     }
 
-    if (isOfficer) {
+    if (isOfficer || isStaff) {
       if (!authority.sectionId || !authority.departmentId) {
         return;
       }
@@ -276,6 +278,7 @@ export function CreateCaseDialog({
     authority.sectionId,
     isAssistantSecretary,
     isOfficer,
+    isStaff,
   ]);
 
   useEffect(() => {
@@ -414,8 +417,9 @@ export function CreateCaseDialog({
     }
 
     const departmentId = scopedRole ? authority.departmentId : numeric(form.departmentId);
-    const sectionId = isOfficer ? authority.sectionId : numeric(form.sectionId);
-    const assigneeId = assigneeReady ? numeric(form.assigneeId) : undefined;
+    const sectionId = isOfficer || isStaff ? authority.sectionId : numeric(form.sectionId);
+    // Staff-created Cases are automatically assigned to their creator by the server.
+    const assigneeId = !isStaff && assigneeReady ? numeric(form.assigneeId) : undefined;
 
     const result = await run(
       () =>
@@ -483,7 +487,7 @@ export function CreateCaseDialog({
                 // Type. Clear Section-dependent state for Assistant
                 // Secretaries; Officers keep their locked Section.
                 patch('assigneeId', '');
-                if (!isOfficer) {
+                if (!isOfficer && !isStaff) {
                   patch('sectionId', '');
                 }
               } else if (selected) {
@@ -590,12 +594,12 @@ export function CreateCaseDialog({
           label={t('ဌာနခွဲ')}
           htmlFor="case-create-section"
           hint={
-            isOfficer
+            isOfficer || isStaff
               ? t('ခွင့်ပြုထားသော ဌာနခွဲသို့ သတ်မှတ်ထားပါသည်။')
               : undefined
           }
         >
-          {isOfficer ? (
+          {isOfficer || isStaff ? (
             <input
               id="case-create-section"
               value={authority.section ? sectionDisplayName(authority.section) : ''}
@@ -626,7 +630,7 @@ export function CreateCaseDialog({
             </select>
           )}
         </Field>
-        <Field
+        {!isStaff ? <Field
           label={t('တာဝန်ခံ')}
           htmlFor="case-create-assignee"
           hint={
@@ -652,8 +656,8 @@ export function CreateCaseDialog({
               </option>
             ))}
           </select>
-        </Field>
-        {assigneeOptions.error ? (
+        </Field> : null}
+        {!isStaff && assigneeOptions.error ? (
           <Alert
             variant="warning"
             density="compact"
@@ -1048,7 +1052,7 @@ export function AssignCaseDialog({
             ))}
           </select>
         </Field>
-        {assigneeOptions.error ? (
+        {!isStaff && assigneeOptions.error ? (
           <Alert
             variant="warning"
             density="compact"
