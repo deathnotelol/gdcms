@@ -1269,10 +1269,11 @@ export class DocumentsService {
         'Document access requires a linked Case File owner.',
       );
     }
-    const caseFile = await manager.getRepository(CaseFile).findOne({
-      where: { id: caseFileId },
-      select: ['id', 'responsible_section_id'],
-    });
+    const caseFile = await manager.getRepository(CaseFile).createQueryBuilder('caseFile')
+      .setLock('pessimistic_read')
+      .select(['caseFile.id', 'caseFile.responsible_section_id'])
+      .where('caseFile.id = :caseFileId', { caseFileId })
+      .getOne();
     if (!caseFile || !caseFile.responsible_section_id) {
       throw new ForbiddenException(
         'The linked Case File has no Responsible Section.',
