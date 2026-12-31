@@ -157,6 +157,7 @@ function buildHarness() {
     dataSource,
     storage,
     {} as any,
+    {} as any,
   );
 
   return { service, access, auditService, storage, dataSource };
