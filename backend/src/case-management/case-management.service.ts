@@ -1626,13 +1626,10 @@ export class CaseManagementService {
       caseFile.status = input.status;
       caseFile.updated_by = scope.user.id;
 
-      if (input.status === CaseFileStatus.ARCHIVED) {
-        caseFile.archived_by = scope.user.id;
-        caseFile.archived_at = new Date();
-      } else {
-        caseFile.archived_by = null;
-        caseFile.archived_at = null;
-      }
+      // Archive is no longer an operational Case File status.
+      // Keep legacy archive metadata empty for the two-state lifecycle.
+      caseFile.archived_by = null;
+      caseFile.archived_at = null;
 
       const saved = await manager.save(CaseFile, caseFile);
 
@@ -1646,12 +1643,7 @@ export class CaseManagementService {
         input.notes,
       );
 
-      const auditAction =
-        input.status === CaseFileStatus.ARCHIVED
-          ? 'CASE_FILE_ARCHIVED'
-          : input.status === CaseFileStatus.ACTIVE
-            ? 'CASE_FILE_RESTORED'
-            : 'CASE_FILE_STATUS_CHANGED';
+      const auditAction = 'CASE_FILE_STATUS_CHANGED';
 
       await this.auditService.create(
         {
