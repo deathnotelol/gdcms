@@ -131,6 +131,8 @@ export class CrossSectionDocumentAccessService {
       const original = await this.getRequest(manager, requestId);
       if (Number(original.requested_by) !== Number(scope.user.id) || Number(original.requester_section_id) !== Number(scope.sectionId)) throw new ForbiddenException('Only the original requester may renew this access.');
       if (original.status !== CrossSectionAccessStatus.APPROVED || !original.expires_at || original.expires_at.getTime() <= Date.now()) throw new BadRequestException('Only active access can be renewed before expiry.');
+      const originalDocument = await this.getDocument(manager, original.document_id);
+      if (await this.getOwnerSectionId(manager, originalDocument) !== Number(original.owner_section_id)) throw new ConflictException('The Document owner Section changed; request access again from the current owner Section.');
       const pending = await manager.getRepository(CrossSectionDocumentAccessRequest).findOne({ where: { renewal_of_id: original.id, status: CrossSectionAccessStatus.PENDING } });
       if (pending) throw new ConflictException('A renewal request is already pending.');
       const renewal = manager.create(CrossSectionDocumentAccessRequest, {
@@ -188,6 +190,8 @@ export class CrossSectionDocumentAccessService {
       const request = await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder('request').setLock('pessimistic_write').where('request.id = :requestId', { requestId }).getOne();
       if (!request) throw new NotFoundException('Access request not found.');
       if (Number(request.owner_section_id) !== Number(scope.sectionId)) throw new ForbiddenException('Only the owner Section Officer may decide this request.');
+      const document = await this.getDocument(manager, request.document_id);
+      if (await this.getOwnerSectionId(manager, document) !== Number(request.owner_section_id)) throw new ConflictException('The Document owner Section changed; this request is no longer valid.');
       if (request.status !== CrossSectionAccessStatus.PENDING) throw new ConflictException('This request is no longer pending.');
       return operation(manager, scope, request);
     });
