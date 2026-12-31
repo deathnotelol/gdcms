@@ -1433,8 +1433,6 @@ export function CreateCaseFileDialog({
   onCreated: () => void;
 }) {
   const toast = useToast();
-  const { hasRole } = useAuth();
-  const canCreateCompleted = hasRole('officer', 'assistant_secretary');
   const [form, setForm] = useState(EMPTY_FILE_FORM);
   const [step, setStep] = useState<1 | 2>(1);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -1766,9 +1764,7 @@ export function CreateCaseFileDialog({
                   required
                 >
                   <option value="in_progress">{CASE_FILE_STATUS_LABELS.in_progress}</option>
-                  {canCreateCompleted ? (
-                    <option value="completed">{CASE_FILE_STATUS_LABELS.completed}</option>
-                  ) : null}
+                  <option value="completed">{CASE_FILE_STATUS_LABELS.completed}</option>
                 </select>
               </Field>
               <Field label={t("ဦးစားပေး")} htmlFor="file-create-priority">
