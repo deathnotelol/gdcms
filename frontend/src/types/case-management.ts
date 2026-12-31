@@ -279,13 +279,10 @@ export interface CaseFileRecord {
 export interface CreateCaseBody {
   title: string;
   description?: string;
-  priority?: CasePriority;
   case_type_id: number;
   department_id?: number;
   section_id?: number;
   assignee_id?: number;
-  due_date?: string;
-  due_date_notes?: string;
   notes?: string;
 }
 
@@ -311,9 +308,6 @@ export interface CaseTypeStatusBody {
 export interface UpdateCaseBody {
   title?: string;
   description?: string;
-  priority?: CasePriority;
-  due_date?: string | null;
-  due_date_notes?: string;
   notes?: string;
 }
 
