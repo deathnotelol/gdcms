@@ -8,6 +8,7 @@ import {
   Post,
   Query,
   Req,
+  Body,
   UseGuards,
 } from '@nestjs/common';
 
@@ -21,6 +22,7 @@ import { CaseFileQueryDto } from './dto/case-file-query.dto/case-file-query.dto'
 import { ChangeCaseFileStatusDto } from './dto/change-case-file-status.dto/change-case-file-status.dto';
 import { CreateCaseFileDto } from './dto/create-case-file.dto/create-case-file.dto';
 import { UpdateCaseFileDto } from './dto/update-case-file.dto/update-case-file.dto';
+import { TransferCaseFileDto } from './dto/transfer-case-file.dto/transfer-case-file.dto';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
@@ -112,6 +114,21 @@ export class CaseFilesController {
         dueDateNotes: dto.due_date_notes,
         notes: dto.notes,
       },
+      req.user,
+    );
+  }
+
+  // POST /api/case-files/:id/transfer
+  @Post(':id/transfer')
+  transferOwnership(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: TransferCaseFileDto,
+  ) {
+    return this.caseManagementService.transferCaseFileOwnership(
+      id,
+      dto.to_section_id,
+      dto.reason,
       req.user,
     );
   }
