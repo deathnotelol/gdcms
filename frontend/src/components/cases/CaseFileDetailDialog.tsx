@@ -28,6 +28,7 @@ import {
   UpdateCaseFileDialog,
 } from './CaseForms';
 import { CaseFileDocumentUploadDialog } from './CaseFileDocumentUploadDialog';
+import { CaseFileTransferDialog } from './CaseFileTransferDialog';
 import { CaseFileDocumentsPanel } from './CaseFileDocumentsPanel';
 import { RecordContextTrail } from '../workflow/WorkflowTrail';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
@@ -50,12 +51,13 @@ import {
 } from '../../services/caseManagementApi';
 import type {
   CaseFileDueDateHistory,
+  CaseFileOwnershipHistory,
   CaseFileRecord,
   CaseFileStatus,
 } from '../../types/case-management';
 import type { QueryParams } from '../../types/api';
 
-type FileTab = 'overview' | 'documents' | 'history' | 'dueDates';
+type FileTab = 'overview' | 'documents' | 'history' | 'dueDates' | 'ownership';
 
 type DetailContainerProps = {
   pageMode: boolean;
@@ -142,7 +144,8 @@ export function CaseFileDetailDialog({
     pageMode &&
     (requestedTab === 'documents' ||
       requestedTab === 'history' ||
-      requestedTab === 'dueDates')
+      requestedTab === 'dueDates' ||
+      requestedTab === 'ownership')
       ? requestedTab
       : 'overview';
   const [tab, setTab] = useState<FileTab>(initialTab);
@@ -152,6 +155,10 @@ export function CaseFileDetailDialog({
   const [editOpen, setEditOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [documentUploadOpen, setDocumentUploadOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [ownershipHistory, setOwnershipHistory] = useState<CaseFileOwnershipHistory[]>([]);
+  const [ownershipHistoryError, setOwnershipHistoryError] = useState<string | null>(null);
+  const [ownershipHistoryLoading, setOwnershipHistoryLoading] = useState(false);
   const [documentReload, setDocumentReload] = useState(0);
 
   useEffect(() => {
@@ -163,7 +170,8 @@ export function CaseFileDetailDialog({
       nextValue !== 'overview' &&
       nextValue !== 'documents' &&
       nextValue !== 'history' &&
-      nextValue !== 'dueDates'
+      nextValue !== 'dueDates' &&
+      nextValue !== 'ownership'
     ) {
       return;
     }
@@ -213,6 +221,24 @@ export function CaseFileDetailDialog({
       controller.abort();
     };
   }, [fileId, version, reloadSignal, localVersion]);
+
+  useEffect(() => {
+    if (tab !== 'ownership' || !record) return;
+    const controller = new AbortController();
+    setOwnershipHistoryLoading(true);
+    setOwnershipHistoryError(null);
+    caseFilesApi.ownershipHistory(record.id, controller.signal)
+      .then(setOwnershipHistory)
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) {
+          setOwnershipHistoryError(getErrorMessage(caught));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setOwnershipHistoryLoading(false);
+      });
+    return () => controller.abort();
+  }, [tab, record?.id, localVersion, reloadSignal]);
 
   const historyFetcher = useCallback(
     (query: QueryParams, signal: AbortSignal) =>
@@ -312,6 +338,16 @@ export function CaseFileDetailDialog({
                 >
                   {COPY.update}
                 </button>
+                {roleCode === 'officer' ? (
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    onClick={() => setTransferOpen(true)}
+                    disabled={!record.responsible_section_id}
+                  >
+                    {t('တာဝန်ခံဌာနခွဲ ပြောင်းရန်')}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="button button-primary button-small"
@@ -329,6 +365,7 @@ export function CaseFileDetailDialog({
                 { id: 'documents', label: t("Document များ") },
                 { id: 'history', label: COPY.workflowStatus },
                 { id: 'dueDates', label: COPY.dueDateHistory },
+                { id: 'ownership', label: t('ပိုင်ဆိုင်မှုမှတ်တမ်း') },
               ]}
               active={tab}
               onChange={changeTab}
@@ -429,6 +466,25 @@ export function CaseFileDetailDialog({
               </div>
             ) : null}
 
+            {tab === 'ownership' ? (
+              <div className="case-detail-pane">
+                {ownershipHistoryError ? <ErrorNotice error={ownershipHistoryError} onRetry={() => setLocalVersion((value) => value + 1)} /> : null}
+                {ownershipHistoryLoading ? <TableSkeleton rows={3} columns={3} /> : null}
+                {!ownershipHistoryLoading && !ownershipHistoryError && ownershipHistory.length === 0 ? (
+                  <p>{t('တာဝန်ခံဌာနခွဲ ပြောင်းရွှေ့မှု မှတ်တမ်း မရှိသေးပါ။')}</p>
+                ) : null}
+                <HistoryTimeline
+                  items={ownershipHistory.map((item) => ({
+                    id: item.id,
+                    title: <>{item.from_section_name} {' → '} {item.to_section_name}</>,
+                    meta: item.actor_name,
+                    details: <><strong>{COPY.reason} — </strong>{item.reason}</>,
+                    createdAt: item.created_at,
+                  }))}
+                />
+              </div>
+            ) : null}
+
             {tab === 'dueDates' ? (
               <div className="case-detail-pane">
                 <HistoryToolbar
@@ -495,6 +551,12 @@ export function CaseFileDetailDialog({
         caseFile={record}
         onClose={() => setDocumentUploadOpen(false)}
         onUploaded={() => setDocumentReload((value) => value + 1)}
+      />
+      <CaseFileTransferDialog
+        open={transferOpen}
+        record={record}
+        onClose={() => setTransferOpen(false)}
+        onTransferred={refreshDetail}
       />
     </>
   );
