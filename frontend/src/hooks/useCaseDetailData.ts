@@ -26,21 +26,11 @@ export const CASE_DETAIL_DEFAULT_QUERY: ToolbarQuery = {
 export type CaseDetailSection =
   | 'overview'
   | 'status'
-  | 'assignments'
-  | 'dueDates'
   | 'history'
   | 'files'
   | 'all';
 
 export type CaseDetailList<T> = ReturnType<typeof usePaginatedList<T>>;
-
-function numericFilter(value: string): number | '' {
-  if (!value.trim()) {
-    return '';
-  }
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : '';
-}
 
 /**
  * Shared Case detail loading and list-state logic. Both the route workspace
