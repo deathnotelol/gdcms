@@ -38,6 +38,7 @@ import {
   CASE_FILE_TRANSITIONS,
 } from './case-management.workflow-rules';
 import { Case } from './case.entity/case.entity';
+import { CaseCancellationRequest } from './case-cancellation-request.entity';
 import { CaseAssignmentHistory } from './case.entity/case-assignment-history.entity/case-assignment-history.entity';
 import { CaseDueDateHistory } from './case.entity/case-due-date-history.entity/case-due-date-history.entity';
 import { CaseStatusHistory } from './case.entity/case-status-history.entity/case-status-history.entity';
@@ -976,6 +977,129 @@ export class CaseManagementService {
       );
 
       return this.loadCaseDetail(manager, scope, saved.id);
+    });
+  }
+
+  async createCancellationRequest(
+    caseId: number,
+    reason: string,
+    actor: CaseManagementActor,
+  ): Promise<CaseCancellationRequest> {
+    this.validateReason(reason, 'A cancellation reason is required.');
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      if (scope.roleCode !== STAFF) {
+        throw new ForbiddenException('Only Staff may submit a Case cancellation request.');
+      }
+      const caseRecord = await this.getCaseForMutation(manager, caseId);
+      this.assertCaseWriteScope(caseRecord, scope);
+      this.assertCaseMutable(caseRecord);
+      const requests = manager.getRepository(CaseCancellationRequest);
+      const pending = await requests.findOne({
+        where: { case_id: caseId, status: 'pending' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (pending) {
+        throw new ConflictException('A pending cancellation request already exists for this Case.');
+      }
+      const request = requests.create({
+        case_id: caseId,
+        department_id: caseRecord.department_id,
+        section_id: caseRecord.section_id,
+        requested_by: scope.user.id,
+        reason: reason.trim(),
+        status: 'pending',
+      });
+      const saved = await requests.save(request);
+      await this.auditService.createCritical({
+        user_id: scope.user.id,
+        action: 'CASE_CANCELLATION_REQUESTED',
+        entity_type: CASE_AUDIT_ENTITY,
+        entity_id: caseId,
+        description: 'A Case cancellation request was submitted.',
+        new_values: { request_id: saved.id, reason: saved.reason },
+      }, manager);
+      return saved;
+    });
+  }
+
+  async listCancellationRequests(actor: CaseManagementActor): Promise<CaseCancellationRequest[]> {
+    const scope = await this.resolveScope(actor);
+    if (scope.roleCode !== OFFICER || !scope.sectionId) {
+      throw new ForbiddenException('Only the responsible Section Officer may review cancellation requests.');
+    }
+    return this.caseStatusHistoryRepository.manager
+      .getRepository(CaseCancellationRequest)
+      .createQueryBuilder('request')
+      .where('request.section_id = :sectionId', { sectionId: scope.sectionId })
+      .andWhere('request.status = :status', { status: 'pending' })
+      .orderBy('request.created_at', 'ASC')
+      .getMany();
+  }
+
+  async reviewCancellationRequest(
+    requestId: number,
+    decision: 'approved' | 'rejected',
+    decisionReason: string,
+    actor: CaseManagementActor,
+  ): Promise<CaseCancellationRequest> {
+    this.validateReason(decisionReason, 'A decision reason is required.');
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      if (scope.roleCode !== OFFICER || !scope.sectionId) {
+        throw new ForbiddenException('Only the responsible Section Officer may review cancellation requests.');
+      }
+      const requests = manager.getRepository(CaseCancellationRequest);
+      const request = await requests.createQueryBuilder('request')
+        .setLock('pessimistic_write')
+        .where('request.id = :requestId', { requestId })
+        .getOne();
+      if (!request) throw new NotFoundException('Cancellation request not found.');
+      if (request.status !== 'pending') throw new ConflictException('This cancellation request has already been decided.');
+      if (Number(request.section_id) !== Number(scope.sectionId)) {
+        throw new ForbiddenException('This request belongs to another Section.');
+      }
+      const caseRecord = await this.getCaseForMutation(manager, request.case_id);
+      if (caseRecord.status === CaseStatus.CANCELLED) {
+        throw new ConflictException('This Case is already cancelled.');
+      }
+      if (decision === 'approved') {
+        const allowed = CASE_TRANSITIONS[caseRecord.status] ?? [];
+        if (!allowed.includes(CaseStatus.CANCELLED)) {
+          throw new BadRequestException('This Case cannot be cancelled from its current status.');
+        }
+        const oldStatus = caseRecord.status;
+        const oldValues = this.caseSnapshot(caseRecord);
+        caseRecord.status = CaseStatus.CANCELLED;
+        const savedCase = await manager.save(Case, caseRecord);
+        await this.recordCaseStatusChange(
+          manager, savedCase.id, oldStatus, CaseStatus.CANCELLED,
+          scope.user.id, request.reason, decisionReason.trim(),
+        );
+        await this.auditService.createCritical({
+          user_id: scope.user.id,
+          action: 'CASE_STATUS_CHANGED',
+          entity_type: CASE_AUDIT_ENTITY,
+          entity_id: savedCase.id,
+          description: 'Case cancellation approved and applied.',
+          old_values: oldValues,
+          new_values: this.caseSnapshot(savedCase),
+        }, manager);
+      }
+      request.status = decision;
+      request.reviewed_by = scope.user.id;
+      request.reviewed_at = new Date();
+      request.decision_reason = decisionReason.trim();
+      const saved = await requests.save(request);
+      await this.auditService.createCritical({
+        user_id: scope.user.id,
+        action: decision === 'approved' ? 'CASE_CANCELLATION_APPROVED' : 'CASE_CANCELLATION_REJECTED',
+        entity_type: CASE_AUDIT_ENTITY,
+        entity_id: request.case_id,
+        description: `Case cancellation request ${decision}.`,
+        new_values: { request_id: request.id, decision_reason: request.decision_reason },
+      }, manager);
+      return saved;
     });
   }
 
