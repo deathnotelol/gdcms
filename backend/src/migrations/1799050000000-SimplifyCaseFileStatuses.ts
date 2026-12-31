@@ -19,6 +19,9 @@ export class SimplifyCaseFileStatuses1799050000000
       END
       WHERE status NOT IN ('in_progress', 'completed')
     `);
+    await queryRunner.query(
+      "ALTER TABLE case_files ALTER COLUMN status SET DEFAULT 'in_progress'",
+    );
   }
 
   public async down(_queryRunner: QueryRunner): Promise<void> {
