@@ -153,7 +153,6 @@ export function CaseDetailWorkspace({
     filesQuery,
     setFilesQuery,
     files,
-    lookups,
   } = useCaseDetailData({
     caseId,
     version,
