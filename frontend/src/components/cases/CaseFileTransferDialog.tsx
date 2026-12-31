@@ -82,6 +82,16 @@ export function CaseFileTransferDialog({
     >
       <form id="case-file-transfer-form" className="form-grid" onSubmit={submit}>
         <p>{t('ဤအမှုဖိုင်နှင့် ၎င်းအောက်ရှိ Document အားလုံး၏ တာဝန်ခံဌာနခွဲကို တစ်ပြိုင်နက် ပြောင်းလဲမည်ဖြစ်ပြီး မှတ်တမ်းကို မဖျက်နိုင်အောင် သိမ်းဆည်းပါမည်။')}</p>
+        {record?.responsible_section ? (
+          <p>
+            <strong>{t('လက်ရှိတာဝန်ခံဌာနခွဲ')}:</strong>{' '}
+            {record.responsible_section.name} ({record.responsible_section.code})
+          </p>
+        ) : (
+          <p className="alert alert-warning" role="status">
+            {t('လက်ရှိတာဝန်ခံဌာနခွဲ မသတ်မှတ်ရသေးပါ။ ဤအမှုဖိုင်ကို Transfer မလုပ်နိုင်ပါ။')}
+          </p>
+        )}
         {targetError ? <p className="form-error" role="alert">{targetError}</p> : null}
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <Field label={t('တာဝန်ခံဌာနခွဲအသစ်')} htmlFor="case-file-transfer-target" required>
