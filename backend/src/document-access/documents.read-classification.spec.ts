@@ -441,6 +441,31 @@ describe('DocumentsService read classification (admin vs executive)', () => {
     );
   });
 
+  it('does not allow a cross-Section grant to bypass Top Secret restrictions', async () => {
+    const { service, access, storage, crossSectionAccess } = buildHarness();
+    crossSectionAccess.findActiveGrant.mockResolvedValue({
+      id: 82,
+      reviewed_by: 12,
+      granted_days: 30,
+      expires_at: new Date(Date.now() + 86400000),
+    });
+    jest.spyOn(access, 'resolveScope').mockResolvedValue(OFFICER_SCOPE);
+    jest.spyOn(service as any, 'getDocumentById').mockResolvedValue({
+      ...makeDocument(SecurityClassification.TOP_SECRET),
+      case_file_id: 40,
+    });
+    jest.spyOn(service as any, 'getVersionById').mockResolvedValue(
+      makeVersion(SecurityClassification.TOP_SECRET),
+    );
+    jest.spyOn(service as any, 'getCaseFileOwnerSectionId').mockResolvedValue(8);
+
+    await expect(
+      service.accessFile(OFFICER_ACTOR, 1, null, undefined, 'preview'),
+    ).rejects.toThrow(/not permitted to view top_secret/i);
+    expect(crossSectionAccess.findActiveGrant).not.toHaveBeenCalled();
+    expect(storage.read).not.toHaveBeenCalled();
+  });
+
   it('denies cross-Section preview when no active grant exists', async () => {
     const { service, access, storage, crossSectionAccess } = buildHarness();
     crossSectionAccess.findActiveGrant.mockResolvedValue(null);
