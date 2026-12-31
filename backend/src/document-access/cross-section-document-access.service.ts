@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
+import { CaseFile } from '../case-management/case-file.entity/case-file.entity';
 import { Document } from '../documents/document.entity/document.entity';
 import { Notification } from '../notifications/notification.entity';
 import { Section } from '../sections/section.entity/section.entity';
@@ -214,7 +215,7 @@ export class CrossSectionDocumentAccessService {
   }
   private async getOwnerSectionId(manager: EntityManager, document: Document): Promise<number> {
     if (!document.case_file_id) throw new ForbiddenException('Document has no owning Case File.');
-    const row = await manager.getRepository('case_files').createQueryBuilder('caseFile').select('caseFile.responsible_section_id','section_id').where('caseFile.id = :id',{id:document.case_file_id}).getRawOne();
+    const row = await manager.getRepository(CaseFile).createQueryBuilder('caseFile').select('caseFile.responsible_section_id','section_id').where('caseFile.id = :id',{id:document.case_file_id}).getRawOne();
     const id = Number(row?.section_id);
     if (!Number.isInteger(id) || id < 1) throw new ForbiddenException('Document has no active owner Section.');
     return id;
