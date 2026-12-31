@@ -12,6 +12,7 @@ import {
 } from '../ui';
 import {
   CaseFileStatusBadge,
+  CasePriorityBadge,
   CellStack,
 } from './CaseBits';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
@@ -114,6 +115,7 @@ export function CaseFileInlinePanel({
       render: (row) => (
         <div className="cell-badges">
           <CaseFileStatusBadge status={row.status} />
+          <CasePriorityBadge priority={row.priority} />
         </div>
       ),
     },
