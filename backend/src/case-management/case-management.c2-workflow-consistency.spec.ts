@@ -18,73 +18,18 @@ const ALL_FILE_STATUSES = Object.values(CaseFileStatus);
 
 /** Independent expectation matrix; do not derive it from the service table. */
 const EXPECTED_TRANSITIONS: Record<CaseFileStatus, CaseFileStatus[]> = {
-  [CaseFileStatus.ACTIVE]: [
-    CaseFileStatus.ARCHIVED,
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-  ],
-  [CaseFileStatus.DRAFT]: [
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.IN_PROGRESS]: [
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.PENDING]: [
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.PENDING_EXTERNAL]: [
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.COMPLETED]: [
-    CaseFileStatus.REOPENED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.CLOSED]: [CaseFileStatus.REOPENED, CaseFileStatus.ARCHIVED],
-  [CaseFileStatus.REOPENED]: [
-    CaseFileStatus.DRAFT,
-    CaseFileStatus.IN_PROGRESS,
-    CaseFileStatus.PENDING,
-    CaseFileStatus.PENDING_EXTERNAL,
-    CaseFileStatus.COMPLETED,
-    CaseFileStatus.CLOSED,
-    CaseFileStatus.ARCHIVED,
-  ],
-  [CaseFileStatus.ARCHIVED]: [CaseFileStatus.ACTIVE, CaseFileStatus.REOPENED],
+  [CaseFileStatus.ACTIVE]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.DRAFT]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.IN_PROGRESS]: [CaseFileStatus.COMPLETED],
+  [CaseFileStatus.PENDING]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.PENDING_EXTERNAL]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.COMPLETED]: [],
+  [CaseFileStatus.CLOSED]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.REOPENED]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.ARCHIVED]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
 };
 
-const EXPECTED_METADATA_MUTABLE: CaseFileStatus[] = [
-  CaseFileStatus.ACTIVE,
-  CaseFileStatus.DRAFT,
-  CaseFileStatus.IN_PROGRESS,
-  CaseFileStatus.PENDING,
-  CaseFileStatus.PENDING_EXTERNAL,
-  CaseFileStatus.REOPENED,
-];
+const EXPECTED_METADATA_MUTABLE: CaseFileStatus[] = [CaseFileStatus.IN_PROGRESS];
 
 const OFFICER_ACTOR = {
   userId: 42,
@@ -326,12 +271,7 @@ describe('Case Module C2 workflow consistency', () => {
 
   it('lets Staff reach working-state targets from active and reopened files but not approval targets', async () => {
     scope = STAFF_SCOPE;
-    const workingTargets: CaseFileStatus[] = [
-      CaseFileStatus.DRAFT,
-      CaseFileStatus.IN_PROGRESS,
-      CaseFileStatus.PENDING,
-      CaseFileStatus.PENDING_EXTERNAL,
-    ];
+    const workingTargets: CaseFileStatus[] = [CaseFileStatus.IN_PROGRESS];
 
     for (const from of [CaseFileStatus.ACTIVE, CaseFileStatus.REOPENED]) {
       for (const to of workingTargets) {
@@ -394,7 +334,7 @@ describe('Case Module C2 workflow consistency', () => {
   });
 
   it('enforces creator-or-manager metadata authorization', async () => {
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT, { created_by: 42 });
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS, { created_by: 42 });
     await expect(
       service.updateCaseFile(
         { caseFileId: 12, fileName: 'Staff creator edit.pdf' },
@@ -402,7 +342,7 @@ describe('Case Module C2 workflow consistency', () => {
       ),
     ).resolves.toBeDefined();
 
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT, { created_by: 42 });
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS, { created_by: 42 });
     parentCase = makeCase(CaseStatus.OPEN, { assigned_to_id: 43 });
     scope = OTHER_STAFF_SCOPE;
     await expect(
@@ -412,7 +352,7 @@ describe('Case Module C2 workflow consistency', () => {
       ),
     ).rejects.toThrow('Only the creator or a Case Manager can update this Case File.');
 
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT, { created_by: 99 });
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS, { created_by: 99 });
     scope = { ...OFFICER_SCOPE, roleCode: 'assistant_secretary' };
     await expect(
       service.updateCaseFile(
@@ -546,7 +486,7 @@ describe('Case Module C2 workflow consistency', () => {
     expect(created.file_name).toBe('Evidence.pdf');
     expect(created.file_reference).toBe('GDCMS/2026/000001/02');
     expect(created.file_number).toBe('GDCMS/2026/000001/02');
-    expect(created.status).toBe(CaseFileStatus.DRAFT);
+    expect(created.status).toBe(CaseFileStatus.IN_PROGRESS);
     expect(created).not.toHaveProperty('classification');
     expect(lockCalls).toEqual(['parent:7']);
   });
