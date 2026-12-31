@@ -1082,6 +1082,11 @@ export class CaseManagementService {
     return this.dataSource.transaction(async (manager) => {
       const scope = await this.resolveScope(actor, manager);
       this.assertRoutineMutationRole(scope);
+      if (scope.sectionId === null) {
+        throw new ForbiddenException(
+          'An active Section assignment is required to create a Case File.',
+        );
+      }
 
       const caseRecord = await this.getCaseForMutation(manager, input.caseId);
       this.assertCaseWriteScope(caseRecord, scope);
