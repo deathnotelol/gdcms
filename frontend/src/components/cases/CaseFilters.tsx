@@ -21,9 +21,7 @@ import { getErrorMessage } from '../../lib/api';
 import { validateDateRange } from '../../lib/date';
 import { COPY, t } from '../../lib/i18n';
 import {
-  CASE_PRIORITY_LABELS,
   CASE_STATUS_LABELS,
-  casePriorityLabel,
   caseStatusLabel,
 } from '../../lib/case-management';
 import { caseTypesApi } from '../../services/caseManagementApi';
@@ -118,7 +116,6 @@ export function CaseFilters({
   }, []);
 
   const statusOptions = optionsFromEntries(Object.entries(CASE_STATUS_LABELS));
-  const priorityOptions = optionsFromEntries(Object.entries(CASE_PRIORITY_LABELS));
   const caseTypeOptions: SearchableSelectOption[] = caseTypes.map((caseType) => ({
     value: String(caseType.id),
     label: `${caseType.code} — ${caseType.name}`,
@@ -164,12 +161,6 @@ export function CaseFilters({
       COPY.status,
       filters.status ? caseStatusLabel(filters.status) : '',
       () => onChange({ status: '', page: 1 }),
-    ),
-    filterChip(
-      'priority',
-      t('ဦးစားပေး'),
-      filters.priority ? casePriorityLabel(filters.priority) : '',
-      () => onChange({ priority: '', page: 1 }),
     ),
     filterChip(
       'case_type_id',
@@ -279,20 +270,6 @@ export function CaseFilters({
         }
         advancedFilters={
           <>
-            <Field label={t('ဦးစားပေး')} htmlFor="case-filter-priority">
-              <SearchableSelect
-                id="case-filter-priority"
-                value={filters.priority ?? ''}
-                onChange={(value) =>
-                  onChange({
-                    priority: value as CasePriority | '',
-                    page: 1,
-                  })
-                }
-                options={priorityOptions}
-                placeholder={t('ဦးစားပေး အားလုံး')}
-              />
-            </Field>
 
             <DepartmentPicker
               id="case-filter-department"
