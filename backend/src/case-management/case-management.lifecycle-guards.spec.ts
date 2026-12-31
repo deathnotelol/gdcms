@@ -242,13 +242,13 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
     await service.changeCaseFileStatus(
       {
         caseFileId: 12,
-        status: CaseFileStatus.IN_PROGRESS,
-        reason: 'Work started',
+        status: CaseFileStatus.COMPLETED,
+        reason: 'Work completed',
       },
       OFFICER_ACTOR,
     );
 
-    expect(caseFile.status).toBe(CaseFileStatus.IN_PROGRESS);
+    expect(caseFile.status).toBe(CaseFileStatus.COMPLETED);
     expect(auditActions()).toContain('CASE_FILE_STATUS_CHANGED');
   });
 
@@ -335,7 +335,7 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
       { caseFileId: 12, fileName: 'Revised evidence.pdf' }, STAFF_ACTOR,
     )).resolves.toBeDefined();
     await expect(service.changeCaseFileStatus(
-      { caseFileId: 12, status: CaseFileStatus.IN_PROGRESS, reason: 'Work started' },
+      { caseFileId: 12, status: CaseFileStatus.COMPLETED, reason: 'Work completed' },
       STAFF_ACTOR,
     )).resolves.toBeDefined();
   });
