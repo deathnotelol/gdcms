@@ -232,7 +232,7 @@ export class CrossSectionDocumentAccessService {
   private async notifyOwnerOfficers(manager: EntityManager, sectionId: number, requestId: number, type: string, title: string, message: string) {
     const rows = await manager.getRepository(UserSectionAssignment).createQueryBuilder('assignment').innerJoin('assignment.user','user').innerJoin('user.role','role')
       .select('user.id','user_id').where('assignment.section_id = :sectionId',{sectionId}).andWhere('assignment.end_date IS NULL').andWhere('user.isActive = :active',{active:true}).andWhere('role.code = :officer',{officer:OFFICER}).andWhere('assignment.is_responsible_officer = 1').getRawMany();
-    for (const row of rows) await this.notify(manager, Number(row.user_id), type, title, message, `/documents/access-requests?request=${requestId}`);
+    for (const row of rows) await this.notify(manager, Number(row.user_id), type, title, message, `/documents?access_request=${requestId}`);
   }
   private async notify(manager: EntityManager, userId: number, type: string, title: string, message: string, path: string) {
     await manager.save(Notification, manager.create(Notification, { user_id: userId, event_type: type, title, message, target_path: path, is_read: false, read_at: null }));
