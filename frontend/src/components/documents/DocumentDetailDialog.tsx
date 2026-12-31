@@ -58,6 +58,7 @@ import {
   RenameDocumentDialog,
   UpdateDocumentDialog,
 } from './DocumentForms';
+import { CrossSectionAccessPanel } from './CrossSectionAccessPanel';
 
 const DEFAULT_VERSION_QUERY: DocumentVersionQuery = {
   classification: '',
