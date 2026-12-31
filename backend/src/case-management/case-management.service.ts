@@ -2568,6 +2568,7 @@ export class CaseManagementService {
     return {
       case_file_id: value.id,
       case_id: value.case_id,
+      responsible_section_id: value.responsible_section_id ?? null,
       file_reference: value.file_reference,
       sequence_no: value.sequence_no,
       file_number: value.file_number,
