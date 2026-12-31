@@ -718,7 +718,10 @@ export class CaseManagementService {
     if (
       input.title === undefined &&
       input.description === undefined &&
+      input.priority === undefined &&
       input.caseTypeId === undefined &&
+      input.dueDate === undefined &&
+      input.dueDateNotes === undefined
     ) {
       throw new BadRequestException('At least one Case field is required.');
     }
