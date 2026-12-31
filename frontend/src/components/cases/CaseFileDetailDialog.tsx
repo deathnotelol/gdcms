@@ -57,7 +57,7 @@ import type {
 } from '../../types/case-management';
 import type { QueryParams } from '../../types/api';
 
-type FileTab = 'overview' | 'documents' | 'history' | 'dueDates' | 'ownership';
+type FileTab = 'overview' | 'documents' | 'history' | 'dueDates';
 
 type DetailContainerProps = {
   pageMode: boolean;
@@ -144,8 +144,7 @@ export function CaseFileDetailDialog({
     pageMode &&
     (requestedTab === 'documents' ||
       requestedTab === 'history' ||
-      requestedTab === 'dueDates' ||
-      requestedTab === 'ownership')
+      requestedTab === 'dueDates')
       ? requestedTab
       : 'overview';
   const [tab, setTab] = useState<FileTab>(initialTab);
@@ -170,8 +169,7 @@ export function CaseFileDetailDialog({
       nextValue !== 'overview' &&
       nextValue !== 'documents' &&
       nextValue !== 'history' &&
-      nextValue !== 'dueDates' &&
-      nextValue !== 'ownership'
+      nextValue !== 'dueDates'
     ) {
       return;
     }
@@ -223,7 +221,7 @@ export function CaseFileDetailDialog({
   }, [fileId, version, reloadSignal, localVersion]);
 
   useEffect(() => {
-    if (tab !== 'ownership' || !record) return;
+    if (tab !== 'history' || !record) return;
     const controller = new AbortController();
     setOwnershipHistoryLoading(true);
     setOwnershipHistoryError(null);
@@ -365,7 +363,6 @@ export function CaseFileDetailDialog({
                 { id: 'documents', label: t("Document များ") },
                 { id: 'history', label: COPY.workflowStatus },
                 { id: 'dueDates', label: COPY.dueDateHistory },
-                { id: 'ownership', label: t('ပိုင်ဆိုင်မှုမှတ်တမ်း') },
               ]}
               active={tab}
               onChange={changeTab}
@@ -436,6 +433,21 @@ export function CaseFileDetailDialog({
                   <ErrorNotice error={history.error} onRetry={history.reload} />
                 ) : null}
                 {history.loading ? <TableSkeleton rows={4} columns={3} /> : null}
+                <h3>{t('ပိုင်ဆိုင်မှုမှတ်တမ်း')}</h3>
+                {ownershipHistoryError ? <ErrorNotice error={ownershipHistoryError} onRetry={() => setLocalVersion((value) => value + 1)} /> : null}
+                {ownershipHistoryLoading ? <TableSkeleton rows={2} columns={3} /> : null}
+                {!ownershipHistoryLoading && !ownershipHistoryError && ownershipHistory.length === 0 ? (
+                  <p>{t('တာဝန်ခံဌာနခွဲ ပြောင်းရွှေ့မှု မှတ်တမ်း မရှိသေးပါ။')}</p>
+                ) : null}
+                <HistoryTimeline
+                  items={ownershipHistory.map((item) => ({
+                    id: item.id,
+                    title: <>{item.from_section_name} {' → '} {item.to_section_name}</>,
+                    meta: item.actor_name,
+                    details: <><strong>{COPY.reason} — </strong>{item.reason}</>,
+                    createdAt: item.created_at,
+                  }))}
+                />
                 <HistoryTimeline
                   items={history.data.map((item) => ({
                     id: item.id,
@@ -463,25 +475,6 @@ export function CaseFileDetailDialog({
                     setHistoryQuery((current) => ({ ...current, page }))
                   }
                   disabled={history.loading}
-                />
-              </div>
-            ) : null}
-
-            {tab === 'ownership' ? (
-              <div className="case-detail-pane">
-                {ownershipHistoryError ? <ErrorNotice error={ownershipHistoryError} onRetry={() => setLocalVersion((value) => value + 1)} /> : null}
-                {ownershipHistoryLoading ? <TableSkeleton rows={3} columns={3} /> : null}
-                {!ownershipHistoryLoading && !ownershipHistoryError && ownershipHistory.length === 0 ? (
-                  <p>{t('တာဝန်ခံဌာနခွဲ ပြောင်းရွှေ့မှု မှတ်တမ်း မရှိသေးပါ။')}</p>
-                ) : null}
-                <HistoryTimeline
-                  items={ownershipHistory.map((item) => ({
-                    id: item.id,
-                    title: <>{item.from_section_name} {' → '} {item.to_section_name}</>,
-                    meta: item.actor_name,
-                    details: <><strong>{COPY.reason} — </strong>{item.reason}</>,
-                    createdAt: item.created_at,
-                  }))}
                 />
               </div>
             ) : null}
