@@ -1,0 +1,206 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
+import { AuditService } from '../audit/audit.service';
+import { Document } from '../documents/document.entity/document.entity';
+import { Notification } from '../notifications/notification.entity';
+import { Section } from '../sections/section.entity/section.entity';
+import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
+import { User } from '../users/user.entity';
+import { SecurityClassification } from '../security-classification.enum';
+import { DocumentAccessService, Step6Actor, Step6Scope } from './document-access.service';
+import { CrossSectionAccessStatus, CrossSectionDocumentAccessRequest } from './cross-section-document-access.entity';
+
+const STAFF = 'staff';
+const OFFICER = 'officer';
+const MAX_ACCESS_DAYS = 90;
+
+@Injectable()
+export class CrossSectionDocumentAccessService {
+  constructor(
+    @InjectRepository(CrossSectionDocumentAccessRequest)
+    private readonly requests: Repository<CrossSectionDocumentAccessRequest>,
+    @InjectRepository(Document)
+    private readonly documents: Repository<Document>,
+    @InjectRepository(UserSectionAssignment)
+    private readonly assignments: Repository<UserSectionAssignment>,
+    @InjectRepository(Notification)
+    private readonly notifications: Repository<Notification>,
+    private readonly access: DocumentAccessService,
+    private readonly audit: AuditService,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  async listMine(actor: Step6Actor) {
+    const scope = await this.access.resolveScope(actor);
+    this.assertOperationalSectionRole(scope);
+    return this.requests.createQueryBuilder('request')
+      .leftJoin('request.document', 'document').addSelect(['document.id','document.document_number','document.title','document.classification'])
+      .leftJoin('request.ownerSection', 'owner').addSelect(['owner.id','owner.name'])
+      .leftJoin('request.requesterSection', 'requesterSection').addSelect(['requesterSection.id','requesterSection.name'])
+      .where('(request.requested_by = :userId OR request.owner_section_id = :sectionId)', { userId: scope.user.id, sectionId: scope.sectionId })
+      .andWhere('request.department_id = :departmentId', { departmentId: scope.departmentId })
+      .orderBy('request.created_at', 'DESC').addOrderBy('request.id', 'DESC').getMany();
+  }
+
+  async requestAccess(actor: Step6Actor, documentId: number, reason: string) {
+    return this.dataSource.transaction(async manager => {
+      const scope = await this.access.resolveScope(actor, manager);
+      this.assertOperationalSectionRole(scope);
+      if (scope.roleCode !== STAFF) throw new ForbiddenException('Only Staff can initiate cross-Section access requests.');
+      this.validateReason(reason);
+      const document = await this.getDocument(manager, documentId);
+      const ownerSectionId = await this.getOwnerSectionId(manager, document);
+      if (document.classification === SecurityClassification.TOP_SECRET) throw new ForbiddenException('Top Secret Documents are excluded from cross-Section access.');
+      this.access.assertViewClassification(scope, document.classification, document.department_id);
+      if (Number(document.department_id) !== Number(scope.departmentId)) throw new ForbiddenException('Cross-Section access is limited to your Department.');
+      if (Number(ownerSectionId) === Number(scope.sectionId)) throw new BadRequestException('The Document belongs to your own Section.');
+      const owner = await this.getActiveSection(manager, ownerSectionId);
+      const requesterSection = await this.getActiveSection(manager, Number(scope.sectionId));
+      if (Number(owner.department_id) !== Number(requesterSection.department_id)) throw new ForbiddenException('The Sections must belong to the same Department.');
+      const existing = await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder('request')
+        .where('request.document_id = :documentId AND request.requested_by = :userId', { documentId, userId: scope.user.id })
+        .andWhere('request.status = :pending', { pending: CrossSectionAccessStatus.PENDING }).getOne();
+      if (existing) throw new ConflictException('You already have a pending request for this Document.');
+      const request = manager.create(CrossSectionDocumentAccessRequest, {
+        document_id: document.id, department_id: document.department_id, owner_section_id: ownerSectionId,
+        requester_section_id: Number(scope.sectionId), requested_by: scope.user.id,
+        status: CrossSectionAccessStatus.PENDING, requested_days: 0, reason: reason.trim(),
+        reviewed_by: null, reviewed_at: null, decision_reason: null, expires_at: null,
+        renewal_of_id: null, revoked_by: null, revoked_at: null, revocation_reason: null,
+      });
+      const saved = await manager.save(request);
+      await this.notifyOwnerOfficers(manager, ownerSectionId, saved.id, 'cross_section_access_requested', 'Document access request', 'A Staff member requested access to a Document in your Section.');
+      await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_REQUESTED', entity_type: 'cross_section_document_access_request', entity_id: saved.id, description: 'Cross-Section Document access requested.', old_values: null, new_values: this.snapshot(saved) }, manager);
+      return saved;
+    });
+  }
+
+  async approve(actor: Step6Actor, requestId: number, durationDays: number, reason: string) {
+    return this.decide(actor, requestId, reason, async (manager, scope, request) => {
+      if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_ACCESS_DAYS) throw new BadRequestException(`Access duration must be between 1 and ${MAX_ACCESS_DAYS} days.`);
+      const document = await this.getDocument(manager, request.document_id);
+      if (document.classification === SecurityClassification.TOP_SECRET) throw new ForbiddenException('Top Secret Documents cannot receive cross-Section grants.');
+      request.status = CrossSectionAccessStatus.APPROVED;
+      request.requested_days = durationDays;
+      request.expires_at = new Date(Date.now() + durationDays * 86400000);
+      request.reviewed_by = scope.user.id; request.reviewed_at = new Date(); request.decision_reason = reason.trim();
+      await manager.save(request);
+      await this.notify(manager, request.requested_by, 'cross_section_access_approved', 'Document access approved', `Access is approved for ${durationDays} days.`, `/documents/${request.document_id}`);
+      await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_APPROVED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'Cross-Section Document access approved.', old_values: null, new_values: this.snapshot(request) }, manager);
+      return request;
+    });
+  }
+
+  async reject(actor: Step6Actor, requestId: number, reason: string) {
+    return this.decide(actor, requestId, reason, async (manager, scope, request) => {
+      request.status = CrossSectionAccessStatus.REJECTED; request.reviewed_by = scope.user.id; request.reviewed_at = new Date(); request.decision_reason = reason.trim();
+      await manager.save(request);
+      await this.notify(manager, request.requested_by, 'cross_section_access_rejected', 'Document access rejected', reason.trim(), `/documents/${request.document_id}`);
+      await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_REJECTED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'Cross-Section Document access rejected.', old_values: null, new_values: this.snapshot(request) }, manager);
+      return request;
+    });
+  }
+
+  async renew(actor: Step6Actor, requestId: number, reason: string) {
+    return this.dataSource.transaction(async manager => {
+      const scope = await this.access.resolveScope(actor, manager);
+      this.assertOperationalSectionRole(scope); this.validateReason(reason);
+      const original = await this.getRequest(manager, requestId);
+      if (Number(original.requested_by) !== Number(scope.user.id) || Number(original.requester_section_id) !== Number(scope.sectionId)) throw new ForbiddenException('Only the original requester may renew this access.');
+      if (original.status !== CrossSectionAccessStatus.APPROVED || !original.expires_at || original.expires_at.getTime() <= Date.now()) throw new BadRequestException('Only active access can be renewed before expiry.');
+      const pending = await manager.getRepository(CrossSectionDocumentAccessRequest).findOne({ where: { renewal_of_id: original.id, status: CrossSectionAccessStatus.PENDING } });
+      if (pending) throw new ConflictException('A renewal request is already pending.');
+      const renewal = manager.create(CrossSectionDocumentAccessRequest, {
+        document_id: original.document_id, department_id: original.department_id, owner_section_id: original.owner_section_id,
+        requester_section_id: original.requester_section_id, requested_by: scope.user.id, status: CrossSectionAccessStatus.PENDING,
+        requested_days: 0, reason: reason.trim(), reviewed_by: null, reviewed_at: null, decision_reason: null,
+        expires_at: null, renewal_of_id: original.id, revoked_by: null, revoked_at: null, revocation_reason: null,
+      });
+      const saved = await manager.save(renewal);
+      await this.notifyOwnerOfficers(manager, original.owner_section_id, saved.id, 'cross_section_access_renewal_requested', 'Document access renewal', 'A Staff member requested to renew Document access.');
+      await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_RENEWAL_REQUESTED', entity_type: 'cross_section_document_access_request', entity_id: saved.id, description: 'Cross-Section access renewal requested.', old_values: null, new_values: this.snapshot(saved) }, manager);
+      return saved;
+    });
+  }
+
+  async revoke(actor: Step6Actor, requestId: number, reason: string) {
+    return this.dataSource.transaction(async manager => {
+      const scope = await this.access.resolveScope(actor, manager);
+      this.assertOwnerOfficer(scope); this.validateReason(reason);
+      const request = await this.getRequest(manager, requestId);
+      if (Number(request.owner_section_id) !== Number(scope.sectionId) || request.status !== CrossSectionAccessStatus.APPROVED || !request.expires_at || request.expires_at.getTime() <= Date.now()) throw new ForbiddenException('Only active access granted by your Section can be revoked.');
+      request.status = CrossSectionAccessStatus.REVOKED; request.revoked_by = scope.user.id; request.revoked_at = new Date(); request.revocation_reason = reason.trim();
+      await manager.save(request);
+      await this.notify(manager, request.requested_by, 'cross_section_access_revoked', 'Document access revoked', reason.trim(), `/documents/${request.document_id}`);
+      await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_REVOKED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'Cross-Section access revoked.', old_values: null, new_values: this.snapshot(request) }, manager);
+      return request;
+    });
+  }
+
+  async hasActiveGrant(manager: EntityManager, documentId: number, userId: number, ownerSectionId: number): Promise<boolean> {
+    const now = new Date();
+    const row = await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder('request')
+      .where('request.document_id = :documentId AND request.requested_by = :userId AND request.owner_section_id = :ownerSectionId', { documentId, userId, ownerSectionId })
+      .andWhere('request.status = :approved', { approved: CrossSectionAccessStatus.APPROVED })
+      .andWhere('request.expires_at > :now', { now }).andWhere('request.revoked_at IS NULL')
+      .orderBy('request.expires_at', 'DESC').getOne();
+    return !!row;
+  }
+
+  private async decide(actor: Step6Actor, requestId: number, reason: string, operation: (manager: EntityManager, scope: Step6Scope, request: CrossSectionDocumentAccessRequest) => Promise<CrossSectionDocumentAccessRequest>) {
+    return this.dataSource.transaction(async manager => {
+      const scope = await this.access.resolveScope(actor, manager); this.assertOwnerOfficer(scope); this.validateReason(reason);
+      const request = await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder('request').setLock('pessimistic_write').where('request.id = :requestId', { requestId }).getOne();
+      if (!request) throw new NotFoundException('Access request not found.');
+      if (Number(request.owner_section_id) !== Number(scope.sectionId)) throw new ForbiddenException('Only the owner Section Officer may decide this request.');
+      if (request.status !== CrossSectionAccessStatus.PENDING) throw new ConflictException('This request is no longer pending.');
+      return operation(manager, scope, request);
+    });
+  }
+
+  private assertOperationalSectionRole(scope: Step6Scope) {
+    this.access.assertOperational(scope);
+    if (scope.roleCode !== STAFF && scope.roleCode !== OFFICER) throw new ForbiddenException('This action is limited to Staff and Officers.');
+  }
+  private assertOwnerOfficer(scope: Step6Scope) {
+    this.access.assertOperational(scope);
+    if (scope.roleCode !== OFFICER || !scope.sectionId) throw new ForbiddenException('Only an Officer can manage access for their own Section.');
+  }
+  private validateReason(reason: string) {
+    if (typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 500) throw new BadRequestException('Reason must be between 3 and 500 characters.');
+  }
+  private async getDocument(manager: EntityManager, id: number) {
+    const doc = await manager.getRepository(Document).findOne({ where: { id } });
+    if (!doc) throw new NotFoundException('Document not found.');
+    return doc;
+  }
+  private async getOwnerSectionId(manager: EntityManager, document: Document): Promise<number> {
+    if (!document.case_file_id) throw new ForbiddenException('Document has no owning Case File.');
+    const row = await manager.getRepository('case_files').createQueryBuilder('caseFile').select('caseFile.responsible_section_id','section_id').where('caseFile.id = :id',{id:document.case_file_id}).getRawOne();
+    const id = Number(row?.section_id);
+    if (!Number.isInteger(id) || id < 1) throw new ForbiddenException('Document has no active owner Section.');
+    return id;
+  }
+  private async getActiveSection(manager: EntityManager, id: number): Promise<Section> {
+    const section = await manager.getRepository(Section).findOne({ where: { id, is_active: true } });
+    if (!section) throw new NotFoundException('Active Section not found.');
+    return section;
+  }
+  private async getRequest(manager: EntityManager, id: number) {
+    const request = await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder('request').setLock('pessimistic_write').where('request.id = :id',{id}).getOne();
+    if (!request) throw new NotFoundException('Access request not found.');
+    return request;
+  }
+  private async notifyOwnerOfficers(manager: EntityManager, sectionId: number, requestId: number, type: string, title: string, message: string) {
+    const rows = await manager.getRepository(UserSectionAssignment).createQueryBuilder('assignment').innerJoin('assignment.user','user').innerJoin('user.role','role')
+      .select('user.id','user_id').where('assignment.section_id = :sectionId',{sectionId}).andWhere('assignment.end_date IS NULL').andWhere('user.isActive = :active',{active:true}).andWhere('role.code = :officer',{officer:OFFICER}).getRawMany();
+    for (const row of rows) await this.notify(manager, Number(row.user_id), type, title, message, `/documents/access-requests?request=${requestId}`);
+  }
+  private async notify(manager: EntityManager, userId: number, type: string, title: string, message: string, path: string) {
+    await manager.save(Notification, manager.create(Notification, { user_id: userId, event_type: type, title, message, target_path: path, is_read: false, read_at: null }));
+  }
+  private snapshot(request: CrossSectionDocumentAccessRequest) {
+    return { request_id: request.id, document_id: request.document_id, department_id: request.department_id, owner_section_id: request.owner_section_id, requester_section_id: request.requester_section_id, requested_by: request.requested_by, status: request.status, duration_days: request.requested_days, expires_at: request.expires_at, renewal_of_id: request.renewal_of_id, reviewed_by: request.reviewed_by, reviewed_at: request.reviewed_at, revoked_by: request.revoked_by, revoked_at: request.revoked_at, reason: request.reason, decision_reason: request.decision_reason, revocation_reason: request.revocation_reason };
+  }
+}
