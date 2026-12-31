@@ -899,7 +899,7 @@ export class CaseManagementService {
       this.assertCanManageCases(scope);
 
       const caseRecord = await this.getCaseForMutation(manager, input.caseId);
-      this.assertCaseWriteScope(caseRecord, scope);
+      this.assertCaseDepartmentWriteScope(caseRecord, scope);
       this.assertCaseMutable(caseRecord);
 
       const departmentChanged =
@@ -1384,7 +1384,7 @@ export class CaseManagementService {
         input.caseFileId,
       );
 
-      this.assertCaseWriteScope(caseRecord, scope);
+      this.assertCaseFileWriteScope(caseRecord, caseFile, scope);
       this.assertCaseAcceptsCaseFileChanges(caseRecord);
 
       const canManage = CASE_MANAGEMENT_ROLES.includes(scope.roleCode);
@@ -1497,7 +1497,7 @@ export class CaseManagementService {
         input.caseFileId,
       );
 
-      this.assertCaseWriteScope(caseRecord, scope);
+      this.assertCaseFileWriteScope(caseRecord, caseFile, scope);
       this.assertCaseAcceptsCaseFileChanges(caseRecord);
 
       if (caseFile.status === input.status) {
@@ -1941,6 +1941,35 @@ export class CaseManagementService {
         throw new ForbiddenException(
           'The Case is outside your assignment scope.',
         );
+      }
+    }
+  }
+
+  private assertCaseDepartmentWriteScope(
+    caseRecord: Case,
+    scope: CaseScope,
+  ): void {
+    if (!scope.unrestricted && Number(caseRecord.department_id) !== Number(scope.departmentId)) {
+      throw new ForbiddenException('The Case is outside your Department scope.');
+    }
+  }
+
+  private assertCaseFileWriteScope(
+    caseRecord: Case,
+    caseFile: CaseFile,
+    scope: CaseScope,
+  ): void {
+    this.assertCaseDepartmentWriteScope(caseRecord, scope);
+    if (scope.unrestricted || scope.roleCode === ASSISTANT_SECRETARY) {
+      return;
+    }
+    if (SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
+      if (
+        scope.sectionId === null ||
+        caseFile.responsible_section_id === null ||
+        Number(caseFile.responsible_section_id) !== Number(scope.sectionId)
+      ) {
+        throw new ForbiddenException('The Case File is outside your Responsible Section scope.');
       }
     }
   }
