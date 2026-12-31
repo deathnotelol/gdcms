@@ -13,6 +13,12 @@ const OFFICER_ACTOR = {
   departmentId: 1,
 };
 
+const STAFF_ACTOR = {
+  userId: 42,
+  roleCode: 'staff',
+  departmentId: 1,
+};
+
 const ASSISTANT_SECRETARY_ACTOR = {
   userId: 20,
   roleCode: 'assistant_secretary',
@@ -32,6 +38,16 @@ const OFFICER_SCOPE = {
 const OFFICER_WITHOUT_SECTION_SCOPE = {
   ...OFFICER_SCOPE,
   sectionId: null,
+};
+
+const STAFF_SCOPE = {
+  user: { id: 42 },
+  roleCode: 'staff',
+  departmentId: 1,
+  sectionId: 5,
+  unrestricted: false,
+  executiveReadOversight: false,
+  mappedDepartmentId: null,
 };
 
 const ASSISTANT_SECRETARY_SCOPE = {
@@ -222,6 +238,41 @@ describe('Case creation and reassignment target validation', () => {
         ([entry]) => entry.action === 'CASE_DUE_DATE_CHANGED',
       ),
     ).toBe(false);
+  });
+
+  it('lets Staff create a Case in their own Department and Section, assigned to themselves', async () => {
+    jest.spyOn(service, 'resolveScope').mockResolvedValue(STAFF_SCOPE);
+
+    await service.create(
+      { ...VALID_CREATE_INPUT, departmentId: undefined, sectionId: undefined, assigneeId: undefined },
+      STAFF_ACTOR,
+    );
+
+    expect(createdCase()).toMatchObject({
+      department_id: 1,
+      section_id: 5,
+      assigned_to_id: 42,
+      assigned_by_id: 42,
+    });
+    expect(writes).toContain(Case);
+    expect(writes).toContain(CaseAssignmentHistory);
+    expect(auditService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'CASE_CREATED' }),
+      expect.anything(),
+    );
+  });
+
+  it('rejects Staff Case creation targeting another Section without mutation', async () => {
+    jest.spyOn(service, 'resolveScope').mockResolvedValue(STAFF_SCOPE);
+
+    await expect(
+      service.create(
+        { ...VALID_CREATE_INPUT, departmentId: 1, sectionId: 6, assigneeId: undefined },
+        STAFF_ACTOR,
+      ),
+    ).rejects.toThrow(/Staff may create Cases only in their assigned Section/i);
+
+    expectNoMutationOrHistory();
   });
 
   it('lets an Officer create an unassigned Case in the authorized Section', async () => {
