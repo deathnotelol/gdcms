@@ -379,29 +379,21 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
     expect(auditService.createCritical).not.toHaveBeenCalled();
   });
 
-  it('requires a reason when an Officer cancels a Case and records the cancellation', async () => {
+  it('blocks direct Officer cancellation so approval must come from a Staff request', async () => {
     parentCase = makeCase(CaseStatus.OPEN);
 
     await expect(
       service.changeStatus(
-        { caseId: 7, status: CaseStatus.CANCELLED, reason: '   ' },
+        { caseId: 7, status: CaseStatus.CANCELLED, reason: 'Duplicate case record' },
         OFFICER_ACTOR,
       ),
-    ).rejects.toThrow('A status change reason is required.');
+    ).rejects.toThrow('Cases must be cancelled through an approved cancellation request.');
 
+    expect(parentCase.status).toBe(CaseStatus.OPEN);
     expect(saved).toHaveLength(0);
     expect(auditService.create).not.toHaveBeenCalled();
-
-    await service.changeStatus(
-      { caseId: 7, status: CaseStatus.CANCELLED, reason: 'Duplicate case record' },
-      OFFICER_ACTOR,
-    );
-
-    expect(parentCase.status).toBe(CaseStatus.CANCELLED);
-    expect(saved.some((entry) => entry.entity === Case)).toBe(true);
-    expect(auditActions()).toContain('CASE_STATUS_CHANGED');
+    expect(auditService.createCritical).not.toHaveBeenCalled();
   });
-
   it.each([CaseStatus.CLOSED, CaseStatus.CANCELLED])(
     'keeps %s Case-record update, assign, and unassign rejected',
     async (status) => {
