@@ -1223,6 +1223,32 @@ export class CaseManagementService {
     });
   }
 
+  async findCaseFileTransferTargets(
+    caseFileId: number,
+    actor: CaseManagementActor,
+  ): Promise<Array<{ id: number; name: string; code: string }>> {
+    const scope = await this.resolveScope(actor);
+    if (scope.roleCode !== OFFICER || scope.sectionId === null || scope.departmentId === null) {
+      throw new ForbiddenException('Only an Officer with an active Section assignment may transfer Case File ownership.');
+    }
+    const caseFile = await this.getCaseFileById(this.caseRepository.manager, caseFileId);
+    if (Number(caseFile.responsible_section_id) !== Number(scope.sectionId)) {
+      throw new ForbiddenException('Only the current Responsible Section Officer may transfer this Case File.');
+    }
+    const caseRecord = await this.getCaseById(this.caseRepository.manager, caseFile.case_id);
+    if (Number(caseRecord.department_id) !== Number(scope.departmentId)) {
+      throw new ForbiddenException('The Case File is outside your Department scope.');
+    }
+    return this.caseRepository.manager.getRepository(Section)
+      .createQueryBuilder('section')
+      .select(['section.id AS id', 'section.name AS name', 'section.code AS code'])
+      .where('section.department_id = :departmentId', { departmentId: scope.departmentId })
+      .andWhere('section.is_active = :active', { active: true })
+      .andWhere('section.id != :currentSectionId', { currentSectionId: scope.sectionId })
+      .orderBy('section.name', 'ASC')
+      .getRawMany();
+  }
+
   async transferCaseFileOwnership(
     caseFileId: number,
     targetSectionId: number,
