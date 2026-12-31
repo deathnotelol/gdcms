@@ -397,6 +397,13 @@ export function DocumentDetailDialog({
                 ]}
               />
 
+              <CrossSectionAccessPanel
+                documentId={record.id}
+                roleCode={roleCode}
+                classification={record.classification}
+                onChanged={refreshAll}
+              />
+
               <div className="case-section-title" style={{ marginTop: '1rem' }}>
                 <h3>{t('Version မှတ်တမ်း')}</h3>
                 <p>{t('နည်းပညာဆိုင်ရာ သိုလှောင်မှု အချက်အလက်များကို မပြသပါ။ Version များသည် မပြောင်းလဲနိုင်ပါ။')}</p>
