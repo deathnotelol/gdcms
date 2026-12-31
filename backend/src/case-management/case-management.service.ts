@@ -41,6 +41,8 @@ import { CaseAssignmentHistory } from './case.entity/case-assignment-history.ent
 import { CaseDueDateHistory } from './case.entity/case-due-date-history.entity/case-due-date-history.entity';
 import { CaseStatusHistory } from './case.entity/case-status-history.entity/case-status-history.entity';
 import { CaseFile } from './case-file.entity/case-file.entity';
+import { CaseFileOwnershipHistory } from './case-file.entity/case-file-ownership-history.entity';
+import { Document } from '../documents/document.entity/document.entity';
 import { CaseFileDueDateHistory } from './case-file.entity/case-file-due-date-history.entity/case-file-due-date-history.entity';
 import { CaseFileStatusHistory } from './case-file.entity/case-file-status-history.entity/case-file-status-history.entity';
 import { NumberingService } from './numbering.service';
@@ -1178,6 +1180,103 @@ export class CaseManagementService {
       );
 
       return this.loadCaseFileDetail(manager, scope, saved.id);
+    });
+  }
+
+  async transferCaseFileOwnership(
+    caseFileId: number,
+    targetSectionId: number,
+    reason: string,
+    actor: CaseManagementActor,
+  ): Promise<CaseFileResponseDto> {
+    this.validateReason(reason, 'A Case File transfer reason is required.');
+
+    return this.dataSource.transaction(async (manager) => {
+      const scope = await this.resolveScope(actor, manager);
+      if (scope.roleCode !== OFFICER) {
+        throw new ForbiddenException('Only an Officer may transfer Case File ownership.');
+      }
+      if (scope.sectionId === null || scope.departmentId === null) {
+        throw new ForbiddenException('An active Department and Section assignment is required.');
+      }
+
+      const { caseRecord, caseFile } = await this.lockCaseFileMutationTargets(
+        manager,
+        caseFileId,
+      );
+      if (Number(caseRecord.department_id) !== Number(scope.departmentId)) {
+        throw new ForbiddenException('The Case File is outside your Department scope.');
+      }
+      if (caseFile.responsible_section_id === null) {
+        throw new ConflictException('The Case File has no current Responsible Section.');
+      }
+      if (Number(caseFile.responsible_section_id) !== Number(scope.sectionId)) {
+        throw new ForbiddenException('Only the current Responsible Section Officer may transfer this Case File.');
+      }
+      if (Number(caseFile.responsible_section_id) === Number(targetSectionId)) {
+        throw new BadRequestException('The target Section is already responsible for this Case File.');
+      }
+
+      const targetSection = await manager.getRepository(Section)
+        .createQueryBuilder('section')
+        .setLock('pessimistic_write')
+        .where('section.id = :targetSectionId', { targetSectionId })
+        .andWhere('section.departmentId = :departmentId', { departmentId: caseRecord.department_id })
+        .andWhere('section.isActive = :active', { active: true })
+        .getOne();
+      if (!targetSection) {
+        throw new BadRequestException('The target Section must be active and belong to the same Department.');
+      }
+
+      // Lock every linked Document before changing the authoritative Case File
+      // owner. The Case File row is locked first, matching the parent-first
+      // mutation lock order used elsewhere in this service.
+      const documents = await manager.getRepository(Document)
+        .createQueryBuilder('document')
+        .setLock('pessimistic_write')
+        .where('document.case_file_id = :caseFileId', { caseFileId })
+        .getMany();
+
+      const fromSectionId = caseFile.responsible_section_id;
+      caseFile.responsible_section_id = targetSection.id;
+      caseFile.updated_by = scope.user.id;
+      await manager.save(CaseFile, caseFile);
+
+      // Keep the legacy denormalized Document.section_id aligned while all
+      // authorization decisions use CaseFile.responsible_section_id.
+      if (documents.length > 0) {
+        await manager.getRepository(Document).update(
+          { case_file_id: caseFileId },
+          { section_id: targetSection.id },
+        );
+      }
+
+      await manager.save(CaseFileOwnershipHistory, manager.create(CaseFileOwnershipHistory, {
+        case_file_id: caseFileId,
+        from_section_id: fromSectionId,
+        to_section_id: targetSection.id,
+        actor_id: scope.user.id,
+        reason: reason.trim(),
+      }));
+
+      await this.auditService.createCritical({
+        user_id: scope.user.id,
+        action: 'CASE_FILE_OWNERSHIP_TRANSFERRED',
+        entity_type: CASE_FILE_AUDIT_ENTITY,
+        entity_id: caseFileId,
+        description: 'Case File and its linked Documents transferred to another Section.',
+        old_values: {
+          responsible_section_id: fromSectionId,
+          document_count: documents.length,
+        },
+        new_values: {
+          responsible_section_id: targetSection.id,
+          document_count: documents.length,
+          reason: reason.trim(),
+        },
+      }, manager);
+
+      return this.loadCaseFileDetail(manager, scope, caseFileId);
     });
   }
 
