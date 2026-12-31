@@ -21,6 +21,9 @@ export const CASE_FILE_STATUSES = [
 
 export type CaseFileStatus = (typeof CASE_FILE_STATUSES)[number];
 
+export const CASE_FILE_OPERATIONAL_STATUSES = ['in_progress', 'completed'] as const;
+export type CaseFileOperationalStatus = (typeof CASE_FILE_OPERATIONAL_STATUSES)[number];
+
 export const CASE_FILE_WORKFLOW_STATUSES = [
   'draft',
   'in_progress',
@@ -331,6 +334,7 @@ export interface ChangeCaseStatusBody {
 export interface CreateCaseFileBody {
   case_id: number;
   file_name: string;
+  status: CaseFileOperationalStatus;
   description?: string;
   priority?: CasePriority;
   due_date?: string;
