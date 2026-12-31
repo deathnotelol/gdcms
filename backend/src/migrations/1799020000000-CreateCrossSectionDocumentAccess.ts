@@ -4,6 +4,9 @@ export class CreateCrossSectionDocumentAccess1799020000000 implements MigrationI
   name = 'CreateCrossSectionDocumentAccess1799020000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
+    if (await queryRunner.hasTable('cross_section_document_access_requests')) {
+      return;
+    }
     await queryRunner.query([
       'CREATE TABLE `cross_section_document_access_requests` (',
       '`id` int NOT NULL AUTO_INCREMENT,',
