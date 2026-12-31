@@ -66,7 +66,7 @@ function makeCase(
 }
 
 function makeCaseFile(
-  status: CaseFileStatus = CaseFileStatus.DRAFT,
+  status: CaseFileStatus = CaseFileStatus.IN_PROGRESS,
   overrides: Partial<CaseFile> = {},
 ): CaseFile {
   return {
@@ -195,7 +195,7 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
       expect.objectContaining({
         case_id: 7,
         file_number: 'GDCMS/2026/000001/02',
-        status: CaseFileStatus.DRAFT,
+        status: CaseFileStatus.IN_PROGRESS,
         created_by: 42,
       }),
     );
@@ -223,7 +223,7 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
 
   it('permits Case File metadata updates under a Closed Case with existing rules intact', async () => {
     parentCase = makeCase(CaseStatus.CLOSED);
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT);
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS);
 
     await service.updateCaseFile(
       { caseFileId: 12, fileName: 'Revised evidence.pdf' },
@@ -237,7 +237,7 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
 
   it('permits valid Case File status transitions under a Closed Case', async () => {
     parentCase = makeCase(CaseStatus.CLOSED);
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT);
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS);
 
     await service.changeCaseFileStatus(
       {
@@ -281,7 +281,7 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
       ),
     ).rejects.toThrow('A cancelled Case cannot accept Case File changes.');
 
-    expect(caseFile.status).toBe(CaseFileStatus.DRAFT);
+    expect(caseFile.status).toBe(CaseFileStatus.IN_PROGRESS);
     expect(saved).toHaveLength(0);
     expect(auditService.create).not.toHaveBeenCalled();
   });
