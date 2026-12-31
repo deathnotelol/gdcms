@@ -462,7 +462,7 @@ export function CaseFileListPanel({
       key: 'file',
       header: t('အမှုဖိုင်'),
       dataLabel: t('အမှုဖိုင်'),
-      width: '26%',
+      width: '24%',
       title: (row) => `${row.file_name} · ${generatedFileNumberLabel(row.file_number, row.file_reference)}`,
       render: (row) => (
         <CellStack
@@ -483,7 +483,7 @@ export function CaseFileListPanel({
       key: 'case',
       header: t('မိဘအမှု'),
       dataLabel: t('မိဘအမှု'),
-      width: '20%',
+      width: '19%',
       render: (row) => (
         <CellStack
           primary={
@@ -508,7 +508,7 @@ export function CaseFileListPanel({
       key: 'responsibleSection',
       header: t('တာဝန်ခံဌာနခွဲ'),
       dataLabel: t('တာဝန်ခံဌာနခွဲ'),
-      width: '16%',
+      width: '17%',
       render: (row) => row.responsible_section
         ? `${row.responsible_section.name} (${row.responsible_section.code})`
         : COPY.none,
@@ -517,7 +517,7 @@ export function CaseFileListPanel({
       key: 'status',
       header: COPY.status,
       dataLabel: COPY.status,
-      width: '14%',
+      width: '13%',
       render: (row) => (
         <div className="cell-badges">
           <CaseFileStatusBadge status={row.status} />
@@ -528,7 +528,7 @@ export function CaseFileListPanel({
       key: 'dates',
       header: t('သတ်မှတ်ရက် / ဖန်တီးချိန်'),
       dataLabel: t('ရက်စွဲ'),
-      width: '16%',
+      width: '15%',
       render: (row) => (
         <CellStack
           primary={
