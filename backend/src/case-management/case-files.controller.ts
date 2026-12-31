@@ -126,6 +126,15 @@ export class CaseFilesController {
     );
   }
 
+  // GET /api/case-files/:id/transfer-targets
+  @Get(':id/transfer-targets')
+  findTransferTargets(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.caseManagementService.findCaseFileTransferTargets(id, req.user);
+  }
+
   // POST /api/case-files/:id/transfer
   @Post(':id/transfer')
   transferOwnership(
