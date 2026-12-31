@@ -1604,6 +1604,8 @@ export class DocumentsService {
       {
         alias: 'document',
         assigneeColumn: 'created_by',
+        sectionColumn: 'caseFile.responsible_section_id',
+        enforceSectionScope: false,
         allowExecutiveTopSecretAcrossDepartments: true,
       },
     );
@@ -1620,7 +1622,9 @@ export class DocumentsService {
       throw new NotFoundException('Document not found.');
     }
 
-    this.access.assertReadScope(this.documentScopeResource(document), scope);
+    // Document metadata and content summary are Department-visible. Binary
+    // preview/download remain Section-protected in accessFile().
+    this.access.assertReadScope({ ...this.documentScopeResource(document), section_id: null }, scope);
 
     const versionsQb = this.buildVersionQuery(manager).where(
       'version.document_id = :documentId',
