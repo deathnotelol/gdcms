@@ -95,7 +95,7 @@ export function useCaseCreationAuthority(
   const [state, setState] = useState<CaseCreationAuthority>(EMPTY_AUTHORITY);
 
   useEffect(() => {
-    if (!enabled || (roleCode !== OFFICER && roleCode !== ASSISTANT_SECRETARY)) {
+    if (!enabled || (roleCode !== OFFICER && roleCode !== STAFF && roleCode !== ASSISTANT_SECRETARY)) {
       setState({ ...EMPTY_AUTHORITY });
       return;
     }
@@ -103,7 +103,7 @@ export function useCaseCreationAuthority(
     const controller = new AbortController();
     setState({ ...EMPTY_AUTHORITY, loading: true });
 
-    if (roleCode === OFFICER) {
+    if (roleCode === OFFICER || roleCode === STAFF) {
       collectPages<UserSectionAssignment>(
         (page, signal) =>
           userSectionAssignmentsApi.mine(
