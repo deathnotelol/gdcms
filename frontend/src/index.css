@@ -2111,6 +2111,27 @@ a {
   text-decoration: underline;
 }
 
+.case-file-parent-title {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  color: #1d4ed8;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.case-file-parent-title:hover {
+  color: #1e40af;
+  text-decoration: underline;
+}
+
 .case-title-link {
   display: block;
   max-width: 100%;
