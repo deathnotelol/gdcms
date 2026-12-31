@@ -14,6 +14,7 @@ import { CaseAssignmentHistory } from './case-management/case.entity/case-assign
 import { CaseDueDateHistory } from './case-management/case.entity/case-due-date-history.entity/case-due-date-history.entity';
 import { CaseStatusHistory } from './case-management/case.entity/case-status-history.entity/case-status-history.entity';
 import { CaseFile } from './case-management/case-file.entity/case-file.entity';
+import { CaseFileOwnershipHistory } from './case-management/case-file.entity/case-file-ownership-history.entity';
 import { CaseFileDueDateHistory } from './case-management/case-file.entity/case-file-due-date-history.entity/case-file-due-date-history.entity';
 import { CaseFileStatusHistory } from './case-management/case-file.entity/case-file-status-history.entity/case-file-status-history.entity';
 import { NumberingCounter } from './case-management/numbering-counter.entity/numbering-counter.entity';
@@ -21,6 +22,7 @@ import { CaseType } from './case-types/case-type.entity/case-type.entity';
 import { Department } from './departments/department.entity/department.entity';
 import { Document } from './documents/document.entity/document.entity';
 import { DocumentVersion } from './documents/document.entity/document-version.entity/document-version.entity';
+import { CrossSectionDocumentAccessRequest } from './document-access/cross-section-document-access.entity';
 import { IncomingLetter } from './incoming-letters/incoming-letter.entity/incoming-letter.entity';
 import { IncomingLetterRoutingHistory } from './incoming-letters/incoming-letter.entity/incoming-letter-routing-history.entity/incoming-letter-routing-history.entity';
 import { IncomingLetterStatusHistory } from './incoming-letters/incoming-letter.entity/incoming-letter-status-history.entity/incoming-letter-status-history.entity';
@@ -74,6 +76,7 @@ export const AppDataSource = new DataSource({
     CaseAssignmentHistory,
     CaseDueDateHistory,
     CaseFile,
+    CaseFileOwnershipHistory,
     CaseFileStatusHistory,
     CaseFileDueDateHistory,
     NumberingCounter,
@@ -83,6 +86,7 @@ export const AppDataSource = new DataSource({
     IncomingLetterRoutingHistory,
     Document,
     DocumentVersion,
+    CrossSectionDocumentAccessRequest,
     Submission,
     SubmissionStatusHistory,
     SubmissionRoutingHistory,
