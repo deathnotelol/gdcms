@@ -1109,6 +1109,9 @@ export class CaseManagementService {
   ): Promise<CaseResponseDto> {
     this.validateReason(input.reason, 'A status change reason is required.');
     this.validateNotes(input.notes);
+    if (input.status === CaseStatus.CANCELLED) {
+      throw new ForbiddenException('Cases must be cancelled through an approved cancellation request.');
+    }
 
     return this.dataSource.transaction(async (manager) => {
       const scope = await this.resolveScope(actor, manager);
