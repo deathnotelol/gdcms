@@ -319,7 +319,7 @@ export function CaseListPanel({
           },
         ];
 
-        if (editor && (roleCode !== 'staff' || Number(row.assigned_to_id) === Number(userId))) {
+        if (editor) {
           actions.push({
               label: COPY.update,
               icon: 'edit',
