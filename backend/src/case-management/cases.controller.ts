@@ -172,6 +172,34 @@ export class CasesController {
     );
   }
 
+  // POST /api/cases/:id/cancellation-requests
+  @Post(':id/cancellation-requests')
+  createCancellationRequest(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { reason: string },
+  ) {
+    return this.caseManagementService.createCancellationRequest(id, body.reason, req.user);
+  }
+
+  // GET /api/cases/cancellation-requests (Officer's pending Section requests)
+  @Get('cancellation-requests')
+  listCancellationRequests(@Req() req: AuthenticatedRequest) {
+    return this.caseManagementService.listCancellationRequests(req.user);
+  }
+
+  // PATCH /api/cases/cancellation-requests/:requestId
+  @Patch('cancellation-requests/:requestId')
+  reviewCancellationRequest(
+    @Req() req: AuthenticatedRequest,
+    @Param('requestId', ParseIntPipe) requestId: number,
+    @Body() body: { decision: 'approved' | 'rejected'; reason: string },
+  ) {
+    return this.caseManagementService.reviewCancellationRequest(
+      requestId, body.decision, body.reason, req.user,
+    );
+  }
+
   // PATCH /api/cases/:id/status
   @Patch(':id/status')
   changeStatus(
