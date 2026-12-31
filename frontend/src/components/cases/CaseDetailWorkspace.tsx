@@ -14,6 +14,7 @@ import {
 import {
   CaseDetailGrid,
   CaseFileStatusBadge,
+  CasePriorityBadge,
   CaseSectionTitle,
   CaseStatusBadge,
   HistoryTimeline,
@@ -286,6 +287,7 @@ export function CaseDetailWorkspace({
       render: (row) => (
         <div className="cell-badges">
           <CaseFileStatusBadge status={row.status} />
+          <CasePriorityBadge priority={row.priority} />
         </div>
       ),
     },
