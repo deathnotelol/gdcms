@@ -515,6 +515,46 @@ export class CaseManagementService {
     );
   }
 
+  async findFileOwnershipHistory(
+    actor: CaseManagementActor,
+    caseFileId: number,
+  ): Promise<Array<{
+    id: number;
+    from_section_id: number;
+    from_section_name: string;
+    to_section_id: number;
+    to_section_name: string;
+    actor_id: number;
+    actor_name: string;
+    reason: string;
+    created_at: Date;
+  }>> {
+    const scope = await this.resolveScope(actor);
+    await this.assertCaseFileReadScope(this.caseRepository.manager, scope, caseFileId);
+
+    return this.caseRepository.manager
+      .getRepository(CaseFileOwnershipHistory)
+      .createQueryBuilder('history')
+      .innerJoin('history.fromSection', 'fromSection')
+      .innerJoin('history.toSection', 'toSection')
+      .innerJoin('history.actor', 'actor')
+      .select([
+        'history.id AS id',
+        'history.from_section_id AS from_section_id',
+        'fromSection.name AS from_section_name',
+        'history.to_section_id AS to_section_id',
+        'toSection.name AS to_section_name',
+        'history.actor_id AS actor_id',
+        'actor.fullName AS actor_name',
+        'history.reason AS reason',
+        'history.created_at AS created_at',
+      ])
+      .where('history.case_file_id = :caseFileId', { caseFileId })
+      .orderBy('history.created_at', 'DESC')
+      .addOrderBy('history.id', 'DESC')
+      .getRawMany();
+  }
+
   async findFileDueDateHistory(
     actor: CaseManagementActor,
     caseFileId: number,
