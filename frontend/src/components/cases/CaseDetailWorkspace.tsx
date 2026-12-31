@@ -380,6 +380,16 @@ export function CaseDetailWorkspace({
               {t('အခြေအနေ ပြောင်းလဲရန်')}
             </button>
           ) : null}
+          {canRequestCancellation ? (
+            <button type="button" className="button button-secondary button-small" onClick={() => setCancellationOpen(true)}>
+              {t('ပယ်ဖျက်ရန် တောင်းဆို')}
+            </button>
+          ) : null}
+          {roleCode === 'officer' ? (
+            <button type="button" className="button button-secondary button-small" onClick={() => setReviewCancellationsOpen(true)}>
+              {t('Cancel Request များ')}
+            </button>
+          ) : null}
           {canCreateFile ? (
             <button
               type="button"
