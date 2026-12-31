@@ -26,8 +26,8 @@ export const CASE_STATUS_LABELS: Record<CaseStatus, string> = localizeMap({
 export const CASE_PRIORITY_LABELS: Record<CasePriority, string> = localizeMap({
   low: 'ပုံမှန်',
   medium: 'အရေးကြီး',
-  high: 'အမြန်ဆောင်ရွက်ရန်',
-  urgent: 'အရေးပေါ်',
+  high: 'အမြန်',
+  urgent: 'ချက်ချင်း',
 });
 
 export const CASE_FILE_STATUS_LABELS: Record<CaseFileStatus, string> = localizeMap({
