@@ -1060,6 +1060,9 @@ export class CaseManagementService {
         throw new ForbiddenException('This request belongs to another Section.');
       }
       const caseRecord = await this.getCaseForMutation(manager, request.case_id);
+      if (Number(caseRecord.section_id ?? 0) !== Number(request.section_id ?? 0)) {
+        throw new ConflictException('The Case Section changed after this cancellation request was submitted.');
+      }
       if (caseRecord.status === CaseStatus.CANCELLED) {
         throw new ConflictException('This Case is already cancelled.');
       }
