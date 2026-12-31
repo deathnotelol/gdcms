@@ -517,7 +517,7 @@ export function CaseFileListPanel({
             row.case ? (
               <button
                 type="button"
-                className="record-link"
+                className="case-file-parent-title"
                 onClick={() => navigate(`/cases/${row.case_id}`)}
                 title={t('မိဘအမှု အသေးစိတ်ကို ကြည့်ရန်')}
               >
@@ -527,7 +527,7 @@ export function CaseFileListPanel({
               t('မိဘအမှု မရနိုင်ပါ')
             )
           }
-          secondary={row.case ? <CaseStatusBadge status={row.case.status} /> : null}
+          secondary={null}
         />
       ),
     },
