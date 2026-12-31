@@ -304,6 +304,7 @@ export interface CaseTypeStatusBody {
 export interface UpdateCaseBody {
   title?: string;
   description?: string;
+  case_type_id?: number;
   notes?: string;
 }
 
