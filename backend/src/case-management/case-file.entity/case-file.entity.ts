@@ -66,7 +66,7 @@ export class CaseFile {
   @Column({
     type: 'enum',
     enum: CaseFileStatus,
-    default: CaseFileStatus.DRAFT,
+    default: CaseFileStatus.IN_PROGRESS,
   })
   status: CaseFileStatus;
 
