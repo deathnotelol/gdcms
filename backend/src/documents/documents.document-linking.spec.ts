@@ -60,6 +60,7 @@ function makeDocumentsService(access: any): DocumentsService {
     {} as any,
     {} as any,
     {} as any,
+    {} as any,
   );
 }
 
