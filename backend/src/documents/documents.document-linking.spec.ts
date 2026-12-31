@@ -162,6 +162,7 @@ describe('BD-5 document linking Case status policy', () => {
       getActiveCase: jest.fn(),
       assertReadScope: jest.fn(),
       isDepartmentInScope: jest.fn(() => true),
+      getActiveSection: jest.fn(async () => ({ id: 2, department_id: 1 })),
       validateRoutingTarget: jest.fn(async () => ({
         departmentId: 1,
         sectionId: 2,
