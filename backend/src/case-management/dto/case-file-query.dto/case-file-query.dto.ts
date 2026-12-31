@@ -8,7 +8,7 @@ import {
   Min,
 } from 'class-validator';
 
-import { CaseFileStatus } from '../../case-management.enums';
+import { CaseFileStatus, CasePriority } from '../../case-management.enums';
 import { CaseHistoryQueryDto } from '../case-history-query.dto/case-history-query.dto';
 
 export class CaseFileQueryDto extends CaseHistoryQueryDto {
@@ -37,6 +37,10 @@ export class CaseFileQueryDto extends CaseHistoryQueryDto {
   @IsOptional()
   @IsEnum(CaseFileStatus)
   status?: CaseFileStatus;
+
+  @IsOptional()
+  @IsEnum(CasePriority)
+  priority?: CasePriority;
 
   @IsOptional()
   @Type(() => Number)
