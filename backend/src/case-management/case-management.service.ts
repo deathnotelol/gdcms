@@ -1325,7 +1325,7 @@ export class CaseManagementService {
           event_type: 'case_file_ownership_transferred',
           title: 'Case File responsibility transferred',
           message: 'A Case File responsibility transfer affects your Section. Open the Case File ownership history for details.',
-          target_path: `/case-files/${caseFileId}?tab=ownership`,
+          target_path: `/case-files/${caseFileId}?tab=history`,
           is_read: false,
           read_at: null,
         }));
