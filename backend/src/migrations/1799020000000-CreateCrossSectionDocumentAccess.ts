@@ -38,7 +38,7 @@ export class CreateCrossSectionDocumentAccess1799020000000 implements MigrationI
       'CONSTRAINT `fk_cross_access_renewal` FOREIGN KEY (`renewal_of_id`) REFERENCES `cross_section_document_access_requests` (`id`) ON DELETE RESTRICT,',
       'CONSTRAINT `fk_cross_access_revoker` FOREIGN KEY (`revoked_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT',
       ') ENGINE=InnoDB',
-    ].join('\\n'));
+    ].join('\n'));
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
