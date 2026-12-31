@@ -45,6 +45,7 @@ import {
   CASE_STATUS_LABELS,
   canCreateCaseFiles,
   canManageCases,
+  canEditCases,
   canMutateCaseFileUnderCase,
   caseDepartmentLabel,
   caseSectionLabel,
@@ -228,7 +229,7 @@ export function CaseDetailWorkspace({
   }
 
   const mutable = isCaseMutable(record);
-  const canMutate = manager && mutable;
+  const canMutate = canEditCases(roleCode) && mutable;
   const canStatus = manager && transitionTargets(record.status).length > 0;
   const canCreateFile =
     canCreateCaseFiles(roleCode) && canMutateCaseFileUnderCase(record.status);
