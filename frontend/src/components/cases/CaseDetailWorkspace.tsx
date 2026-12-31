@@ -352,7 +352,7 @@ export function CaseDetailWorkspace({
               className="button button-primary button-small"
               onClick={() => setStatusOpen(true)}
             >
-              {t('အခြေအနေ ပြောင်းလဲရန်')}
+              {roleCode === 'officer' ? t('အခြေအနေ ပြောင်းလဲရန် / Cancel') : t('အခြေအနေ ပြောင်းလဲရန်')}
             </button>
           ) : null}
           {canRequestCancellation ? (
