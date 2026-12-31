@@ -324,37 +324,23 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
     },
   );
 
-  it('rejects Staff outside Case assignment scope', async () => {
+  it('allows Staff Case File operations within the Responsible Section regardless of Case assignment fields', async () => {
     scope = STAFF_SCOPE;
     parentCase = makeCase(CaseStatus.OPEN, { assigned_to_id: 99 });
 
-    await expect(
-      service.createCaseFile(
-        { caseId: 7, fileName: 'New evidence.pdf' },
-        STAFF_ACTOR,
-      ),
-    ).rejects.toThrow('Staff may access only Cases assigned to them.');
-    await expect(
-      service.updateCaseFile(
-        { caseFileId: 12, fileName: 'Revised evidence.pdf' },
-        STAFF_ACTOR,
-      ),
-    ).rejects.toThrow('Staff may access only Cases assigned to them.');
-    await expect(
-      service.changeCaseFileStatus(
-        {
-          caseFileId: 12,
-          status: CaseFileStatus.IN_PROGRESS,
-          reason: 'Work started',
-        },
-        STAFF_ACTOR,
-      ),
-    ).rejects.toThrow('Staff may access only Cases assigned to them.');
-
-    expect(saved).toHaveLength(0);
+    await expect(service.createCaseFile(
+      { caseId: 7, fileName: 'New evidence.pdf' }, STAFF_ACTOR,
+    )).resolves.toBeDefined();
+    await expect(service.updateCaseFile(
+      { caseFileId: 12, fileName: 'Revised evidence.pdf' }, STAFF_ACTOR,
+    )).resolves.toBeDefined();
+    await expect(service.changeCaseFileStatus(
+      { caseFileId: 12, status: CaseFileStatus.IN_PROGRESS, reason: 'Work started' },
+      STAFF_ACTOR,
+    )).resolves.toBeDefined();
   });
 
-  it('allows Staff to update a Case assigned to them', async () => {
+  it('allows Staff to update a Department Case regardless of legacy assignment fields', async () => {
     scope = STAFF_SCOPE;
     parentCase = makeCase(CaseStatus.OPEN, { assigned_to_id: 42 });
 
@@ -365,34 +351,26 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
     expect(auditActions()).toContain('CASE_UPDATED');
   });
 
-  it('rejects Staff updates to a Case not assigned to them without writing or auditing', async () => {
+  it('allows Staff to update a Case not assigned to them within their Department', async () => {
     scope = STAFF_SCOPE;
     parentCase = makeCase(CaseStatus.OPEN, { assigned_to_id: 99 });
 
-    await expect(
-      service.update(7, { title: 'Unauthorized revision' }, STAFF_ACTOR),
-    ).rejects.toThrow('Staff may access only Cases assigned to them.');
-
-    expect(parentCase.title).toBe('Lifecycle guard case');
-    expect(saved).toHaveLength(0);
-    expect(auditService.create).not.toHaveBeenCalled();
-    expect(auditService.createCritical).not.toHaveBeenCalled();
+    await service.update(7, { title: 'Department-wide revision' }, STAFF_ACTOR);
+    expect(parentCase.title).toBe('Department-wide revision');
+    expect(saved.some((entry) => entry.entity === Case)).toBe(true);
+    expect(auditActions()).toContain('CASE_UPDATED');
   });
 
-  it('blocks direct Officer cancellation so approval must come from a Staff request', async () => {
+  it('allows an Officer to directly cancel a Case with a reason', async () => {
     parentCase = makeCase(CaseStatus.OPEN);
 
-    await expect(
-      service.changeStatus(
-        { caseId: 7, status: CaseStatus.CANCELLED, reason: 'Duplicate case record' },
-        OFFICER_ACTOR,
-      ),
-    ).rejects.toThrow('Cases must be cancelled through an approved cancellation request.');
-
-    expect(parentCase.status).toBe(CaseStatus.OPEN);
-    expect(saved).toHaveLength(0);
-    expect(auditService.create).not.toHaveBeenCalled();
-    expect(auditService.createCritical).not.toHaveBeenCalled();
+    await expect(service.changeStatus(
+      { caseId: 7, status: CaseStatus.CANCELLED, reason: 'Duplicate case record' },
+      OFFICER_ACTOR,
+    )).resolves.toBeDefined();
+    expect(parentCase.status).toBe(CaseStatus.CANCELLED);
+    expect(saved.some((entry) => entry.entity === Case)).toBe(true);
+    expect(auditActions()).toContain('CASE_STATUS_CHANGED');
   });
   it.each([CaseStatus.CLOSED, CaseStatus.CANCELLED])(
     'keeps %s Case-record update, assign, and unassign rejected',
