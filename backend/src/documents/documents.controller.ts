@@ -62,7 +62,65 @@ export class DocumentsController {
   constructor(
     private readonly documentsService: DocumentsService,
     private readonly fortigateMetadata: FortigateNetworkMetadataService,
+    private readonly crossSectionAccess: CrossSectionDocumentAccessService,
   ) {}
+
+  // Cross-Section access requests: one Document per request.
+  @Get('access-requests')
+  listCrossSectionAccessRequests(@Req() req: AuthenticatedRequest) {
+    return this.crossSectionAccess.listMine(req.user);
+  }
+
+  @Post(':id/access-requests')
+  requestCrossSectionAccess(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { reason: string },
+  ) {
+    return this.crossSectionAccess.requestAccess(req.user, id, body?.reason);
+  }
+
+  @Patch('access-requests/:id/approve')
+  @UseGuards(RolesGuard)
+  @Roles('officer')
+  approveCrossSectionAccess(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { duration_days: number; reason: string },
+  ) {
+    return this.crossSectionAccess.approve(req.user, id, Number(body?.duration_days), body?.reason);
+  }
+
+  @Patch('access-requests/:id/reject')
+  @UseGuards(RolesGuard)
+  @Roles('officer')
+  rejectCrossSectionAccess(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { reason: string },
+  ) {
+    return this.crossSectionAccess.reject(req.user, id, body?.reason);
+  }
+
+  @Patch('access-requests/:id/renew')
+  renewCrossSectionAccess(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { reason: string },
+  ) {
+    return this.crossSectionAccess.renew(req.user, id, body?.reason);
+  }
+
+  @Patch('access-requests/:id/revoke')
+  @UseGuards(RolesGuard)
+  @Roles('officer')
+  revokeCrossSectionAccess(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { reason: string },
+  ) {
+    return this.crossSectionAccess.revoke(req.user, id, body?.reason);
+  }
 
   // GET /api/documents/network-overview — system-administrator dashboard only
   @Get('network-overview')
