@@ -343,6 +343,11 @@ export function CaseFileDetailDialog({
                     className="button button-secondary button-small"
                     onClick={() => setTransferOpen(true)}
                     disabled={!record.responsible_section_id}
+                    title={
+                      record.responsible_section_id
+                        ? t('လက်ရှိတာဝန်ခံဌာနခွဲမှ အခြားဌာနခွဲသို့ လွှဲပြောင်းရန်')
+                        : t('ဤအမှုဖိုင်တွင် တာဝန်ခံဌာနခွဲ သတ်မှတ်ထားခြင်း မရှိသေးပါ။ လွှဲပြောင်းရန် မဖြစ်နိုင်သေးပါ။')
+                    }
                   >
                     {t('တာဝန်ခံဌာနခွဲ ပြောင်းရန်')}
                   </button>
@@ -357,6 +362,11 @@ export function CaseFileDetailDialog({
                   {t("အခြေအနေ ပြောင်းလဲရန်")}</button>
               </div>
             </div>
+            {roleCode === 'officer' && !record.responsible_section_id ? (
+              <div className="inline-notice" role="status">
+                {t('ဤအမှုဖိုင်တွင် တာဝန်ခံဌာနခွဲ မသတ်မှတ်ရသေးသောကြောင့် Transfer မလုပ်နိုင်သေးပါ။ အသစ်ဖန်တီးသော Case File များတွင် ဖန်တီးသူ၏ လက်ရှိဌာနခွဲကို အလိုအလျောက် သတ်မှတ်ပေးပါသည်။')}
+              </div>
+            ) : null}
 
             <Tabs
               items={[
