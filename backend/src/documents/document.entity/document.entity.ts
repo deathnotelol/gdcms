@@ -44,7 +44,7 @@ export class Document {
   @Column({
     type: 'enum',
     enum: SecurityClassification,
-    default: SecurityClassification.INTERNAL,
+    default: SecurityClassification.RESTRICTED,
   })
   classification: SecurityClassification;
 
