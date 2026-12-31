@@ -363,7 +363,7 @@ export function CaseFileDetailDialog({
               </div>
             </div>
             {roleCode === 'officer' && !record.responsible_section_id ? (
-              <div className="inline-notice" role="status">
+              <div className="alert alert-warning" role="status">
                 {t('ဤအမှုဖိုင်တွင် တာဝန်ခံဌာနခွဲ မသတ်မှတ်ရသေးသောကြောင့် Transfer မလုပ်နိုင်သေးပါ။ အသစ်ဖန်တီးသော Case File များတွင် ဖန်တီးသူ၏ လက်ရှိဌာနခွဲကို အလိုအလျောက် သတ်မှတ်ပေးပါသည်။')}
               </div>
             ) : null}
