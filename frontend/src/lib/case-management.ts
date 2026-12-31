@@ -396,7 +396,7 @@ export function caseDepartmentLabel(
 }
 
 export function caseSectionLabel(
-  section: SafeCaseSection | null | undefined,
+  section: Pick<SafeCaseSection, 'code' | 'name'> | null | undefined,
   _fallbackId?: number | null,
 ): string {
   if (section) {
