@@ -13,7 +13,6 @@ import { CrossSectionAccessStatus, CrossSectionDocumentAccessRequest } from './c
 
 const STAFF = 'staff';
 const OFFICER = 'officer';
-const MAX_ACCESS_DAYS = 90;
 
 @Injectable()
 export class CrossSectionDocumentAccessService {
@@ -88,7 +87,7 @@ export class CrossSectionDocumentAccessService {
 
   async approve(actor: Step6Actor, requestId: number, durationDays: number, reason: string) {
     return this.decide(actor, requestId, reason, async (manager, scope, request) => {
-      if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_ACCESS_DAYS) throw new BadRequestException(`Access duration must be between 1 and ${MAX_ACCESS_DAYS} days.`);
+      if (!Number.isSafeInteger(durationDays) || durationDays < 1) throw new BadRequestException('Access duration must be a positive whole number of days.');
       const document = await this.getDocument(manager, request.document_id);
       if (request.renewal_of_id) {
         const original = await manager.getRepository(CrossSectionDocumentAccessRequest).findOne({ where: { id: request.renewal_of_id } });
@@ -100,6 +99,7 @@ export class CrossSectionDocumentAccessService {
       request.status = CrossSectionAccessStatus.APPROVED;
       request.granted_days = durationDays;
       request.expires_at = new Date(Date.now() + durationDays * 86400000);
+      if (!Number.isFinite(request.expires_at.getTime())) throw new BadRequestException('The requested access duration is too large.');
       request.reviewed_by = scope.user.id; request.reviewed_at = new Date(); request.decision_reason = reason.trim();
       await manager.save(request);
       await this.notify(manager, request.requested_by, request.renewal_of_id ? 'cross_section_access_renewal_approved' : 'cross_section_access_approved', request.renewal_of_id ? 'Document access renewed' : 'Document access approved', `Access is approved for ${durationDays} days.`, `/documents/${request.document_id}`);
