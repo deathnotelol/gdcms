@@ -42,6 +42,10 @@ export class CrossSectionDocumentAccessService {
     if (scope.roleCode === STAFF) {
       qb.andWhere('request.requested_by = :userId', { userId: scope.user.id });
     } else {
+      const responsibleAssignment = await this.assignments.findOne({
+        where: { user_id: scope.user.id, section_id: scope.sectionId, end_date: null, is_responsible_officer: true },
+      });
+      if (!responsibleAssignment) return [];
       qb.andWhere('request.owner_section_id = :sectionId', { sectionId: scope.sectionId });
     }
     return qb.orderBy('request.created_at', 'DESC').addOrderBy('request.id', 'DESC').getMany();
