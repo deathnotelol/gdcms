@@ -38,13 +38,11 @@ import {
 } from '../../lib/date';
 import { COPY } from '../../lib/i18n';
 import {
-  canManageCases,
   canEditCases,
   caseDepartmentLabel,
   caseSectionLabel,
   caseTypeLabel,
   isCaseMutable,
-  transitionTargets,
 } from '../../lib/case-management';
 import {
   casesApi,
@@ -118,7 +116,6 @@ export function CaseListPanel({
   const [cancellationCase, setCancellationCase] = useState<CaseRecord | null>(null);
   const [reviewCancellationsOpen, setReviewCancellationsOpen] = useState(false);
 
-  const manager = canManageCases(roleCode);
   const editor = canEditCases(roleCode);
   const dateValidation = validateDateRange({
     fromDate: filters.fromDate,
