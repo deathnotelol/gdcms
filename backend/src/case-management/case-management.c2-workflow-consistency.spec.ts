@@ -421,7 +421,7 @@ describe('Case Module C2 workflow consistency', () => {
     expect(lockCalls).toEqual(['parent:7', 'caseFile:12']);
     expect(unlockedParentReads).toBe(0);
     expect(caseFileSaves()).toHaveLength(0);
-    expect(caseFile.status).toBe(CaseFileStatus.DRAFT);
+    expect(caseFile.status).toBe(CaseFileStatus.IN_PROGRESS);
   });
 
   it('rejects a mutation when the locked Case File no longer belongs to the locked parent', async () => {
@@ -454,12 +454,12 @@ describe('Case Module C2 workflow consistency', () => {
     await service.changeCaseFileStatus(
       {
         caseFileId: 12,
-        status: CaseFileStatus.IN_PROGRESS,
+        status: CaseFileStatus.COMPLETED,
         reason: 'Closed parent transition',
       },
       OFFICER_ACTOR,
     );
-    expect(caseFile.status).toBe(CaseFileStatus.IN_PROGRESS);
+    expect(caseFile.status).toBe(CaseFileStatus.COMPLETED);
     expect(unlockedParentReads).toBe(0);
     expect(lockCalls).toEqual([
       'parent:7',
@@ -515,7 +515,7 @@ describe('Case Module C2 workflow consistency', () => {
     await service.changeCaseFileStatus(
       {
         caseFileId: 12,
-        status: CaseFileStatus.IN_PROGRESS,
+        status: CaseFileStatus.COMPLETED,
         reason: 'Module verification',
         notes: 'Reviewed.',
       },
@@ -541,7 +541,7 @@ describe('Case Module C2 workflow consistency', () => {
       entity_type: 'case_file',
       entity_id: 12,
       old_values: { status: CaseFileStatus.IN_PROGRESS },
-      new_values: { status: CaseFileStatus.IN_PROGRESS },
+      new_values: { status: CaseFileStatus.COMPLETED },
     });
   });
 
