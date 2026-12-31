@@ -350,6 +350,31 @@ export const casesApi = {
       body,
     });
   },
+
+  /** POST /api/cases/:id/cancellation-requests — Staff requests cancellation. */
+  requestCancellation(id: number, reason: string): Promise<CaseCancellationRequest> {
+    return apiRequest<CaseCancellationRequest>(`/cases/${id}/cancellation-requests`, {
+      method: 'POST',
+      body: { reason },
+    });
+  },
+
+  /** GET /api/cases/cancellation-requests — pending requests for the Officer's Section. */
+  cancellationRequests(signal?: AbortSignal): Promise<CaseCancellationRequest[]> {
+    return apiRequest<CaseCancellationRequest[]>('/cases/cancellation-requests', { signal });
+  },
+
+  /** PATCH /api/cases/cancellation-requests/:requestId — Officer decision. */
+  reviewCancellationRequest(
+    requestId: number,
+    decision: 'approved' | 'rejected',
+    decisionReason: string,
+  ): Promise<CaseCancellationRequest> {
+    return apiRequest<CaseCancellationRequest>(`/cases/cancellation-requests/${requestId}`, {
+      method: 'PATCH',
+      body: { decision, decision_reason: decisionReason },
+    });
+  },
 };
 
 export const caseFilesApi = {
