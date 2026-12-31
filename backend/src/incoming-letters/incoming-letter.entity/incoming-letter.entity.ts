@@ -13,6 +13,7 @@ import { User } from '../../users/user.entity';
 import { Department } from '../../departments/department.entity/department.entity';
 import { Section } from '../../sections/section.entity/section.entity';
 import { Case } from '../../case-management/case.entity/case.entity';
+import { CaseFile } from '../../case-management/case-file.entity/case-file.entity';
 import { SecurityClassification } from '../../security-classification.enum';
 import { IncomingLetterStatus } from '../incoming-letter.enums';
 
@@ -28,6 +29,7 @@ import { IncomingLetterStatus } from '../incoming-letter.enums';
 @Index('idx_incoming_letters_department_status', ['department_id', 'status'])
 @Index('idx_incoming_letters_section_status', ['section_id', 'status'])
 @Index('idx_incoming_letters_case', ['case_id'])
+@Index('idx_incoming_letters_case_file', ['case_file_id'])
 @Index('idx_incoming_letters_assignee', ['assigned_to_id'])
 @Index('idx_incoming_letters_created_by', ['created_by'])
 export class IncomingLetter {
@@ -96,6 +98,14 @@ export class IncomingLetter {
   })
   @JoinColumn({ name: 'case_id' })
   case: Case | null;
+
+  /** Direct Case File link required by the approved Incoming Letter workflow. */
+  @Column({ type: 'int', nullable: true })
+  case_file_id: number | null;
+
+  @ManyToOne(() => CaseFile, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'case_file_id' })
+  caseFile: CaseFile | null;
 
   @Column({ type: 'int', nullable: true })
   assigned_to_id: number | null;
