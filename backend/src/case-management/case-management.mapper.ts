@@ -212,7 +212,6 @@ export function toCaseResponse(
     title: value.title,
     description: value.description ?? null,
     status: value.status,
-    priority: value.priority,
     department_id: value.department_id,
     department: toSafeCaseDepartment((value as any).department),
     section_id: value.section_id ?? null,
