@@ -34,7 +34,6 @@ import {
   CASE_FILE_STATUS_LABELS,
   CASE_PRIORITY_LABELS,
   CASE_STATUS_LABELS,
-  canCreateCases,
   canManageCaseTypes,
   canMutateCaseFileUnderCase,
   caseFileWorkflowTargets,
@@ -314,7 +313,7 @@ export function CreateCaseDialog({
   }
 
   const caseTypeScopeDepartmentId =
-    isOfficer || isAssistantSecretary
+    scopedRole
       ? authority.departmentId
       : selectedDepartmentId;
   const availableCaseTypes = caseTypes.filter(
@@ -411,7 +410,7 @@ export function CreateCaseDialog({
       setValidationError(t("ခွင့်ပြုထားသော ဌာန အချက်အလက် မရနိုင်ပါ"));
       return;
     }
-    if (isOfficer && !authority.sectionId) {
+    if ((isOfficer || isStaff) && !authority.sectionId) {
       setValidationError(t("ခွင့်ပြုထားသော ဌာနခွဲ အချက်အလက် မရနိုင်ပါ"));
       return;
     }
