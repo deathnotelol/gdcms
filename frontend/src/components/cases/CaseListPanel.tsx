@@ -24,10 +24,8 @@ import {
 import { PageSection } from '../organization/OrganizationBits';
 import { CaseFilters } from './CaseFilters';
 import {
-  AssignCaseDialog,
   ChangeCaseStatusDialog,
   CreateCaseFileDialog,
-  UnassignCaseDialog,
   UpdateCaseDialog,
   RequestCaseCancellationDialog,
   ReviewCaseCancellationRequestsDialog,
@@ -110,8 +108,6 @@ export function CaseListPanel({
   const navigate = useNavigate();
   const [filters, setFilters] = useState<CaseListQuery>(readStoredFilters);
   const [editing, setEditing] = useState<CaseRecord | null>(null);
-  const [assigning, setAssigning] = useState<CaseRecord | null>(null);
-  const [unassigning, setUnassigning] = useState<CaseRecord | null>(null);
   const [statusChanging, setStatusChanging] = useState<CaseRecord | null>(null);
   const [expandedCaseIds, setExpandedCaseIds] = useState<Set<number>>(
     () => new Set(),
@@ -332,7 +328,7 @@ export function CaseListPanel({
             });
         }
 
-        if (roleCode === 'staff' && Number(row.assigned_to_id) === Number(userId)) {
+        if (roleCode === 'staff') {
           actions.push({
             label: t('ပယ်ဖျက်ရန် တောင်းဆို'),
             icon: 'deactivate',
@@ -341,26 +337,7 @@ export function CaseListPanel({
           });
         }
 
-        if (manager) {
-          actions.push(
-            {
-              label: t('တာဝန်ခွဲဝေရန်'),
-              onClick: () => setAssigning(row),
-              disabled: !mutable,
-            },
-            {
-              label: t('ဖယ်ရှားရန်'),
-              onClick: () => setUnassigning(row),
-              disabled: !mutable || !row.assigned_to_id,
-            },
-            {
-              label: t('အခြေအနေ'),
-              tone: 'success',
-              onClick: () => setStatusChanging(row),
-              disabled: transitionTargets(row.status).length === 0,
-            },
-          );
-        }
+
 
         return <RowActions items={actions} visibleCount={2} />;
       },
@@ -438,18 +415,6 @@ export function CaseListPanel({
         record={editing}
         onClose={() => setEditing(null)}
         onUpdated={refreshAll}
-      />
-      <AssignCaseDialog
-        open={Boolean(assigning)}
-        record={assigning}
-        onClose={() => setAssigning(null)}
-        onChanged={refreshAll}
-      />
-      <UnassignCaseDialog
-        open={Boolean(unassigning)}
-        record={unassigning}
-        onClose={() => setUnassigning(null)}
-        onChanged={refreshAll}
       />
       <ChangeCaseStatusDialog
         open={Boolean(statusChanging)}
