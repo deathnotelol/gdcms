@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { useAction } from '../../hooks/useAction';
 import { t } from '../../lib/i18n';
+import { caseSectionLabel } from '../../lib/case-management';
 import { caseFilesApi } from '../../services/caseManagementApi';
 import type { CaseFileRecord, CaseFileTransferTarget } from '../../types/case-management';
 import { Field, Modal } from '../ui';
@@ -85,7 +86,7 @@ export function CaseFileTransferDialog({
         {record?.responsible_section ? (
           <p>
             <strong>{t('လက်ရှိတာဝန်ခံဌာနခွဲ')}:</strong>{' '}
-            {record.responsible_section.name} ({record.responsible_section.code})
+            {caseSectionLabel(record.responsible_section)}
           </p>
         ) : (
           <p className="alert alert-warning" role="status">
@@ -102,7 +103,7 @@ export function CaseFileTransferDialog({
             disabled={loadingTargets || targets.length === 0}
           >
             {targets.map((target) => (
-              <option key={target.id} value={target.id}>{target.name} ({target.code})</option>
+              <option key={target.id} value={target.id}>{caseSectionLabel(target)}</option>
             ))}
           </select>
         </Field>
