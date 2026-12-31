@@ -85,7 +85,6 @@ export interface SafeStep6CaseSummary {
   case_number: string;
   title: string;
   status: string;
-  priority: string;
   department_id: number;
   section_id: number | null;
 }
