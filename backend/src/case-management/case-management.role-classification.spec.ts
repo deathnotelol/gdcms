@@ -215,7 +215,7 @@ describe('Case and Case File container scope authorization', () => {
     }
   });
 
-  it('preserves Officer Department and Section scope for both containers', async () => {
+  it('makes Case and Case File metadata visible across the same Department', async () => {
     const caseQuery = makeQueryBuilder();
     const fileQuery = makeQueryBuilder();
 
@@ -226,21 +226,21 @@ describe('Case and Case File container scope authorization', () => {
       'caseRecord.department_id = :scopeDepartmentId',
       expect.anything(),
     );
-    expect(caseQuery.andWhere).toHaveBeenCalledWith(
-      '(caseRecord.assigned_to_id = :scopeUserId OR caseRecord.section_id = :scopeSectionId)',
-      expect.anything(),
-    );
     expect(fileQuery.andWhere).toHaveBeenCalledWith(
       'fileCase.department_id = :scopeDepartmentId',
       expect.anything(),
     );
-    expect(fileQuery.andWhere).toHaveBeenCalledWith(
-      '(fileCase.assigned_to_id = :scopeUserId OR fileCase.section_id = :scopeSectionId)',
+    expect(caseQuery.andWhere).not.toHaveBeenCalledWith(
+      expect.stringContaining('section_id'),
+      expect.anything(),
+    );
+    expect(fileQuery.andWhere).not.toHaveBeenCalledWith(
+      expect.stringContaining('section_id'),
       expect.anything(),
     );
   });
 
-  it('keeps Staff limited to assigned Cases and Case Files', async () => {
+  it('does not restrict Department-wide Case and Case File metadata lists to Staff assignments', async () => {
     const caseQuery = makeQueryBuilder();
     const fileQuery = makeQueryBuilder();
 
@@ -248,11 +248,19 @@ describe('Case and Case File container scope authorization', () => {
     await service.applyCaseFileScopeFilters(fileQuery, STAFF_SCOPE, {});
 
     expect(caseQuery.andWhere).toHaveBeenCalledWith(
-      'caseRecord.assigned_to_id = :scopeUserId',
+      'caseRecord.department_id = :scopeDepartmentId',
       expect.anything(),
     );
     expect(fileQuery.andWhere).toHaveBeenCalledWith(
-      'fileCase.assigned_to_id = :scopeUserId',
+      'fileCase.department_id = :scopeDepartmentId',
+      expect.anything(),
+    );
+    expect(caseQuery.andWhere).not.toHaveBeenCalledWith(
+      expect.stringContaining('assigned_to_id'),
+      expect.anything(),
+    );
+    expect(fileQuery.andWhere).not.toHaveBeenCalledWith(
+      expect.stringContaining('assigned_to_id'),
       expect.anything(),
     );
     expect(() =>
