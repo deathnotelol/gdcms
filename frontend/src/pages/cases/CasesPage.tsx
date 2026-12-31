@@ -11,6 +11,7 @@ import { CreateCaseDialog } from '../../components/cases/CaseForms';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../lib/i18n';
 import {
+  canCreateCases,
   canManageCases,
   caseListScopeDescription,
 } from '../../lib/case-management';
@@ -27,7 +28,7 @@ export function CasesPage() {
   const roleCode = session?.user.roleCode;
   const [reloadSignal, setReloadSignal] = useState(0);
   const [createCaseOpen, setCreateCaseOpen] = useState(false);
-  const manager = canManageCases(roleCode);
+  const canCreate = canCreateCases(roleCode);
 
   function refreshList() {
     setReloadSignal((value) => value + 1);
@@ -45,7 +46,7 @@ export function CasesPage() {
             <Badge variant={roleBadgeVariant(roleCode)}>
               {formatRoleLabel(roleCode)}
             </Badge>
-            {manager ? (
+            {canCreate ? (
               <button type="button" className="button button-primary" onClick={() => setCreateCaseOpen(true)}>
                 {t('အမှုအသစ် မှတ်ပုံတင်ရန်')}
               </button>
