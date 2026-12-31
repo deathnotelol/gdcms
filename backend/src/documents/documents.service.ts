@@ -981,7 +981,13 @@ export class DocumentsService {
         manager,
         input.documentId,
       );
-      this.access.assertWriteScope(this.documentScopeResource(document), scope);
+      this.access.assertWriteScope(
+        {
+          ...this.documentScopeResource(document),
+          section_id: await this.getCaseFileOwnerSectionId(manager, document.case_file_id),
+        },
+        scope,
+      );
       this.assertDocumentMutable(document);
 
       if (
@@ -1042,7 +1048,13 @@ export class DocumentsService {
         manager,
         input.documentId,
       );
-      this.access.assertWriteScope(this.documentScopeResource(document), scope);
+      this.access.assertWriteScope(
+        {
+          ...this.documentScopeResource(document),
+          section_id: await this.getCaseFileOwnerSectionId(manager, document.case_file_id),
+        },
+        scope,
+      );
 
       if (document.status === input.status) {
         throw new BadRequestException(
@@ -1115,7 +1127,13 @@ export class DocumentsService {
         manager,
         input.documentId,
       );
-      this.access.assertWriteScope(this.documentScopeResource(document), scope);
+      this.access.assertWriteScope(
+        {
+          ...this.documentScopeResource(document),
+          section_id: await this.getCaseFileOwnerSectionId(manager, document.case_file_id),
+        },
+        scope,
+      );
       this.assertDocumentMutable(document);
 
       const version = await this.getVersionById(manager, input.versionId);
@@ -1219,7 +1237,7 @@ export class DocumentsService {
   private async getCaseFileOwnerSectionId(
     manager: EntityManager,
     caseFileId: number | null,
-  ): Promise<number | null> {
+  ): Promise<number> {
     if (!caseFileId) {
       throw new ForbiddenException(
         'Document access requires a linked Case File owner.',
@@ -1395,7 +1413,7 @@ export class DocumentsService {
       this.access.assertReadScope(
         {
           department_id: letter.department_id,
-          section_id: letter.section_id,
+          section_id: null,
           assigned_to_id: letter.assigned_to_id,
           classification: letter.classification,
           created_by: letter.created_by,
