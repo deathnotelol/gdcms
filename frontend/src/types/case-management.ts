@@ -370,7 +370,6 @@ export interface CaseListQuery {
   case_number?: string;
   title?: string;
   status?: CaseStatus | '';
-  priority?: CasePriority | '';
   case_type_id?: number | '';
   numbering_year?: number | '';
   sequence_no?: number | '';
@@ -391,6 +390,7 @@ export interface CaseFileListQuery {
   section_id?: number | '';
   created_by?: number | '';
   status?: CaseFileStatus | '';
+  priority?: CasePriority | '';
   fromDate?: string;
   toDate?: string;
   page: number;
