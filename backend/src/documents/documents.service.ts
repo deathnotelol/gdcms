@@ -823,7 +823,7 @@ export class DocumentsService {
     let file: ReadStoredFileResult;
     let resolvedDocumentId = 0;
     let resolvedVersionId = 0;
-    let crossSectionGrant: { id: number; reviewed_by: number | null; expires_at: Date | null; requested_days: number } | null = null;
+    let crossSectionGrant: { id: number; reviewed_by: number | null; expires_at: Date | null; granted_days: number } | null = null;
 
     await this.dataSource.transaction(async (manager) => {
       const scope = await this.access.resolveScope(actor, manager);
@@ -934,7 +934,7 @@ export class DocumentsService {
             access_mode: mode,
             cross_section_access_request_id: crossSectionGrant?.id ?? null,
             cross_section_access_approved_by: crossSectionGrant?.reviewed_by ?? null,
-            cross_section_access_duration_days: crossSectionGrant?.requested_days ?? null,
+            cross_section_access_duration_days: crossSectionGrant?.granted_days ?? null,
             cross_section_access_expires_at: crossSectionGrant?.expires_at ?? null,
             reason: effectiveReason,
             accessed_at: new Date(),
