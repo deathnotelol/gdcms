@@ -1713,8 +1713,11 @@ export class SubmissionsService {
       }
 
       await this.access.getActiveCase(manager, caseId);
-      // A Case is an organizational container; linked Submissions carry
-      // their own classification and default to INTERNAL when unspecified.
+      // The Case is Department-shared. A section-scoped Submission records
+      // the submitter's active Section, not an obsolete Case ownership field.
+      if (sectionId === null) {
+        sectionId = scope.sectionId;
+      }
     } else if (input.submissionType === SubmissionType.CASE_FILE) {
       if (!caseFileId) {
         throw new BadRequestException(
@@ -1728,6 +1731,13 @@ export class SubmissionsService {
       }
 
       const caseFile = await this.access.getActiveCaseFile(manager, caseFileId);
+      if (caseFile.responsible_section_id === null) {
+        throw new ConflictException('The target Case File has no Responsible Section.');
+      }
+      if (sectionId !== null && Number(sectionId) !== Number(caseFile.responsible_section_id)) {
+        throw new BadRequestException('The target Section must match the Case File Responsible Section.');
+      }
+      sectionId = caseFile.responsible_section_id;
       if (caseId !== null && Number(caseId) !== Number(caseFile.case_id)) {
         throw new BadRequestException(
           'The target Case does not match the target Case File.',
