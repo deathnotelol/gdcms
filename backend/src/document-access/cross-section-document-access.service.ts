@@ -34,13 +34,17 @@ export class CrossSectionDocumentAccessService {
   async listMine(actor: Step6Actor) {
     const scope = await this.access.resolveScope(actor);
     this.assertOperationalSectionRole(scope);
-    return this.requests.createQueryBuilder('request')
+    const qb = this.requests.createQueryBuilder('request')
       .leftJoin('request.document', 'document').addSelect(['document.id','document.document_number','document.title','document.classification'])
       .leftJoin('request.ownerSection', 'owner').addSelect(['owner.id','owner.name'])
       .leftJoin('request.requesterSection', 'requesterSection').addSelect(['requesterSection.id','requesterSection.name'])
-      .where('(request.requested_by = :userId OR request.owner_section_id = :sectionId)', { userId: scope.user.id, sectionId: scope.sectionId })
-      .andWhere('request.department_id = :departmentId', { departmentId: scope.departmentId })
-      .orderBy('request.created_at', 'DESC').addOrderBy('request.id', 'DESC').getMany();
+      .andWhere('request.department_id = :departmentId', { departmentId: scope.departmentId });
+    if (scope.roleCode === STAFF) {
+      qb.andWhere('request.requested_by = :userId', { userId: scope.user.id });
+    } else {
+      qb.andWhere('request.owner_section_id = :sectionId', { sectionId: scope.sectionId });
+    }
+    return qb.orderBy('request.created_at', 'DESC').addOrderBy('request.id', 'DESC').getMany();
   }
 
   async requestAccess(actor: Step6Actor, documentId: number, reason: string) {
