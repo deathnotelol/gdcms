@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Alert, Field, Modal } from '../ui';
 import { getErrorMessage } from '../../lib/api';
 import { COPY, t } from '../../lib/i18n';
+import { formatUtcDateTime } from '../../lib/date';
 import { crossSectionDocumentAccessApi, type CrossSectionAccessRequest } from '../../services/documentsApi';
 
 export function CrossSectionAccessPanel({ documentId, roleCode, classification, onChanged }: {
@@ -84,7 +85,7 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
               <strong>{item.status.toUpperCase()}</strong>
               <div className="cell-muted">{item.ownerSection?.name ?? t('Owner Section')} · {item.requesterSection?.name ?? t('Requester Section')}</div>
               <div className="cell-muted">{item.reason}</div>
-              {item.expires_at ? <div className="cell-muted">{t('သက်တမ်းကုန်ဆုံးချိန်')}: {new Date(item.expires_at).toLocaleString()}</div> : null}
+              {item.expires_at ? <div className="cell-muted">{t('သက်တမ်းကုန်ဆုံးချိန်')}: {formatUtcDateTime(item.expires_at)}</div> : null}
             </div>
             <div className="record-actions">
               {isOfficer && item.status === 'pending' ? (
