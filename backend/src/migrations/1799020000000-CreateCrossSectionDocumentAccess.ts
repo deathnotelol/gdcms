@@ -13,7 +13,7 @@ export class CreateCrossSectionDocumentAccess1799020000000 implements MigrationI
         `requester_section_id` int NOT NULL,
         `requested_by` int NOT NULL,
         `status` enum('pending','approved','rejected','revoked') NOT NULL DEFAULT 'pending',
-        `requested_days` int NOT NULL,
+        `granted_days` int NOT NULL,
         `reason` varchar(500) NOT NULL,
         `reviewed_by` int NULL,
         `reviewed_at` datetime(6) NULL,
