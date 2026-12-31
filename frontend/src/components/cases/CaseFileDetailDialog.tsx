@@ -389,6 +389,7 @@ export function CaseFileDetailDialog({
                     { label: t("ဖိုင်အမည်"), value: record.file_name },
                     { label: t("အမှု"), value: caseSummaryLabel(record.case) },
                     { label: t("တာဝန်ခံဌာနခွဲ"), value: record.responsible_section ? `${record.responsible_section.name} (${record.responsible_section.code})` : COPY.none },
+                    { label: t('ဦးစားပေး'), value: CASE_PRIORITY_LABELS[record.priority] },
                     { label: COPY.fileDueDate, value: record.due_date ? formatUtcDate(record.due_date) : COPY.none },
                     { label: t('သတ်မှတ်ရက် မှတ်ချက်'), value: record.due_date_notes ?? COPY.none },
                     { label: COPY.status, value: caseFileStatusLabel(record.status) },
