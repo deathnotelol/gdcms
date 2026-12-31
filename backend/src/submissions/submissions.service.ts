@@ -1294,7 +1294,10 @@ export class SubmissionsService {
       this.assertSubmissionNotHistorical(submission);
       const isClassificationRequest = submission.requested_classification !== null && submission.requested_classification !== undefined;
       if (isClassificationRequest) {
-        this.assertClassificationRequestDecisionRole(scope);
+        this.assertClassificationRequestDecisionRole(
+          scope,
+          submission.requested_classification,
+        );
       } else {
         this.assertDecisionRole(scope);
       }
@@ -1460,9 +1463,19 @@ export class SubmissionsService {
     }
   }
 
-  private assertClassificationRequestDecisionRole(scope: Step6Scope): void {
-    if (scope.roleCode !== ASSISTANT_SECRETARY) {
-      throw new ForbiddenException('Only the mapped Assistant Secretary can approve or return a Document classification request.');
+  private assertClassificationRequestDecisionRole(
+    scope: Step6Scope,
+    requestedClassification: SecurityClassification | null,
+  ): void {
+    const requiredRole = requestedClassification === SecurityClassification.TOP_SECRET
+      ? ASSISTANT_SECRETARY
+      : OFFICER;
+    if (scope.roleCode !== requiredRole) {
+      throw new ForbiddenException(
+        requestedClassification === SecurityClassification.TOP_SECRET
+          ? 'Only the mapped Assistant Secretary can decide a Top Secret classification request.'
+          : 'Only an Officer can decide a non-Top-Secret classification request.',
+      );
     }
   }
 
