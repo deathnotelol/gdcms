@@ -733,7 +733,7 @@ export class CaseManagementService {
     return this.dataSource.transaction(async (manager) => {
       const scope = await this.resolveScope(actor, manager);
       this.assertRoutineMutationRole(scope);
-      this.assertCanManageCases(scope);
+      this.assertCanEditCases(scope);
 
       const caseRecord = await this.getCaseForMutation(manager, caseId);
       this.assertCaseWriteScope(caseRecord, scope);
@@ -1956,6 +1956,12 @@ export class CaseManagementService {
       scope.roleCode !== STAFF
     ) {
       throw new ForbiddenException('Your role cannot create Cases.');
+    }
+  }
+
+  private assertCanEditCases(scope: CaseScope): void {
+    if (![ASSISTANT_SECRETARY, OFFICER, STAFF].includes(scope.roleCode)) {
+      throw new ForbiddenException('Your role cannot edit Cases.');
     }
   }
 
