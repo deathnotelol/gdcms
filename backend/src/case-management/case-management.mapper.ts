@@ -252,6 +252,7 @@ export function toCaseFileResponse(
     file_number: value.file_number,
     file_name: value.file_name,
     description: value.description ?? null,
+    priority: value.priority,
     due_date: value.due_date ?? null,
     due_date_notes: value.due_date_notes ?? null,
     status: value.status,
