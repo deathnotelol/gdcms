@@ -160,7 +160,10 @@ interface CreateCaseInput {
 interface UpdateCaseInput {
   title?: string;
   description?: string;
+  priority?: CasePriority;
   caseTypeId?: number;
+  dueDate?: string | null;
+  dueDateNotes?: string;
   notes?: string;
 }
 
@@ -709,6 +712,7 @@ export class CaseManagementService {
     actor: CaseManagementActor,
   ): Promise<CaseResponseDto> {
     this.validateNotes(input.notes);
+    this.validateNotes(input.dueDateNotes);
     this.assertDescription(input.description);
 
     if (
@@ -734,6 +738,8 @@ export class CaseManagementService {
 
       const oldValues = this.caseSnapshot(caseRecord);
       const oldCaseTypeId = caseRecord.case_type_id ?? null;
+      const oldDueDate = caseRecord.due_date;
+      const oldDueDateNotes = this.normalizeNotes(caseRecord.due_date_notes);
 
       if (input.title !== undefined) {
         caseRecord.title = input.title.trim();
@@ -741,6 +747,10 @@ export class CaseManagementService {
       if (input.description !== undefined) {
         caseRecord.description = this.normalizeDescription(input.description);
       }
+      if (input.priority !== undefined) {
+        caseRecord.priority = input.priority;
+      }
+
       if (input.caseTypeId !== undefined) {
         await this.caseTypesService.assertActiveForAssignment(
           input.caseTypeId,
@@ -750,7 +760,34 @@ export class CaseManagementService {
         caseRecord.case_type_id = input.caseTypeId;
       }
 
+      let newDueDate = oldDueDate;
+      if (input.dueDate !== undefined) {
+        newDueDate = input.dueDate === null ? null : this.parseUtcDateTime(input.dueDate, 'due_date');
+        caseRecord.due_date = newDueDate;
+        if (newDueDate === null && input.dueDateNotes === undefined) caseRecord.due_date_notes = null;
+      }
+      if (input.dueDateNotes !== undefined) caseRecord.due_date_notes = this.normalizeNotes(input.dueDateNotes);
+
       const saved = await manager.save(Case, caseRecord);
+
+      const savedDueDate = saved.due_date ?? null;
+      const savedDueDateNotes = this.normalizeNotes(saved.due_date_notes);
+      const dueDateChanged = !this.sameDate(oldDueDate, savedDueDate);
+      const dueDateNotesChanged = savedDueDateNotes !== oldDueDateNotes;
+      if (dueDateChanged || dueDateNotesChanged) {
+        await this.recordCaseDueDateChange(manager, saved.id, oldDueDate, savedDueDate, scope.user.id, 'Case due date updated.', savedDueDateNotes ?? undefined);
+      }
+      if (dueDateChanged) {
+        await this.auditService.createCritical({
+          user_id: scope.user.id,
+          action: 'CASE_DUE_DATE_CHANGED',
+          entity_type: CASE_AUDIT_ENTITY,
+          entity_id: saved.id,
+          description: 'Case due date changed.',
+          old_values: { due_date: oldDueDate ?? null },
+          new_values: { due_date: savedDueDate },
+        }, manager);
+      }
 
       if (Number(oldCaseTypeId ?? 0) !== Number(saved.case_type_id ?? 0)) {
         await this.auditService.createCritical(
