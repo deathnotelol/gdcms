@@ -151,14 +151,17 @@ export class CrossSectionDocumentAccessService {
     });
   }
 
-  async hasActiveGrant(manager: EntityManager, documentId: number, userId: number, ownerSectionId: number): Promise<boolean> {
+  async findActiveGrant(manager: EntityManager, documentId: number, userId: number, ownerSectionId: number): Promise<CrossSectionDocumentAccessRequest | null> {
     const now = new Date();
-    const row = await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder('request')
+    return manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder('request')
       .where('request.document_id = :documentId AND request.requested_by = :userId AND request.owner_section_id = :ownerSectionId', { documentId, userId, ownerSectionId })
       .andWhere('request.status = :approved', { approved: CrossSectionAccessStatus.APPROVED })
       .andWhere('request.expires_at > :now', { now }).andWhere('request.revoked_at IS NULL')
       .orderBy('request.expires_at', 'DESC').getOne();
-    return !!row;
+  }
+
+  async hasActiveGrant(manager: EntityManager, documentId: number, userId: number, ownerSectionId: number): Promise<boolean> {
+    return !!(await this.findActiveGrant(manager, documentId, userId, ownerSectionId));
   }
 
   private async decide(actor: Step6Actor, requestId: number, reason: string, operation: (manager: EntityManager, scope: Step6Scope, request: CrossSectionDocumentAccessRequest) => Promise<CrossSectionDocumentAccessRequest>) {
