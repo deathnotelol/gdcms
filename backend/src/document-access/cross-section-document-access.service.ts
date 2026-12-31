@@ -154,6 +154,8 @@ export class CrossSectionDocumentAccessService {
       await this.assertOwnerOfficer(manager, scope); this.validateReason(reason);
       const request = await this.getRequest(manager, requestId);
       if (Number(request.owner_section_id) !== Number(scope.sectionId) || request.status !== CrossSectionAccessStatus.APPROVED || !request.expires_at || request.expires_at.getTime() <= Date.now()) throw new ForbiddenException('Only active access granted by your Section can be revoked.');
+      const document = await this.getDocument(manager, request.document_id);
+      if (await this.getOwnerSectionId(manager, document) !== Number(request.owner_section_id)) throw new ConflictException('The Document owner Section changed; this grant is no longer active.');
       const revokedAt = new Date();
       await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder()
         .update(CrossSectionDocumentAccessRequest)
