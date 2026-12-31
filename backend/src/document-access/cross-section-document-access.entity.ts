@@ -54,7 +54,7 @@ export class CrossSectionDocumentAccessRequest {
   status: CrossSectionAccessStatus;
 
   @Column({ type: 'int' })
-  requested_days: number;
+  granted_days: number;
 
   @Column({ type: 'varchar', length: 500 })
   reason: string;
