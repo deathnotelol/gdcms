@@ -1,7 +1,5 @@
 import { Transform } from 'class-transformer';
 import {
-  IsDateString,
-  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -10,8 +8,6 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-
-import { CasePriority } from '../../case-management.enums';
 
 export class UpdateCaseDto {
   @IsOptional()
@@ -29,23 +25,9 @@ export class UpdateCaseDto {
   description?: string;
 
   @IsOptional()
-  @IsEnum(CasePriority)
-  priority?: CasePriority;
-
-  @IsOptional()
   @IsInt()
   @Min(1)
   case_type_id?: number;
-
-  @IsOptional()
-  @IsDateString()
-  due_date?: string | null;
-
-  @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString()
-  @MaxLength(2000)
-  due_date_notes?: string;
 
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
