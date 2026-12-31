@@ -148,6 +148,9 @@ function buildHarness() {
     previewHeader: jest.fn(() => 'inline'),
   };
 
+  const crossSectionAccess: any = {
+    findActiveGrant: jest.fn().mockResolvedValue(null),
+  };
   const service = new DocumentsService(
     documentRepository,
     versionRepository,
@@ -157,13 +160,13 @@ function buildHarness() {
     dataSource,
     storage,
     {} as any,
-    {} as any,
+    crossSectionAccess,
   );
   jest
     .spyOn(service as any, 'getCaseFileOwnerSectionId')
     .mockResolvedValue(7);
 
-  return { service, access, auditService, storage, dataSource };
+  return { service, access, auditService, storage, dataSource, crossSectionAccess };
 }
 
 describe('DocumentsService read classification (admin vs executive)', () => {
@@ -395,6 +398,65 @@ describe('DocumentsService read classification (admin vs executive)', () => {
       service.accessFile(OFFICER_ACTOR, 1, null, undefined, 'preview'),
     ).rejects.toThrow(/not permitted to view top_secret/i);
 
+    expect(storage.read).not.toHaveBeenCalled();
+  });
+
+  it('allows an Officer from another Section to preview only with an active grant', async () => {
+    const { service, access, storage, auditService, crossSectionAccess } = buildHarness();
+    const grant = {
+      id: 81,
+      reviewed_by: 12,
+      granted_days: 14,
+      expires_at: new Date(Date.now() + 86400000),
+    };
+    crossSectionAccess.findActiveGrant.mockResolvedValue(grant);
+    jest.spyOn(access, 'resolveScope').mockResolvedValue(OFFICER_SCOPE);
+    jest.spyOn(service as any, 'getDocumentById').mockResolvedValue({
+      ...makeDocument(SecurityClassification.RESTRICTED),
+      case_file_id: 40,
+    });
+    jest.spyOn(service as any, 'getVersionById').mockResolvedValue(
+      makeVersion(SecurityClassification.RESTRICTED),
+    );
+    jest.spyOn(service as any, 'getCaseFileOwnerSectionId').mockResolvedValue(8);
+
+    const result = await service.accessFile(
+      OFFICER_ACTOR, 1, null, undefined, 'preview',
+    );
+
+    expect(result.documentId).toBe(1);
+    expect(crossSectionAccess.findActiveGrant).toHaveBeenCalledWith(
+      expect.anything(), 1, OFFICER_SCOPE.user.id, 8,
+    );
+    expect(storage.read).toHaveBeenCalledTimes(1);
+    expect(auditService.createCritical).toHaveBeenCalledWith(
+      expect.objectContaining({
+        new_values: expect.objectContaining({
+          cross_section_access_request_id: 81,
+          cross_section_access_approved_by: 12,
+          cross_section_access_duration_days: 14,
+        }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('denies cross-Section preview when no active grant exists', async () => {
+    const { service, access, storage, crossSectionAccess } = buildHarness();
+    crossSectionAccess.findActiveGrant.mockResolvedValue(null);
+    jest.spyOn(access, 'resolveScope').mockResolvedValue(OFFICER_SCOPE);
+    jest.spyOn(service as any, 'getDocumentById').mockResolvedValue({
+      ...makeDocument(SecurityClassification.RESTRICTED),
+      case_file_id: 40,
+    });
+    jest.spyOn(service as any, 'getVersionById').mockResolvedValue(
+      makeVersion(SecurityClassification.RESTRICTED),
+    );
+    jest.spyOn(service as any, 'getCaseFileOwnerSectionId').mockResolvedValue(8);
+
+    await expect(
+      service.accessFile(OFFICER_ACTOR, 1, null, undefined, 'preview'),
+    ).rejects.toThrow(/no active cross-section access grant/i);
     expect(storage.read).not.toHaveBeenCalled();
   });
 
