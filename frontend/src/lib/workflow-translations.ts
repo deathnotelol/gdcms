@@ -989,7 +989,7 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'ဝင်ရောက်ခွင့် ငြင်းပယ်ရန်': 'Reject Document Access',
   'ဝင်ရောက်ခွင့် သက်တမ်းတိုးရန်': 'Renew Document Access',
   'ဝင်ရောက်ခွင့် ရုပ်သိမ်းရန်': 'Revoke Document Access',
-  'ခွင့်ပြုမည့်ရက်အရေအတွက် (အများဆုံး ၉၀ ရက်)': 'Access duration in days (maximum 90)',
+  'ခွင့်ပြုမည့်ရက်အရေအတွက်': 'Access duration in days',
   'အကြောင်းပြချက် ထည့်သွင်းပါ။': 'Enter a reason.',
   'ခွင့်ပြုချက် ရုပ်သိမ်းရန်': 'Revoke Access',
   'သက်တမ်းတိုး တောင်းရန်': 'Request Renewal',
