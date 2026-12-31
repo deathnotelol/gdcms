@@ -141,6 +141,11 @@ export function canManageCases(roleCode: string | null | undefined): boolean {
   return roleCode === 'assistant_secretary' || roleCode === 'officer';
 }
 
+/** Staff may edit Cases assigned to them; the API enforces assignment scope. */
+export function canEditCases(roleCode: string | null | undefined): boolean {
+  return canManageCases(roleCode) || roleCode === 'staff';
+}
+
 /** Staff may register a Case, but do not receive Officer/AS management actions. */
 export function canCreateCases(roleCode: string | null | undefined): boolean {
   return canManageCases(roleCode) || roleCode === 'staff';
