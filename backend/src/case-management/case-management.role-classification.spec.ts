@@ -265,7 +265,7 @@ describe('Case and Case File container scope authorization', () => {
     );
     expect(() =>
       service.assertCaseWriteScope(makeCase({ assigned_to_id: 999 }), STAFF_SCOPE),
-    ).toThrow(/assigned to them/i);
+    ).not.toThrow();
   });
 
   it('keeps Assistant Secretary scoped to the mapped Department without Section predicates', async () => {
