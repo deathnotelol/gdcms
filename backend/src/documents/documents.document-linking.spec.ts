@@ -32,6 +32,7 @@ function makeCaseFile(parentCase: Record<string, any>) {
     case_id: parentCase.id,
     department_id: parentCase.department_id,
     section_id: parentCase.section_id,
+    responsible_section_id: parentCase.section_id,
     assigned_to_id: parentCase.assigned_to_id,
     created_by: parentCase.created_by,
   };
