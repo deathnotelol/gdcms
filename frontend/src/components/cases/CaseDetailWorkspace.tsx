@@ -14,7 +14,6 @@ import {
 import {
   CaseDetailGrid,
   CaseFileStatusBadge,
-  CasePriorityBadge,
   CaseSectionTitle,
   CaseStatusBadge,
   HistoryTimeline,
@@ -47,7 +46,6 @@ import {
   canManageCases,
   canMutateCaseFileUnderCase,
   caseDepartmentLabel,
-  casePriorityLabel,
   caseSectionLabel,
   caseStatusLabel,
   caseTypeLabel,
@@ -332,7 +330,6 @@ export function CaseDetailWorkspace({
       <div className="case-detail-toolbar">
         <div className="case-detail-badges">
           <CaseStatusBadge status={record.status} />
-          <CasePriorityBadge priority={record.priority} />
         </div>
         <div className="record-actions">
           {variant === 'page' ? <BackToCasesLink /> : null}
@@ -428,10 +425,6 @@ export function CaseDetailWorkspace({
                 { label: t('ခေါင်းစဉ်'), value: record.title },
                 { label: COPY.status, value: caseStatusLabel(record.status) },
                 {
-                  label: t('ဦးစားပေး'),
-                  value: casePriorityLabel(record.priority),
-                },
-                {
                   label: t('ဌာန'),
                   value: caseDepartmentLabel(
                     record.department,
@@ -467,16 +460,6 @@ export function CaseDetailWorkspace({
                 {
                   label: t('ဖွင့်ချိန်'),
                   value: formatUtcDateTime(record.opened_at),
-                },
-                {
-                  label: t('သတ်မှတ်ရက်'),
-                  value: record.due_date
-                    ? formatUtcDate(record.due_date)
-                    : COPY.none,
-                },
-                {
-                  label: t('သတ်မှတ်ရက် မှတ်ချက်'),
-                  value: record.due_date_notes ?? COPY.none,
                 },
                 {
                   label: t('ပိတ်သိမ်းချိန်'),
