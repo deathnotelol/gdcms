@@ -386,8 +386,8 @@ export function CaseDetailWorkspace({
             </button>
           ) : null}
           {roleCode === 'officer' ? (
-            <button type="button" className="button button-secondary button-small" onClick={() => setReviewCancellationsOpen(true)}>
-              {t('Cancel Request များ')}
+            <button type="button" className="button button-primary button-small" onClick={() => setReviewCancellationsOpen(true)}>
+              {t('ပယ်ဖျက်ရန် တောင်းဆိုချက်များ · အတည်ပြု / ပယ်ချ')}
             </button>
           ) : null}
           {canCreateFile ? (
