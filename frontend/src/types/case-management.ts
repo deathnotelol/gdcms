@@ -171,7 +171,6 @@ export interface CaseRecord {
   title: string;
   description: string | null;
   status: CaseStatus;
-  priority: CasePriority;
   department_id: number;
   department: SafeCaseDepartment | null;
   section_id: number | null;
