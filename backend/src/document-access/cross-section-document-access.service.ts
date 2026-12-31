@@ -73,7 +73,7 @@ export class CrossSectionDocumentAccessService {
       const request = manager.create(CrossSectionDocumentAccessRequest, {
         document_id: document.id, department_id: document.department_id, owner_section_id: ownerSectionId,
         requester_section_id: Number(scope.sectionId), requested_by: scope.user.id,
-        status: CrossSectionAccessStatus.PENDING, requested_days: 0, reason: reason.trim(),
+        status: CrossSectionAccessStatus.PENDING, granted_days: 0, reason: reason.trim(),
         reviewed_by: null, reviewed_at: null, decision_reason: null, expires_at: null,
         renewal_of_id: null, revoked_by: null, revoked_at: null, revocation_reason: null,
       });
@@ -90,7 +90,7 @@ export class CrossSectionDocumentAccessService {
       const document = await this.getDocument(manager, request.document_id);
       if (document.classification === SecurityClassification.TOP_SECRET) throw new ForbiddenException('Top Secret Documents cannot receive cross-Section grants.');
       request.status = CrossSectionAccessStatus.APPROVED;
-      request.requested_days = durationDays;
+      request.granted_days = durationDays;
       request.expires_at = new Date(Date.now() + durationDays * 86400000);
       request.reviewed_by = scope.user.id; request.reviewed_at = new Date(); request.decision_reason = reason.trim();
       await manager.save(request);
@@ -122,7 +122,7 @@ export class CrossSectionDocumentAccessService {
       const renewal = manager.create(CrossSectionDocumentAccessRequest, {
         document_id: original.document_id, department_id: original.department_id, owner_section_id: original.owner_section_id,
         requester_section_id: original.requester_section_id, requested_by: scope.user.id, status: CrossSectionAccessStatus.PENDING,
-        requested_days: 0, reason: reason.trim(), reviewed_by: null, reviewed_at: null, decision_reason: null,
+        granted_days: 0, reason: reason.trim(), reviewed_by: null, reviewed_at: null, decision_reason: null,
         expires_at: null, renewal_of_id: original.id, revoked_by: null, revoked_at: null, revocation_reason: null,
       });
       const saved = await manager.save(renewal);
@@ -223,6 +223,6 @@ export class CrossSectionDocumentAccessService {
     await manager.save(Notification, manager.create(Notification, { user_id: userId, event_type: type, title, message, target_path: path, is_read: false, read_at: null }));
   }
   private snapshot(request: CrossSectionDocumentAccessRequest) {
-    return { request_id: request.id, document_id: request.document_id, department_id: request.department_id, owner_section_id: request.owner_section_id, requester_section_id: request.requester_section_id, requested_by: request.requested_by, status: request.status, duration_days: request.requested_days, expires_at: request.expires_at, renewal_of_id: request.renewal_of_id, reviewed_by: request.reviewed_by, reviewed_at: request.reviewed_at, revoked_by: request.revoked_by, revoked_at: request.revoked_at, reason: request.reason, decision_reason: request.decision_reason, revocation_reason: request.revocation_reason };
+    return { request_id: request.id, document_id: request.document_id, department_id: request.department_id, owner_section_id: request.owner_section_id, requester_section_id: request.requester_section_id, requested_by: request.requested_by, status: request.status, duration_days: request.granted_days, expires_at: request.expires_at, renewal_of_id: request.renewal_of_id, reviewed_by: request.reviewed_by, reviewed_at: request.reviewed_at, revoked_by: request.revoked_by, revoked_at: request.revoked_at, reason: request.reason, decision_reason: request.decision_reason, revocation_reason: request.revocation_reason };
   }
 }
