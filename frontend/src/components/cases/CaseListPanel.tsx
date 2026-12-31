@@ -97,6 +97,7 @@ function readStoredFilters(): CaseListQuery {
 
 export function CaseListPanel({
   roleCode,
+  userId,
   reloadSignal,
 }: {
   roleCode: string | null | undefined;
@@ -318,7 +319,7 @@ export function CaseListPanel({
           },
         ];
 
-        if (editor) {
+        if (editor && (roleCode !== 'staff' || Number(row.assigned_to_id) === Number(userId))) {
           actions.push({
               label: COPY.update,
               icon: 'edit',
