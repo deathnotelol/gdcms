@@ -164,6 +164,8 @@ export interface CaseFileResponseDto {
   id: number;
   case_id: number;
   case: SafeCaseSummaryDto | null;
+  responsible_section_id: number | null;
+  responsible_section: SafeCaseSectionDto | null;
   file_reference: string;
   sequence_no: number;
   file_number: string;
