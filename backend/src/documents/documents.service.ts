@@ -843,6 +843,7 @@ export class DocumentsService {
       const ownerSectionId = await this.getCaseFileOwnerSectionId(
         manager,
         document.case_file_id,
+        true,
       );
       const documentResource = {
         ...this.documentScopeResource(document),
@@ -1263,17 +1264,18 @@ export class DocumentsService {
   private async getCaseFileOwnerSectionId(
     manager: EntityManager,
     caseFileId: number | null,
+    lockOwner = false,
   ): Promise<number> {
     if (!caseFileId) {
       throw new ForbiddenException(
         'Document access requires a linked Case File owner.',
       );
     }
-    const caseFile = await manager.getRepository(CaseFile).createQueryBuilder('caseFile')
-      .setLock('pessimistic_read')
+    const query = manager.getRepository(CaseFile).createQueryBuilder('caseFile')
       .select(['caseFile.id', 'caseFile.responsible_section_id'])
-      .where('caseFile.id = :caseFileId', { caseFileId })
-      .getOne();
+      .where('caseFile.id = :caseFileId', { caseFileId });
+    if (lockOwner) query.setLock('pessimistic_read');
+    const caseFile = await query.getOne();
     if (!caseFile || !caseFile.responsible_section_id) {
       throw new ForbiddenException(
         'The linked Case File has no Responsible Section.',
