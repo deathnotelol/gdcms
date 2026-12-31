@@ -314,7 +314,7 @@ export const casesApi = {
     });
   },
 
-  /** POST /api/cases — assistant_secretary / officer only. */
+  /** POST /api/cases — Staff, Officer, and Assistant Secretary; server resolves Staff scope. */
   create(body: CreateCaseBody): Promise<CaseRecord> {
     return apiRequest<CaseRecord>('/cases', { method: 'POST', body });
   },
