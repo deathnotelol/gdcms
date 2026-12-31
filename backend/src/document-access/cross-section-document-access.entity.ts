@@ -1,5 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { Document } from '../documents/document.entity/document.entity';
+import { Department } from '../departments/department.entity/department.entity';
 import { Section } from '../sections/section.entity/section.entity';
 import { User } from '../users/user.entity';
 
@@ -28,6 +29,10 @@ export class CrossSectionDocumentAccessRequest {
 
   @Column({ type: 'int' })
   department_id: number;
+
+  @ManyToOne(() => Department, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'department_id' })
+  department: Department;
 
   @Column({ type: 'int' })
   owner_section_id: number;
