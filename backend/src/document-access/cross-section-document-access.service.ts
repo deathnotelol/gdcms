@@ -127,7 +127,7 @@ export class CrossSectionDocumentAccessService {
   async revoke(actor: Step6Actor, requestId: number, reason: string) {
     return this.dataSource.transaction(async manager => {
       const scope = await this.access.resolveScope(actor, manager);
-      this.assertOwnerOfficer(scope); this.validateReason(reason);
+      await this.assertOwnerOfficer(manager, scope); this.validateReason(reason);
       const request = await this.getRequest(manager, requestId);
       if (Number(request.owner_section_id) !== Number(scope.sectionId) || request.status !== CrossSectionAccessStatus.APPROVED || !request.expires_at || request.expires_at.getTime() <= Date.now()) throw new ForbiddenException('Only active access granted by your Section can be revoked.');
       request.status = CrossSectionAccessStatus.REVOKED; request.revoked_by = scope.user.id; request.revoked_at = new Date(); request.revocation_reason = reason.trim();
@@ -150,7 +150,7 @@ export class CrossSectionDocumentAccessService {
 
   private async decide(actor: Step6Actor, requestId: number, reason: string, operation: (manager: EntityManager, scope: Step6Scope, request: CrossSectionDocumentAccessRequest) => Promise<CrossSectionDocumentAccessRequest>) {
     return this.dataSource.transaction(async manager => {
-      const scope = await this.access.resolveScope(actor, manager); this.assertOwnerOfficer(scope); this.validateReason(reason);
+      const scope = await this.access.resolveScope(actor, manager); await this.assertOwnerOfficer(manager, scope); this.validateReason(reason);
       const request = await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder('request').setLock('pessimistic_write').where('request.id = :requestId', { requestId }).getOne();
       if (!request) throw new NotFoundException('Access request not found.');
       if (Number(request.owner_section_id) !== Number(scope.sectionId)) throw new ForbiddenException('Only the owner Section Officer may decide this request.');
@@ -163,9 +163,11 @@ export class CrossSectionDocumentAccessService {
     this.access.assertOperational(scope);
     if (scope.roleCode !== STAFF && scope.roleCode !== OFFICER) throw new ForbiddenException('This action is limited to Staff and Officers.');
   }
-  private assertOwnerOfficer(scope: Step6Scope) {
+  private async assertOwnerOfficer(manager: EntityManager, scope: Step6Scope) {
     this.access.assertOperational(scope);
     if (scope.roleCode !== OFFICER || !scope.sectionId) throw new ForbiddenException('Only an Officer can manage access for their own Section.');
+    const assignment = await manager.getRepository(UserSectionAssignment).findOne({ where: { user_id: scope.user.id, section_id: scope.sectionId, end_date: null, is_responsible_officer: true } });
+    if (!assignment) throw new ForbiddenException('Only the active Responsible Officer of the owner Section can decide or revoke access.');
   }
   private validateReason(reason: string) {
     if (typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 500) throw new BadRequestException('Reason must be between 3 and 500 characters.');
@@ -194,7 +196,7 @@ export class CrossSectionDocumentAccessService {
   }
   private async notifyOwnerOfficers(manager: EntityManager, sectionId: number, requestId: number, type: string, title: string, message: string) {
     const rows = await manager.getRepository(UserSectionAssignment).createQueryBuilder('assignment').innerJoin('assignment.user','user').innerJoin('user.role','role')
-      .select('user.id','user_id').where('assignment.section_id = :sectionId',{sectionId}).andWhere('assignment.end_date IS NULL').andWhere('user.isActive = :active',{active:true}).andWhere('role.code = :officer',{officer:OFFICER}).getRawMany();
+      .select('user.id','user_id').where('assignment.section_id = :sectionId',{sectionId}).andWhere('assignment.end_date IS NULL').andWhere('user.isActive = :active',{active:true}).andWhere('role.code = :officer',{officer:OFFICER}).andWhere('assignment.is_responsible_officer = 1').getRawMany();
     for (const row of rows) await this.notify(manager, Number(row.user_id), type, title, message, `/documents/access-requests?request=${requestId}`);
   }
   private async notify(manager: EntityManager, userId: number, type: string, title: string, message: string, path: string) {
