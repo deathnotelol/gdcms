@@ -38,7 +38,8 @@ export class CrossSectionDocumentAccessService {
       .leftJoin('request.document', 'document').addSelect(['document.id','document.document_number','document.title','document.classification'])
       .leftJoin('request.ownerSection', 'owner').addSelect(['owner.id','owner.name'])
       .leftJoin('request.requesterSection', 'requesterSection').addSelect(['requesterSection.id','requesterSection.name'])
-      .andWhere('request.department_id = :departmentId', { departmentId: scope.departmentId });
+      .andWhere('request.department_id = :departmentId', { departmentId: scope.departmentId })
+      .andWhere('document.classification <> :topSecret', { topSecret: SecurityClassification.TOP_SECRET });
     if (scope.roleCode === OFFICER) {
       const responsibleAssignment = await this.assignments.createQueryBuilder('assignment')
         .where('assignment.user_id = :userId AND assignment.section_id = :sectionId', { userId: scope.user.id, sectionId: scope.sectionId })
