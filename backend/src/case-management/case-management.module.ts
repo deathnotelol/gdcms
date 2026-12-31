@@ -9,6 +9,7 @@ import { UserDepartmentAssignment } from '../user-department-assignments/user-de
 import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
 
 import { Case } from './case.entity/case.entity';
+import { CaseCancellationRequest } from './case-cancellation-request.entity';
 import { CaseAssignmentHistory } from './case.entity/case-assignment-history.entity/case-assignment-history.entity';
 import { CaseDueDateHistory } from './case.entity/case-due-date-history.entity/case-due-date-history.entity';
 import { CaseStatusHistory } from './case.entity/case-status-history.entity/case-status-history.entity';
@@ -26,6 +27,7 @@ import { NumberingService } from './numbering.service';
   imports: [
     TypeOrmModule.forFeature([
       Case,
+      CaseCancellationRequest,
       CaseFile,
       CaseFileOwnershipHistory,
       CaseStatusHistory,
