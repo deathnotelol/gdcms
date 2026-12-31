@@ -1373,9 +1373,9 @@ export class SubmissionsService {
 
     const saved = await manager.save(Submission, submission);
 
-    // A reviewer decision completes the pending review notification for this
-    // Assistant Secretary. Keep the notification record for history, but clear
-    // its unread state so the bell badge updates on the next refresh.
+    // A reviewer decision completes the pending notification for the acting
+    // Section Officer or mapped Assistant Secretary. Keep the record for
+    // history, but clear its unread state.
     if (submission.requested_classification !== null && submission.requested_classification !== undefined) {
       await manager.getRepository(Notification)
         .createQueryBuilder()
