@@ -24,8 +24,8 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
     if ((roleCode !== 'staff' && roleCode !== 'officer') || classification === 'top_secret') return;
     setLoading(true); setError(null);
     try {
-      const result = await crossSectionDocumentAccessApi.list();
-      setItems(result.filter((item) => item.document_id === documentId));
+      const result = await crossSectionDocumentAccessApi.list(documentId);
+      setItems(result);
     } catch (caught) {
       setError(getErrorMessage(caught));
     } finally {
