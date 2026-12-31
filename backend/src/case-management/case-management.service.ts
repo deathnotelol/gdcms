@@ -1049,13 +1049,21 @@ export class CaseManagementService {
     if (scope.roleCode !== OFFICER || !scope.sectionId) {
       throw new ForbiddenException('Only the responsible Section Officer may review cancellation requests.');
     }
-    return this.caseStatusHistoryRepository.manager
+    const result = await this.caseStatusHistoryRepository.manager
       .getRepository(CaseCancellationRequest)
       .createQueryBuilder('request')
+      .innerJoin(Case, 'caseRecord', 'caseRecord.id = request.case_id')
+      .addSelect('caseRecord.case_number', 'case_number')
+      .addSelect('caseRecord.title', 'case_title')
       .where('request.section_id = :sectionId', { sectionId: scope.sectionId })
       .andWhere('request.status = :status', { status: 'pending' })
       .orderBy('request.created_at', 'ASC')
-      .getMany();
+      .getRawAndEntities();
+    return result.entities.map((request, index) => ({
+      ...request,
+      case_number: result.raw[index]?.case_number ?? '',
+      case_title: result.raw[index]?.case_title ?? '',
+    }));
   }
 
   async reviewCancellationRequest(
