@@ -2083,6 +2083,33 @@ a {
   text-decoration: underline;
 }
 
+.case-title-link {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  color: var(--text-strong, var(--foreground));
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 750;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.case-title-link:hover {
+  color: var(--brand-700);
+  text-decoration: underline;
+}
+
+.case-title-link:focus-visible {
+  outline: none;
+  border-radius: 3px;
+  box-shadow: var(--focus-ring);
+}
+
 .scope-note {
   display: flex;
   align-items: flex-start;
