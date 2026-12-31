@@ -98,8 +98,8 @@ export class CrossSectionDocumentAccessService {
       request.expires_at = new Date(Date.now() + durationDays * 86400000);
       request.reviewed_by = scope.user.id; request.reviewed_at = new Date(); request.decision_reason = reason.trim();
       await manager.save(request);
-      await this.notify(manager, request.requested_by, 'cross_section_access_approved', 'Document access approved', `Access is approved for ${durationDays} days.`, `/documents/${request.document_id}`);
-      await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_APPROVED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'Cross-Section Document access approved.', old_values: null, new_values: this.snapshot(request) }, manager);
+      await this.notify(manager, request.requested_by, request.renewal_of_id ? 'cross_section_access_renewal_approved' : 'cross_section_access_approved', request.renewal_of_id ? 'Document access renewed' : 'Document access approved', `Access is approved for ${durationDays} days.`, `/documents/${request.document_id}`);
+      await this.audit.create({ user_id: scope.user.id, action: request.renewal_of_id ? 'CROSS_SECTION_ACCESS_RENEWAL_APPROVED' : 'CROSS_SECTION_ACCESS_APPROVED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'Cross-Section Document access approved.', old_values: null, new_values: this.snapshot(request) }, manager);
       return request;
     });
   }
@@ -108,8 +108,8 @@ export class CrossSectionDocumentAccessService {
     return this.decide(actor, requestId, reason, async (manager, scope, request) => {
       request.status = CrossSectionAccessStatus.REJECTED; request.reviewed_by = scope.user.id; request.reviewed_at = new Date(); request.decision_reason = reason.trim();
       await manager.save(request);
-      await this.notify(manager, request.requested_by, 'cross_section_access_rejected', 'Document access rejected', reason.trim(), `/documents/${request.document_id}`);
-      await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_REJECTED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'Cross-Section Document access rejected.', old_values: null, new_values: this.snapshot(request) }, manager);
+      await this.notify(manager, request.requested_by, request.renewal_of_id ? 'cross_section_access_renewal_rejected' : 'cross_section_access_rejected', request.renewal_of_id ? 'Document access renewal rejected' : 'Document access rejected', reason.trim(), `/documents/${request.document_id}`);
+      await this.audit.create({ user_id: scope.user.id, action: request.renewal_of_id ? 'CROSS_SECTION_ACCESS_RENEWAL_REJECTED' : 'CROSS_SECTION_ACCESS_REJECTED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'Cross-Section Document access rejected.', old_values: null, new_values: this.snapshot(request) }, manager);
       return request;
     });
   }
