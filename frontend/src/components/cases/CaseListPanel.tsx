@@ -39,6 +39,7 @@ import {
 import { COPY } from '../../lib/i18n';
 import {
   canManageCases,
+  canEditCases,
   caseDepartmentLabel,
   caseSectionLabel,
   caseTypeLabel,
@@ -118,6 +119,7 @@ export function CaseListPanel({
   const [createCaseFor, setCreateCaseFor] = useState<CaseRecord | null>(null);
 
   const manager = canManageCases(roleCode);
+  const editor = canEditCases(roleCode);
   const dateValidation = validateDateRange({
     fromDate: filters.fromDate,
     toDate: filters.toDate,
@@ -316,14 +318,17 @@ export function CaseListPanel({
           },
         ];
 
-        if (manager) {
-          actions.push(
-            {
+        if (editor) {
+          actions.push({
               label: COPY.update,
               icon: 'edit',
               onClick: () => setEditing(row),
               disabled: !mutable,
-            },
+            });
+        }
+
+        if (manager) {
+          actions.push(
             {
               label: t('တာဝန်ခွဲဝေရန်'),
               onClick: () => setAssigning(row),
