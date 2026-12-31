@@ -12,7 +12,7 @@ import {
 import { User } from '../../users/user.entity';
 import { Section } from '../../sections/section.entity/section.entity';
 import { Case } from '../case.entity/case.entity';
-import { CaseFileStatus } from '../case-management.enums';
+import { CaseFileStatus, CasePriority } from '../case-management.enums';
 
 @Entity('case_files')
 @Index('uq_case_files_file_reference', ['file_reference'], { unique: true })
@@ -21,6 +21,7 @@ import { CaseFileStatus } from '../case-management.enums';
 })
 @Index('idx_case_files_case_status', ['case_id', 'status'])
 @Index('idx_case_files_due_date', ['due_date'])
+@Index('idx_case_files_priority_status', ['priority', 'status'])
 @Index('idx_case_files_created_by', ['created_by'])
 @Index('idx_case_files_responsible_section', ['responsible_section_id'])
 export class CaseFile {
@@ -68,6 +69,9 @@ export class CaseFile {
     default: CaseFileStatus.DRAFT,
   })
   status: CaseFileStatus;
+
+  @Column({ type: 'enum', enum: CasePriority, default: CasePriority.MEDIUM })
+  priority: CasePriority;
 
   /** UTC due date for this Case File. */
   @Column({ type: 'datetime', precision: 6, nullable: true })
