@@ -1122,8 +1122,6 @@ export class Step9Schema1795408332765 implements MigrationInterface {
       `DROP INDEX \`uq_document_versions_document_version\` ON \`document_versions\``,
     );
     await queryRunner.query(
-    );
-    await queryRunner.query(
       `DROP INDEX \`idx_document_versions_document\` ON \`document_versions\``,
     );
     await queryRunner.query(
