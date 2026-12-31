@@ -59,7 +59,7 @@ function makeCaseFile(): CaseFile {
     file_number: 'GDCMS/2026/000001/01',
     file_name: 'Evidence.pdf',
     description: null,
-    status: CaseFileStatus.DRAFT,
+    status: CaseFileStatus.IN_PROGRESS,
     due_date: new Date('2026-01-15T00:00:00.000Z'),
     due_date_notes: 'original file note',
     created_by: 42,
