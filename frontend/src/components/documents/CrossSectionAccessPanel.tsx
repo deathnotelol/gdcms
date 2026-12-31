@@ -115,8 +115,8 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
         <form id="cross-section-access-form" className="form-grid" onSubmit={submit}>
           {error ? <Alert variant="error" title={COPY.actionFailedTitle}>{error}</Alert> : null}
           {dialog === 'approve' ? (
-            <Field label={t('ခွင့်ပြုမည့်ရက်အရေအတွက် (အများဆုံး ၉၀ ရက်)')} htmlFor="cross-access-days" required>
-              <input id="cross-access-days" type="number" min="1" max="90" value={duration} onChange={(event) => setDuration(event.target.value)} />
+            <Field label={t('ခွင့်ပြုမည့်ရက်အရေအတွက်')} htmlFor="cross-access-days" required>
+              <input id="cross-access-days" type="number" min="1" value={duration} onChange={(event) => setDuration(event.target.value)} />
             </Field>
           ) : null}
           <Field label={t('အကြောင်းပြချက်')} htmlFor="cross-access-reason" required>
