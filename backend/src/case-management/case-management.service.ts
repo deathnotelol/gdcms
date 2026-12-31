@@ -197,6 +197,7 @@ interface CreateCaseFileInput {
   fileName: string;
   description?: string;
   priority?: CasePriority;
+  status?: CaseFileStatus;
   dueDate?: string;
   /** Bounded note describing the current due date. */
   dueDateNotes?: string;
@@ -1234,6 +1235,11 @@ export class CaseManagementService {
         caseRecord.sequence_no,
       );
       const dueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
+      const initialStatus = input.status ?? CaseFileStatus.IN_PROGRESS;
+      if (![CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED].includes(initialStatus)) {
+        throw new BadRequestException('New Case Files must start In Progress or Completed.');
+      }
+      this.assertCaseFileStatusPermission(initialStatus, scope);
       // H2: only NEW Case Files receive a generated canonical number. The
       // caller's legacy `file_reference` is deliberately ignored here, and no
       // update path in this service rewrites file_number/file_reference.
@@ -1253,7 +1259,7 @@ export class CaseManagementService {
         priority: input.priority ?? CasePriority.MEDIUM,
         due_date: dueDate,
         due_date_notes: this.normalizeNotes(input.dueDateNotes),
-        status: CaseFileStatus.DRAFT,
+        status: initialStatus,
         created_by: scope.user.id,
         updated_by: scope.user.id,
         archived_by: null,
@@ -1266,7 +1272,7 @@ export class CaseManagementService {
         manager,
         saved.id,
         null,
-        CaseFileStatus.DRAFT,
+        initialStatus,
         scope.user.id,
         'SYSTEM_INITIAL_STATUS',
         input.notes,
@@ -1602,6 +1608,9 @@ export class CaseManagementService {
         );
       }
 
+      if (![CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED].includes(input.status)) {
+        throw new BadRequestException('Case File status must be In Progress or Completed.');
+      }
       const allowed = CASE_FILE_TRANSITIONS[caseFile.status] ?? [];
       if (!allowed.includes(input.status)) {
         throw new BadRequestException(
