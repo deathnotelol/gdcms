@@ -141,6 +141,11 @@ export function canManageCases(roleCode: string | null | undefined): boolean {
   return roleCode === 'assistant_secretary' || roleCode === 'officer';
 }
 
+/** Staff may register a Case, but do not receive Officer/AS management actions. */
+export function canCreateCases(roleCode: string | null | undefined): boolean {
+  return canManageCases(roleCode) || roleCode === 'staff';
+}
+
 /** Explains the server-enforced Case read scope for each GDCMS role. */
 export function caseListScopeDescription(
   roleCode: string | null | undefined,
@@ -155,7 +160,7 @@ export function caseListScopeDescription(
     case 'officer':
       return t('မိမိဌာန၏ တာဝန်ကျ Section အတွင်းရှိ သို့မဟုတ် မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။');
     case 'staff':
-      return t('မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကိုသာ ကြည့်ရှုနိုင်ပါသည်။');
+      return t('မိမိဌာနအတွင်းရှိ အမှုအချက်အလက်များကို ကြည့်ရှုနိုင်ပြီး မိမိထံ တာဝန်ပေးအပ်ထားသော အမှုများကို ဆောင်ရွက်နိုင်ပါသည်။');
     default:
       return t('ဝင်ရောက်ခွင့်နှင့် လုပ်ငန်းစဉ်စည်းမျဉ်းများအလိုက် အမှုများကို ဆာဗာက စစ်ထုတ်ပြသပါသည်။');
   }
