@@ -119,7 +119,9 @@ export function CaseListPanel({
   const [caseFileReloads, setCaseFileReloads] = useState<
     Record<number, number>
   >({});
-  const [createCaseFor, setCreateCaseFor] = useState<CaseRecord | null>(null);\n  const [cancellationCase, setCancellationCase] = useState<CaseRecord | null>(null);\n  const [reviewCancellationsOpen, setReviewCancellationsOpen] = useState(false);
+  const [createCaseFor, setCreateCaseFor] = useState<CaseRecord | null>(null);
+  const [cancellationCase, setCancellationCase] = useState<CaseRecord | null>(null);
+  const [reviewCancellationsOpen, setReviewCancellationsOpen] = useState(false);
 
   const manager = canManageCases(roleCode);
   const editor = canEditCases(roleCode);
