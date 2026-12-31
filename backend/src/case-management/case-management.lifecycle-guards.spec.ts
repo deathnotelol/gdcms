@@ -18,7 +18,7 @@ const STAFF_SCOPE = {
   user: { id: 42 },
   roleCode: 'staff',
   departmentId: 1,
-  sectionId: null,
+  sectionId: 5,
   unrestricted: false,
 };
 
@@ -32,7 +32,7 @@ const OFFICER_SCOPE = {
   user: { id: 42 },
   roleCode: 'officer',
   departmentId: 1,
-  sectionId: null,
+  sectionId: 5,
   unrestricted: false,
 };
 
