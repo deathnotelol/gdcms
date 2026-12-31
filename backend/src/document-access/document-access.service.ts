@@ -102,6 +102,8 @@ interface DateRange {
 interface ScopeFilterOptions {
   alias: string;
   assigneeColumn?: string;
+  sectionColumn?: string;
+  enforceSectionScope?: boolean;
   allowExecutiveTopSecretAcrossDepartments?: boolean;
 }
 
@@ -436,7 +438,7 @@ export class DocumentAccessService {
     const alias = options.alias;
     const classificationColumn = `${alias}.classification`;
     const departmentColumn = `${alias}.department_id`;
-    const sectionColumn = `${alias}.section_id`;
+    const sectionColumn = options.sectionColumn ?? `${alias}.section_id`;
     const assigneeColumn = options.assigneeColumn
       ? `${alias}.${options.assigneeColumn}`
       : `${alias}.assigned_to_id`;
@@ -499,7 +501,10 @@ export class DocumentAccessService {
         );
       }
 
-      if (SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
+      if (
+        options.enforceSectionScope !== false &&
+        SECTION_SCOPED_ROLES.includes(scope.roleCode)
+      ) {
         qb.andWhere(
           `(${assigneeColumn} = :scopeUserId OR ${sectionColumn} = :scopeSectionId)`,
           {
