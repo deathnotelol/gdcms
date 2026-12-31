@@ -372,7 +372,7 @@ export const casesApi = {
   ): Promise<CaseCancellationRequest> {
     return apiRequest<CaseCancellationRequest>(`/cases/cancellation-requests/${requestId}`, {
       method: 'PATCH',
-      body: { decision, decision_reason: decisionReason },
+      body: { decision, reason: decisionReason },
     });
   },
 };
