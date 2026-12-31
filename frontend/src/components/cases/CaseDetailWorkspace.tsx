@@ -231,7 +231,7 @@ export function CaseDetailWorkspace({
 
   const mutable = isCaseMutable(record);
   const canEdit = canEditCases(roleCode) && mutable;
-  const canStatus = manager && transitionTargets(record.status).length > 0;
+  const canStatus = manager && transitionTargets(record.status, roleCode === 'officer').length > 0;
   const canRequestCancellation = roleCode === 'staff' && mutable;
   const canCreateFile =
     canCreateCaseFiles(roleCode) && canMutateCaseFileUnderCase(record.status);
@@ -822,6 +822,7 @@ export function CaseDetailWorkspace({
         record={record}
         onClose={() => setStatusOpen(false)}
         onChanged={refreshAll}
+        allowCancellation={roleCode === 'officer'}
       />
       <RequestCaseCancellationDialog
         open={cancellationOpen}
