@@ -324,8 +324,8 @@ export interface CrossSectionAccessRequest {
 }
 
 export const crossSectionDocumentAccessApi = {
-  list(): Promise<CrossSectionAccessRequest[]> {
-    return apiRequest<CrossSectionAccessRequest[]>('/documents/access-requests');
+  list(documentId: number): Promise<CrossSectionAccessRequest[]> {
+    return apiRequest<CrossSectionAccessRequest[]>('/documents/access-requests', { query: { document_id: documentId } });
   },
   request(documentId: number, reason: string): Promise<CrossSectionAccessRequest> {
     return apiRequest<CrossSectionAccessRequest>(`/documents/${documentId}/access-requests`, { method: 'POST', body: { reason } });
