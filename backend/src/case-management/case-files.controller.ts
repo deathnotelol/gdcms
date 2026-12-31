@@ -8,7 +8,6 @@ import {
   Post,
   Query,
   Req,
-  Body,
   UseGuards,
 } from '@nestjs/common';
 
