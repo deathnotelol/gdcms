@@ -22,6 +22,7 @@ import { CaseFileQueryDto } from './dto/case-file-query.dto/case-file-query.dto'
 import { CaseQueryDto } from './dto/case-query.dto/case-query.dto';
 import { CaseStatusHistoryQueryDto } from './dto/case-status-history-query.dto/case-status-history-query.dto';
 import { ChangeCaseStatusDto } from './dto/change-case-status.dto/change-case-status.dto';
+import { CreateCaseCancellationRequestDto, ReviewCaseCancellationRequestDto } from './dto/case-cancellation-request.dto';
 import { CreateCaseDto } from './dto/create-case.dto/create-case.dto';
 import { UnassignCaseDto } from './dto/unassign-case.dto/unassign-case.dto';
 import { UpdateCaseDto } from './dto/update-case.dto/update-case.dto';
@@ -183,7 +184,7 @@ export class CasesController {
   createCancellationRequest(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: { reason: string },
+    @Body() body: CreateCaseCancellationRequestDto,
   ) {
     return this.caseManagementService.createCancellationRequest(id, body.reason, req.user);
   }
@@ -193,7 +194,7 @@ export class CasesController {
   reviewCancellationRequest(
     @Req() req: AuthenticatedRequest,
     @Param('requestId', ParseIntPipe) requestId: number,
-    @Body() body: { decision: 'approved' | 'rejected'; reason: string },
+    @Body() body: ReviewCaseCancellationRequestDto,
   ) {
     return this.caseManagementService.reviewCancellationRequest(
       requestId, body.decision, body.reason, req.user,
