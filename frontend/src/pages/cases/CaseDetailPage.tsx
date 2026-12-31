@@ -88,6 +88,7 @@ export function CaseDetailPage() {
       <CaseDetailWorkspace
         caseId={caseId}
         roleCode={roleCode}
+        userId={session?.user.id}
         variant="page"
         onRecordChange={handleRecordChange}
       />
