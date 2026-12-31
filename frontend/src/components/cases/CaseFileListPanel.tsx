@@ -505,6 +505,15 @@ export function CaseFileListPanel({
       ),
     },
     {
+      key: 'responsibleSection',
+      header: t('တာဝန်ခံဌာနခွဲ'),
+      dataLabel: t('တာဝန်ခံဌာနခွဲ'),
+      width: '16%',
+      render: (row) => row.responsible_section
+        ? `${row.responsible_section.name} (${row.responsible_section.code})`
+        : COPY.none,
+    },
+    {
       key: 'status',
       header: COPY.status,
       dataLabel: COPY.status,
