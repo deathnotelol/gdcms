@@ -23,6 +23,7 @@ import type {
   CaseListQuery,
   CasePriority,
   CaseRecord,
+  CaseCancellationRequest,
   CaseStatus,
   CaseStatusHistory,
   CaseTypeListQuery,
