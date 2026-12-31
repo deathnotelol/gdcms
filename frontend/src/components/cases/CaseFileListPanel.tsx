@@ -22,6 +22,7 @@ import {
 } from '../ui';
 import {
   CaseFileStatusBadge,
+  CasePriorityBadge,
   CaseStatusBadge,
   CellStack,
 } from './CaseBits';
@@ -50,6 +51,7 @@ import {
 import { COPY } from '../../lib/i18n';
 import {
   CASE_FILE_STATUS_LABELS,
+  CASE_PRIORITY_LABELS,
   canEditCaseFileMetadata,
   canManageCaseFileWorkflow,
   caseFileStatusLabel,
@@ -64,6 +66,7 @@ import type {
   CaseFileListQuery,
   CaseFileRecord,
   CaseFileStatus,
+  CasePriority,
 } from '../../types/case-management';
 import type { QueryParams } from '../../types/api';
 
@@ -77,6 +80,7 @@ const DEFAULT_FILTERS: CaseFileListQuery = {
   section_id: '',
   created_by: '',
   status: '',
+  priority: '',
   fromDate: '',
   toDate: '',
   page: 1,
@@ -146,6 +150,7 @@ function CaseFileFilters({
   });
 
   const statusOptions = optionsFromEntries(Object.entries(CASE_FILE_STATUS_LABELS));
+  const priorityOptions = optionsFromEntries(Object.entries(CASE_PRIORITY_LABELS));
   const caseOptions: SearchableSelectOption[] = lookups.cases.map((item) => ({
     value: String(item.id),
     label: item.label,
@@ -183,6 +188,12 @@ function CaseFileFilters({
       COPY.status,
       filters.status ? caseFileStatusLabel(filters.status) : '',
       () => onChange({ status: '', page: 1 }),
+    ),
+    filterChip(
+      'priority',
+      t('ဦးစားပေး'),
+      filters.priority ? CASE_PRIORITY_LABELS[filters.priority] : '',
+      () => onChange({ priority: '', page: 1 }),
     ),
     filterChip(
       'department_id',
@@ -258,6 +269,17 @@ function CaseFileFilters({
                 }
                 options={statusOptions}
                 placeholder={t('အခြေအနေ အားလုံး')}
+              />
+            </Field>
+            <Field label={t('ဦးစားပေး')} htmlFor="file-filter-priority">
+              <SearchableSelect
+                id="file-filter-priority"
+                value={filters.priority ?? ''}
+                onChange={(value) =>
+                  onChange({ priority: value as CasePriority | '', page: 1 })
+                }
+                options={priorityOptions}
+                placeholder={t('ဦးစားပေး အားလုံး')}
               />
             </Field>
           </>
@@ -415,6 +437,7 @@ export function CaseFileListPanel({
       section_id: filters.section_id,
       created_by: filters.created_by,
       status: filters.status,
+      priority: filters.priority,
       fromDate,
       toDate,
       page: filters.page,
@@ -428,6 +451,7 @@ export function CaseFileListPanel({
       filters.section_id,
       filters.created_by,
       filters.status,
+      filters.priority,
       fromDate,
       toDate,
       filters.page,
@@ -521,6 +545,7 @@ export function CaseFileListPanel({
       render: (row) => (
         <div className="cell-badges">
           <CaseFileStatusBadge status={row.status} />
+          <CasePriorityBadge priority={row.priority} />
         </div>
       ),
     },
