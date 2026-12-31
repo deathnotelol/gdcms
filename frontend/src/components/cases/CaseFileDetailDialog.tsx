@@ -40,6 +40,7 @@ import {
   canManageCaseFileWorkflow,
   canMutateCaseFileUnderCase,
   CASE_FILE_STATUS_LABELS,
+  CASE_PRIORITY_LABELS,
   caseFileStatusLabel,
   caseSummaryLabel,
   generatedFileNumberLabel,
