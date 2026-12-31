@@ -21,7 +21,7 @@ export class CreateCaseFileOwnershipHistory1799010000000 implements MigrationInt
       'CONSTRAINT `fk_cf_ownership_history_to_section` FOREIGN KEY (`to_section_id`) REFERENCES `sections` (`id`) ON DELETE RESTRICT ON UPDATE NO ACTION,',
       'CONSTRAINT `fk_cf_ownership_history_actor` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE NO ACTION',
       ') ENGINE=InnoDB',
-    ].join('\\n'));
+    ].join('\n'));
 
     await queryRunner.query([
       'CREATE TRIGGER `trg_case_file_ownership_histories_no_update`',
@@ -30,7 +30,7 @@ export class CreateCaseFileOwnershipHistory1799010000000 implements MigrationInt
       'BEGIN',
       "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'case_file_ownership_histories is append-only; UPDATE is not permitted.';",
       'END',
-    ].join('\\n'));
+    ].join('\n'));
 
     await queryRunner.query([
       'CREATE TRIGGER `trg_case_file_ownership_histories_no_delete`',
@@ -39,7 +39,7 @@ export class CreateCaseFileOwnershipHistory1799010000000 implements MigrationInt
       'BEGIN',
       "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'case_file_ownership_histories is append-only; DELETE is not permitted.';",
       'END',
-    ].join('\\n'));
+    ].join('\n'));
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
