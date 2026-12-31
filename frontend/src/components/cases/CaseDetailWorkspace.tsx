@@ -393,7 +393,7 @@ export function CaseDetailWorkspace({
         <DetailSection
           variant={variant}
           title={t('အခြေခံအချက်အလက်')}
-          subtitle={t('အမှုအကြောင်းအရာနှင့် လက်ရှိတာဝန်ခွဲဝေမှု')}
+          subtitle={t('အမှု၏ အခြေခံအချက်အလက်များ')}
         >
           <div className="case-detail-pane">
             <CaseDetailGrid
@@ -403,11 +403,6 @@ export function CaseDetailWorkspace({
                   label: COPY.caseType,
                   value: caseTypeLabel(record.case_type, record.case_type_id),
                 },
-                {
-                  label: COPY.caseNumberingYear,
-                  value: record.numbering_year,
-                },
-                { label: COPY.caseSequence, value: record.sequence_no },
                 { label: t('ခေါင်းစဉ်'), value: record.title },
                 { label: COPY.status, value: caseStatusLabel(record.status) },
                 {
@@ -424,18 +419,6 @@ export function CaseDetailWorkspace({
                 {
                   label: t('ဖွင့်ချိန်'),
                   value: formatUtcDateTime(record.opened_at),
-                },
-                {
-                  label: t('ပိတ်သိမ်းချိန်'),
-                  value: record.closed_at
-                    ? formatUtcDateTime(record.closed_at)
-                    : COPY.none,
-                },
-                {
-                  label: t('ပြန်လည်ဖွင့်ချိန်'),
-                  value: record.reopened_at
-                    ? formatUtcDateTime(record.reopened_at)
-                    : COPY.none,
                 },
                 {
                   label: t('ဖော်ပြချက်'),
