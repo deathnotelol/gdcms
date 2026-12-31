@@ -159,6 +159,9 @@ function buildHarness() {
     {} as any,
     {} as any,
   );
+  jest
+    .spyOn(service as any, 'getCaseFileOwnerSectionId')
+    .mockResolvedValue(7);
 
   return { service, access, auditService, storage, dataSource };
 }
