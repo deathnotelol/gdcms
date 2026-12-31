@@ -1,5 +1,5 @@
 import type { BadgeVariant } from '../components/ui';
-import { COPY, localizeMap, t } from './i18n';
+import { COPY, getLocale, localizeMap, t } from './i18n';
 import { formatRoleLabel } from './navigation';
 import type {
   CaseFileStatus,
@@ -327,12 +327,22 @@ export function canOfficerMoveCaseFile(
   return canManageCases(roleCode) && caseFileWorkflowTargets(input, roleCode).length > 0;
 }
 
+function containsMyanmarText(value: string): boolean {
+  return /[\u1000-\u109F]/.test(value);
+}
+
 export function caseTypeLabel(
   caseType: SafeCaseTypeSummary | null | undefined,
   _fallbackId?: number | null,
 ): string {
   if (caseType) {
-    return `${caseType.code} — ${caseType.name}`;
+    // Case Type records currently store one name only. Avoid showing a
+    // Burmese-only name in the English UI; the stable code remains useful.
+    const name =
+      getLocale() === 'en' && containsMyanmarText(caseType.name)
+        ? ''
+        : caseType.name;
+    return name ? caseType.code + ' — ' + name : caseType.code;
   }
   return t('အမှုအမျိုးအစား မရနိုင်ပါ');
 }
@@ -376,7 +386,11 @@ export function caseDepartmentLabel(
   _fallbackId?: number | null,
 ): string {
   if (department) {
-    return `${department.code} — ${department.name}`;
+    const name =
+      getLocale() === 'en' && containsMyanmarText(department.name)
+        ? ''
+        : department.name;
+    return name ? department.code + ' — ' + name : department.code;
   }
   return t('ဌာန မရနိုင်ပါ');
 }
