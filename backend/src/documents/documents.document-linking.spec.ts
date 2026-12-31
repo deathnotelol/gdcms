@@ -186,11 +186,13 @@ describe('BD-5 document linking Case status policy', () => {
     expect(target).toMatchObject({ caseId: 30, caseFileId: 40 });
     expect(access.getCaseForDocumentLinking).toHaveBeenCalled();
     expect(access.getActiveCase).not.toHaveBeenCalled();
-    expect(access.validateRoutingTarget).toHaveBeenCalledWith(
-      {},
-      { departmentId: 1, sectionId: 2, caseId: 30 },
-      { casePolicy: 'document-linking' },
-    );
+    // Document routing is owned by the Case File's Responsible Section,
+    // which may differ from the parent Case's legacy section field. The
+    // document-specific loader validates the parent Case; this path separately
+    // validates the Case File owner Section rather than using the generic
+    // Case routing validator (which enforces the Case's own section).
+    expect(access.getActiveSection).toHaveBeenCalledWith({}, 2);
+    expect(access.validateRoutingTarget).not.toHaveBeenCalled();
   });
 
   it('rejects a Cancelled parent during document target resolution', async () => {
