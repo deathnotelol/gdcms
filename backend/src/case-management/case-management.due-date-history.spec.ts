@@ -53,6 +53,7 @@ function makeCaseFile(): CaseFile {
   return {
     id: 12,
     case_id: 7,
+    responsible_section_id: 5,
     file_reference: 'GDCMS/2026/000001/01',
     sequence_no: 1,
     file_number: 'GDCMS/2026/000001/01',
