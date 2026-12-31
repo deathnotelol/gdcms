@@ -35,7 +35,6 @@ import {
   CASE_DETAIL_DEFAULT_QUERY,
   useCaseDetailData,
 } from '../../hooks/useCaseDetailData';
-import { phase4UserLabel } from '../../hooks/usePhase4Lookups';
 import {
   formatUtcDate,
   formatUtcDateTime,
@@ -48,12 +47,10 @@ import {
   canEditCases,
   canMutateCaseFileUnderCase,
   caseDepartmentLabel,
-  caseSectionLabel,
   caseStatusLabel,
   caseTypeLabel,
   generatedFileNumberLabel,
   isCaseMutable,
-  safeUserLabel,
   transitionTargets,
 } from '../../lib/case-management';
 import type {
@@ -153,14 +150,6 @@ export function CaseDetailWorkspace({
     historyStatus,
     setHistoryStatus,
     history,
-    assignmentQuery,
-    setAssignmentQuery,
-    assigneeFilter,
-    setAssigneeFilter,
-    assignments,
-    dueDateQuery,
-    setDueDateQuery,
-    dueDates,
     filesQuery,
     setFilesQuery,
     files,
@@ -429,30 +418,8 @@ export function CaseDetailWorkspace({
                   ),
                 },
                 {
-                  label: t('ဌာနခွဲ'),
-                  value: caseSectionLabel(record.section, record.section_id),
-                },
-                {
                   label: t('ဖန်တီးသူ'),
                   value: <SafeUserCell user={record.creator} />,
-                },
-                {
-                  label: t('လက်ရှိ တာဝန်ခံ'),
-                  value: (
-                    <SafeUserCell user={record.assignee} fallback={COPY.none} />
-                  ),
-                },
-                {
-                  label: t('တာဝန်ခွဲဝေသူ'),
-                  value: (
-                    <SafeUserCell user={record.assigner} fallback={COPY.none} />
-                  ),
-                },
-                {
-                  label: t('တာဝန်ခွဲဝေချိန်'),
-                  value: record.assigned_at
-                    ? formatUtcDateTime(record.assigned_at)
-                    : COPY.none,
                 },
                 {
                   label: t('ဖွင့်ချိန်'),
@@ -574,144 +541,6 @@ export function CaseDetailWorkspace({
         </DetailSection>
 
 
-        <DetailSection
-          variant={variant}
-          title={t('တာဝန်ခွဲဝေ မှတ်တမ်း')}
-          subtitle={t('တာဝန်ခံ၊ ဌာနနှင့် ဌာနခွဲ ပြောင်းလဲမှုများ။')}
-        >
-          <div className="case-detail-pane">
-            <HistoryToolbar
-              query={assignmentQuery}
-              onChange={patchQuery(setAssignmentQuery)}
-              onReset={() => setAssignmentQuery(CASE_DETAIL_DEFAULT_QUERY)}
-              onReload={assignments.reload}
-              actions={
-                <Field label={t('တာဝန်ခံ')} htmlFor="case-assignment-assignee">
-                  <select
-                    id="case-assignment-assignee"
-                    value={assigneeFilter}
-                    disabled={lookups.loading}
-                    onChange={(event) => {
-                      setAssigneeFilter(event.target.value);
-                      setAssignmentQuery((current) => ({
-                        ...current,
-                        page: 1,
-                      }));
-                    }}
-                  >
-                    <option value="">{t('တာဝန်ခံ အားလုံး')}</option>
-                    {lookups.users.map((user) => (
-                      <option key={user.id} value={user.id}>
-                        {phase4UserLabel(user)}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              }
-            />
-            {assignments.error ? (
-              <ErrorNotice
-                error={assignments.error}
-                onRetry={assignments.reload}
-              />
-            ) : null}
-            {assignments.loading ? (
-              <TableSkeleton rows={4} columns={3} />
-            ) : null}
-            <HistoryTimeline
-              items={assignments.data.map((item) => ({
-                id: item.id,
-                title: item.to_assignee_id ? (
-                  <>{safeUserLabel(item.to_assignee)}</>
-                ) : (
-                  <>{t('တာဝန်ဖယ်ရှားပြီး')}</>
-                ),
-                meta: (
-                  <>
-                    <SafeUserCell user={item.actor} />
-                    <span className="cell-muted">
-                      {item.from_department || item.to_department
-                        ? `${caseDepartmentLabel(item.from_department, item.from_department_id)} → ${caseDepartmentLabel(item.to_department, item.to_department_id)}`
-                        : ''}
-                      {' · '}
-                      {item.from_section || item.to_section
-                        ? `${caseSectionLabel(item.from_section, item.from_section_id)} → ${caseSectionLabel(item.to_section, item.to_section_id)}`
-                        : ''}
-                    </span>
-                  </>
-                ),
-                details: (
-                  <>
-                    <strong>{COPY.reason} — </strong>
-                    {item.reason}
-                    {item.notes ? ` · ${COPY.notes} — ${item.notes}` : ''}
-                  </>
-                ),
-                createdAt: item.created_at,
-              }))}
-            />
-            <Pagination
-              pagination={assignments.pagination}
-              onPageChange={(page) =>
-                setAssignmentQuery((current) => ({ ...current, page }))
-              }
-              disabled={assignments.loading}
-            />
-          </div>
-        </DetailSection>
-
-        <DetailSection
-          variant={variant}
-          title={COPY.dueDateHistory}
-          subtitle={t('သတ်မှတ်ရက် ပြောင်းလဲမှုများနှင့် မှတ်ချက်များ။')}
-        >
-          <div className="case-detail-pane">
-            <HistoryToolbar
-              query={dueDateQuery}
-              onChange={patchQuery(setDueDateQuery)}
-              onReset={() => setDueDateQuery(CASE_DETAIL_DEFAULT_QUERY)}
-              onReload={dueDates.reload}
-            />
-            {dueDates.error ? (
-              <ErrorNotice error={dueDates.error} onRetry={dueDates.reload} />
-            ) : null}
-            {dueDates.loading ? <TableSkeleton rows={4} columns={3} /> : null}
-            <HistoryTimeline
-              items={dueDates.data.map((item) => ({
-                id: item.id,
-                title: (
-                  <>
-                    {item.old_due_date
-                      ? formatUtcDate(item.old_due_date)
-                      : COPY.none}
-                    {' → '}
-                    {item.new_due_date
-                      ? formatUtcDate(item.new_due_date)
-                      : COPY.none}
-                  </>
-                ),
-                meta: (
-                  <SafeUserCell user={item.changer} fallback={COPY.unknown} />
-                ),
-                details: (
-                  <>
-                    <strong>{COPY.reason} — </strong>
-                    {item.reason ?? COPY.none}
-                    {item.notes ? ` · ${COPY.notes} — ${item.notes}` : ''}
-                  </>
-                ),
-                createdAt: item.changed_at,
-              }))}
-            />
-            <Pagination
-              pagination={dueDates.pagination}
-              onPageChange={(page) =>
-                setDueDateQuery((current) => ({ ...current, page }))
-              }
-              disabled={dueDates.loading}
-            />
-          </div>
-        </DetailSection>
         </>
       ) : null}
 
