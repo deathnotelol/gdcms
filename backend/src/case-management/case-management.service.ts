@@ -1530,24 +1530,12 @@ export class CaseManagementService {
     filters: CaseQueryDto,
     manager?: EntityManager,
   ): Promise<void> {
+    // Cases are Department-owned shared records. Section membership and
+    // individual assignment do not limit metadata/read visibility.
     if (!this.hasGlobalReadScope(scope)) {
       qb.andWhere('caseRecord.department_id = :scopeDepartmentId', {
         scopeDepartmentId: scope.departmentId,
       });
-
-      if (scope.roleCode === STAFF) {
-        qb.andWhere('caseRecord.assigned_to_id = :scopeUserId', {
-          scopeUserId: scope.user.id,
-        });
-      } else if (SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
-        qb.andWhere(
-          '(caseRecord.assigned_to_id = :scopeUserId OR caseRecord.section_id = :scopeSectionId)',
-          {
-            scopeUserId: scope.user.id,
-            scopeSectionId: scope.sectionId,
-          },
-        );
-      }
     }
 
     if (filters.department_id !== undefined) {
@@ -1659,24 +1647,12 @@ export class CaseManagementService {
     filters: CaseFileQueryDto,
     manager?: EntityManager,
   ): Promise<void> {
+    // Case File metadata is shared across the parent Case Department.
+    // Document content permissions are enforced separately by DocumentAccess.
     if (!this.hasGlobalReadScope(scope)) {
       qb.andWhere('fileCase.department_id = :scopeDepartmentId', {
         scopeDepartmentId: scope.departmentId,
       });
-
-      if (scope.roleCode === STAFF) {
-        qb.andWhere('fileCase.assigned_to_id = :scopeUserId', {
-          scopeUserId: scope.user.id,
-        });
-      } else if (SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
-        qb.andWhere(
-          '(fileCase.assigned_to_id = :scopeUserId OR fileCase.section_id = :scopeSectionId)',
-          {
-            scopeUserId: scope.user.id,
-            scopeSectionId: scope.sectionId,
-          },
-        );
-      }
     }
 
     if (filters.case_id !== undefined) {
@@ -1719,7 +1695,7 @@ export class CaseManagementService {
         );
       }
 
-      qb.andWhere('fileCase.section_id = :filterSectionId', {
+      qb.andWhere('file.responsible_section_id = :filterSectionId', {
         filterSectionId: filters.section_id,
       });
     }
@@ -1875,10 +1851,12 @@ export class CaseManagementService {
     caseId: number,
   ): Promise<void> {
     const caseRecord = await this.getCaseById(manager, caseId);
-    if (scope.executiveReadOversight) {
-      return;
+    if (
+      !this.hasGlobalReadScope(scope) &&
+      Number(caseRecord.department_id) !== Number(scope.departmentId)
+    ) {
+      throw new ForbiddenException('The Case is outside your Department scope.');
     }
-    this.assertCaseWriteScope(caseRecord, scope);
   }
 
   private async assertCaseFileReadScope(
@@ -1888,10 +1866,12 @@ export class CaseManagementService {
   ): Promise<void> {
     const caseFile = await this.getCaseFileById(manager, caseFileId);
     const caseRecord = await this.getCaseById(manager, caseFile.case_id);
-    if (scope.executiveReadOversight) {
-      return;
+    if (
+      !this.hasGlobalReadScope(scope) &&
+      Number(caseRecord.department_id) !== Number(scope.departmentId)
+    ) {
+      throw new ForbiddenException('The Case File is outside your Department scope.');
     }
-    this.assertCaseWriteScope(caseRecord, scope);
   }
 
   // ---------------------------------------------------------------------------
