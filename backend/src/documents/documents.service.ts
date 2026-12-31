@@ -339,7 +339,7 @@ export class DocumentsService {
       documentId,
     );
     this.access.assertReadScope(
-      { ...this.documentScopeResource(document), section_id: null },
+      { ...this.documentScopeResource(document), section_id: scope.sectionId },
       scope,
     );
 
