@@ -1960,6 +1960,14 @@ export class CaseManagementService {
     scope: CaseScope,
   ): void {
     this.assertCaseDepartmentWriteScope(caseRecord, scope);
+    if (
+      scope.roleCode === STAFF &&
+      Number(caseRecord.assigned_to_id) !== Number(scope.user.id)
+    ) {
+      throw new ForbiddenException(
+        'Staff may access only Cases assigned to them.',
+      );
+    }
     if (scope.unrestricted || scope.roleCode === ASSISTANT_SECRETARY) {
       return;
     }
