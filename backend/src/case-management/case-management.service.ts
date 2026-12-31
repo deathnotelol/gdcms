@@ -21,6 +21,7 @@ import { AssistantSecretaryMapping } from '../assistant-secretary-mappings/assis
 import { UserDepartmentAssignment } from '../user-department-assignments/user-department-assignment.entity/user-department-assignment.entity';
 import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
 import { CaseTypesService } from '../case-types/case-types.service';
+import { Notification } from '../notifications/notification.entity';
 import {
   buildEscapedLikePattern,
   LIKE_ESCAPE_CLAUSE,
@@ -1309,6 +1310,26 @@ export class CaseManagementService {
         actor_id: scope.user.id,
         reason: reason.trim(),
       }));
+
+      const sectionOfficers: Array<{ user_id: number }> = await manager.query(
+        'SELECT usa.user_id FROM user_section_assignments usa INNER JOIN users u ON u.id = usa.user_id INNER JOIN roles r ON r.id = u.role_id WHERE usa.section_id IN (?, ?) AND usa.end_date IS NULL AND usa.is_responsible_officer = 1 AND u.is_active = 1 AND r.code = ?',
+        [fromSectionId, targetSection.id, OFFICER],
+      );
+      const notifiedUsers = new Set<number>();
+      for (const reviewer of sectionOfficers) {
+        const userId = Number(reviewer.user_id);
+        if (userId === Number(scope.user.id) || notifiedUsers.has(userId)) continue;
+        notifiedUsers.add(userId);
+        await manager.save(Notification, manager.create(Notification, {
+          user_id: userId,
+          event_type: 'case_file_ownership_transferred',
+          title: 'Case File responsibility transferred',
+          message: 'A Case File responsibility transfer affects your Section. Open the Case File ownership history for details.',
+          target_path: `/case-files/${caseFileId}?tab=ownership`,
+          is_read: false,
+          read_at: null,
+        }));
+      }
 
       await this.auditService.createCritical({
         user_id: scope.user.id,
