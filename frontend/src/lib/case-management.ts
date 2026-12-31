@@ -281,7 +281,6 @@ export function caseFileWorkflowTargets(
   return allowed.filter(
     (target) =>
       target === 'completed' &&
-      target !== status &&
       (manager || !CASE_FILE_APPROVAL_STATUSES_FALLBACK.includes(target)),
   );
 }
