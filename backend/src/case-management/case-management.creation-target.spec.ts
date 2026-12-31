@@ -240,7 +240,7 @@ describe('Case creation and reassignment target validation', () => {
     ).toBe(false);
   });
 
-  it('lets Staff create a Case in their own Department and Section, assigned to themselves', async () => {
+  it('lets Staff create a Department Case without individual assignment', async () => {
     jest.spyOn(service, 'resolveScope').mockResolvedValue(STAFF_SCOPE);
 
     await service.create(
@@ -251,11 +251,11 @@ describe('Case creation and reassignment target validation', () => {
     expect(createdCase()).toMatchObject({
       department_id: 1,
       section_id: 5,
-      assigned_to_id: 42,
-      assigned_by_id: 42,
+      assigned_to_id: null,
+      assigned_by_id: null,
     });
     expect(writes).toContain(Case);
-    expect(writes).toContain(CaseAssignmentHistory);
+    expect(writes).not.toContain(CaseAssignmentHistory);
     expect(auditService.create).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'CASE_CREATED' }),
       expect.anything(),
@@ -295,11 +295,12 @@ describe('Case creation and reassignment target validation', () => {
     expect(writes).not.toContain(CaseAssignmentHistory);
   });
 
-  it('lets an Officer create a Case with an eligible active Staff Assignee', async () => {
+  it('ignores legacy individual Assignee input when an Officer creates a Case', async () => {
     await service.create(VALID_CREATE_INPUT, OFFICER_ACTOR);
 
     expect(writes).toContain(Case);
-    expect(writes).toContain(CaseAssignmentHistory);
+    expect(createdCase()).toMatchObject({ assigned_to_id: null, assigned_by_id: null });
+    expect(writes).not.toContain(CaseAssignmentHistory);
     expect(auditService.create).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'CASE_CREATED' }),
       expect.anything(),
@@ -340,7 +341,7 @@ describe('Case creation and reassignment target validation', () => {
     await service.create(VALID_CREATE_INPUT, ASSISTANT_SECRETARY_ACTOR);
 
     expect(writes).toContain(Case);
-    expect(writes).toContain(CaseAssignmentHistory);
+    expect(writes).not.toContain(CaseAssignmentHistory);
   });
 
   it('rejects an Assistant Secretary target outside the mapped Department', async () => {
@@ -470,55 +471,22 @@ describe('Case creation and reassignment target validation', () => {
     expectNoMutationOrHistory();
   });
 
-  it('rejects an inactive Assignee and a cross-Department Staff member', async () => {
-    jest.spyOn(service, 'getActiveUser').mockRejectedValue(
-      new Error('Active user not found.'),
-    );
-    await expect(service.create(VALID_CREATE_INPUT, OFFICER_ACTOR)).rejects.toThrow(
-      /Active user not found/i,
-    );
-
-    jest.spyOn(service, 'getActiveUser').mockResolvedValue({
-      id: 42,
-      role: { code: 'staff' },
-      departmentId: 2,
-    });
-    jest.spyOn(service, 'findActiveDepartmentAssignment').mockResolvedValue({
-      id: 1,
-      user_id: 42,
-      department_id: 2,
-      end_date: null,
-    });
-    await expect(service.create(VALID_CREATE_INPUT, OFFICER_ACTOR)).rejects.toThrow(
-      /no active assignment to the target Department/i,
-    );
-
-    expectNoMutationOrHistory();
+  it('does not validate or persist legacy individual Assignee input', async () => {
+    await service.create(VALID_CREATE_INPUT, OFFICER_ACTOR);
+    expect(createdCase()).toMatchObject({ department_id: 1, section_id: 5, assigned_to_id: null, assigned_by_id: null });
+    expect(writes).not.toContain(CaseAssignmentHistory);
   });
 
-  it('fails closed on ambiguous active assignment ledgers', async () => {
-    jest
-      .spyOn(service, 'findActiveSectionAssignment')
-      .mockRejectedValue(
-        new ConflictException('Multiple active Section assignments found.'),
-      );
-    await expect(service.create(VALID_CREATE_INPUT, OFFICER_ACTOR)).rejects.toThrow(
-      ConflictException,
+  it('does not consult individual assignment ledgers when creating a Case', async () => {
+    jest.spyOn(service, 'findActiveSectionAssignment').mockRejectedValue(
+      new ConflictException('Multiple active Section assignments found.'),
     );
-
-    jest
-      .spyOn(service, 'findActiveSectionAssignment')
-      .mockResolvedValue({ id: 1, user_id: 42, section_id: 5, end_date: null });
-    jest
-      .spyOn(service, 'findActiveDepartmentAssignment')
-      .mockRejectedValue(
-        new ConflictException('Multiple active Department assignments found.'),
-      );
-    await expect(service.create(VALID_CREATE_INPUT, OFFICER_ACTOR)).rejects.toThrow(
-      ConflictException,
+    jest.spyOn(service, 'findActiveDepartmentAssignment').mockRejectedValue(
+      new ConflictException('Multiple active Department assignments found.'),
     );
-
-    expectNoMutationOrHistory();
+    await expect(service.create(VALID_CREATE_INPUT, OFFICER_ACTOR)).resolves.toEqual({ id: 101 });
+    expect(createdCase()).toMatchObject({ assigned_to_id: null, assigned_by_id: null });
+    expect(writes).not.toContain(CaseAssignmentHistory);
   });
 
   it('rejects a Case Type that is inactive in the target Department', async () => {
