@@ -208,7 +208,12 @@ export class CrossSectionDocumentAccessService {
 
   private assertOperationalSectionRole(scope: Step6Scope) {
     this.access.assertOperational(scope);
-    if (scope.roleCode !== STAFF && scope.roleCode !== OFFICER) throw new ForbiddenException('This action is limited to Staff and Officers.');
+    if (scope.roleCode !== STAFF && scope.roleCode !== OFFICER) {
+      throw new ForbiddenException('This action is limited to Staff and Officers.');
+    }
+    if (!scope.departmentId || !scope.sectionId) {
+      throw new ForbiddenException('An active Department and Section assignment is required.');
+    }
   }
   private async assertOwnerOfficer(manager: EntityManager, scope: Step6Scope) {
     this.access.assertOperational(scope);
