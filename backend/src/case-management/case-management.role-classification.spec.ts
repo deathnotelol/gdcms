@@ -320,6 +320,41 @@ describe('Case and Case File container scope authorization', () => {
     expect(saved).toHaveLength(0);
   });
 
+  it('allows only the current Section Officer to transfer a Case File within the same Department', () => {
+    const file = makeCaseFile({ responsible_section_id: 5 });
+    expect(() =>
+      service.assertCaseFileTransferPermission(OFFICER_SCOPE, makeCase(), file),
+    ).not.toThrow();
+
+    expect(() =>
+      service.assertCaseFileTransferPermission(STAFF_SCOPE, makeCase(), file),
+    ).toThrow(/Only an Officer/i);
+
+    expect(() =>
+      service.assertCaseFileTransferPermission(
+        { ...OFFICER_SCOPE, sectionId: 8 },
+        makeCase(),
+        file,
+      ),
+    ).toThrow(/current Responsible Section Officer/i);
+
+    expect(() =>
+      service.assertCaseFileTransferPermission(
+        { ...OFFICER_SCOPE, departmentId: 99 },
+        makeCase(),
+        file,
+      ),
+    ).toThrow(/outside your Department scope/i);
+
+    expect(() =>
+      service.assertCaseFileTransferPermission(
+        OFFICER_SCOPE,
+        makeCase(),
+        makeCaseFile({ responsible_section_id: null }),
+      ),
+    ).toThrow(/no current Responsible Section/i);
+  });
+
   it('does not let an Officer use a Department assignment as Section-scoped access', async () => {
     jest.spyOn(service, 'getActiveUser').mockResolvedValue({
       id: 42,
