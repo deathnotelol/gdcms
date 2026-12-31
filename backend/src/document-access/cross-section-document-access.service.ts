@@ -136,6 +136,9 @@ export class CrossSectionDocumentAccessService {
       if (Number(original.requested_by) !== Number(scope.user.id) || Number(original.requester_section_id) !== Number(scope.sectionId)) throw new ForbiddenException('Only the original requester may renew this access.');
       if (original.status !== CrossSectionAccessStatus.APPROVED || !original.expires_at || original.expires_at.getTime() <= Date.now()) throw new BadRequestException('Only active access can be renewed before expiry.');
       const originalDocument = await this.getDocument(manager, original.document_id);
+      if (originalDocument.classification === SecurityClassification.TOP_SECRET) throw new ForbiddenException('Top Secret Documents are excluded from cross-Section access renewal.');
+      this.access.assertViewClassification(scope, originalDocument.classification, originalDocument.department_id);
+      if (Number(originalDocument.department_id) !== Number(scope.departmentId)) throw new ForbiddenException('Cross-Section access is limited to your Department.');
       if (await this.getOwnerSectionId(manager, originalDocument) !== Number(original.owner_section_id)) throw new ConflictException('The Document owner Section changed; request access again from the current owner Section.');
       const pending = await manager.getRepository(CrossSectionDocumentAccessRequest).findOne({ where: { renewal_of_id: original.id, status: CrossSectionAccessStatus.PENDING } });
       if (pending) throw new ConflictException('A renewal request is already pending.');
