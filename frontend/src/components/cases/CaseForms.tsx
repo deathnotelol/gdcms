@@ -1522,6 +1522,7 @@ export function CreateCaseFileDialog({
       toast.error(COPY.actionFailedTitle, message);
     } else {
       toast.success(t('အမှုဖိုင်နှင့် Document များ ပြီးဆုံးပြီ'), message);
+      onClose();
     }
   }
 
