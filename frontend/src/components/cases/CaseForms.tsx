@@ -1401,6 +1401,7 @@ export function CreateCaseFileDialog({
           caseFilesApi.create({
             case_id: caseId,
             file_name: form.fileName.trim(),
+            priority: form.priority,
             ...(optional(form.description)
               ? { description: optional(form.description) }
               : {}),
@@ -1593,6 +1594,17 @@ export function CreateCaseFileDialog({
               <Alert variant="info" title={COPY.fileNumber}>
                 {t("ဖိုင်နံပါတ်နှင့် အကိုးအကားကို ဆာဗာမှ အလိုအလျောက် ဖန်တီးပါသည်။ ဖိုင်အသစ်သည် draft အခြေအနေမှ စပါသည်။")}
               </Alert>
+              <Field label={t("ဦးစားပေး")} htmlFor="file-create-priority">
+                <select
+                  id="file-create-priority"
+                  value={form.priority}
+                  onChange={(event) => patch('priority', event.target.value)}
+                >
+                  {Object.entries(CASE_PRIORITY_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </Field>
               <Field label={COPY.fileDueDate} htmlFor="file-create-due">
                 <input
                   id="file-create-due"
@@ -1671,6 +1683,7 @@ export function UpdateCaseFileDialog({
 }) {
   const [fileName, setFileName] = useState('');
   const [description, setDescription] = useState('');
+  const [priority, setPriority] = useState<CasePriority>('medium');
   const [dueDate, setDueDate] = useState('');
   const [dueDateNotes, setDueDateNotes] = useState('');
   const [notes, setNotes] = useState('');
@@ -1680,6 +1693,7 @@ export function UpdateCaseFileDialog({
     if (open && record) {
       setFileName(record.file_name);
       setDescription(record.description ?? '');
+      setPriority(record.priority);
       setDueDate(record.due_date ?? '');
       setDueDateNotes(record.due_date_notes ?? '');
       setNotes('');
@@ -1695,6 +1709,7 @@ export function UpdateCaseFileDialog({
       () =>
         caseFilesApi.update(record.id, {
           file_name: fileName.trim(),
+          priority,
           ...(optional(description) ? { description: optional(description) } : {}),
           due_date: dueDate || null,
           due_date_notes: dueDateNotes.trim(),
@@ -1726,6 +1741,17 @@ export function UpdateCaseFileDialog({
             maxLength={255}
             onChange={(event) => setFileName(event.target.value)}
           />
+        </Field>
+        <Field label={t("ဦးစားပေး")} htmlFor="file-edit-priority">
+          <select
+            id="file-edit-priority"
+            value={priority}
+            onChange={(event) => setPriority(event.target.value as CasePriority)}
+          >
+            {Object.entries(CASE_PRIORITY_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
         </Field>
         <Field label={COPY.fileDueDate} htmlFor="file-edit-due">
           <input
