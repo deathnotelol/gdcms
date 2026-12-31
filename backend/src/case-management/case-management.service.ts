@@ -1011,6 +1011,27 @@ export class CaseManagementService {
         status: 'pending',
       });
       const saved = await requests.save(request);
+      if (caseRecord.section_id) {
+        const officers = await manager.query(
+          'SELECT usa.user_id FROM user_section_assignments usa INNER JOIN users u ON u.id = usa.user_id INNER JOIN roles r ON r.id = u.role_id WHERE usa.section_id = ? AND usa.is_active = 1 AND usa.is_responsible_officer = 1 AND u.is_active = 1 AND r.code = ?',
+          [caseRecord.section_id, OFFICER],
+        );
+        const notified = new Set<number>();
+        for (const officer of officers) {
+          const officerId = Number(officer.user_id);
+          if (!officerId || officerId === Number(scope.user.id) || notified.has(officerId)) continue;
+          notified.add(officerId);
+          await manager.save(Notification, manager.create(Notification, {
+            user_id: officerId,
+            event_type: 'case_cancellation_requested',
+            title: 'Case cancellation request',
+            message: `A Staff member requested cancellation of Case ${caseRecord.case_number}.`,
+            target_path: `/cases/${caseId}`,
+            is_read: false,
+            read_at: null,
+          }));
+        }
+      }
       await this.auditService.createCritical({
         user_id: scope.user.id,
         action: 'CASE_CANCELLATION_REQUESTED',
@@ -1094,6 +1115,15 @@ export class CaseManagementService {
       request.reviewed_at = new Date();
       request.decision_reason = decisionReason.trim();
       const saved = await requests.save(request);
+      await manager.save(Notification, manager.create(Notification, {
+        user_id: request.requested_by,
+        event_type: decision === 'approved' ? 'case_cancellation_approved' : 'case_cancellation_rejected',
+        title: decision === 'approved' ? 'Case cancellation approved' : 'Case cancellation rejected',
+        message: `Your cancellation request for Case ${caseRecord.case_number} was ${decision}. ${decisionReason.trim()}`,
+        target_path: `/cases/${caseRecord.id}`,
+        is_read: false,
+        read_at: null,
+      }));
       await this.auditService.createCritical({
         user_id: scope.user.id,
         action: decision === 'approved' ? 'CASE_CANCELLATION_APPROVED' : 'CASE_CANCELLATION_REJECTED',
