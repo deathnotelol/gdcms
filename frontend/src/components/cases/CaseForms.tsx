@@ -656,7 +656,7 @@ export function CreateCaseDialog({
             ))}
           </select>
         </Field> : null}
-        {!isStaff && assigneeOptions.error ? (
+        {assigneeOptions.error ? (
           <Alert
             variant="warning"
             density="compact"
