@@ -42,9 +42,10 @@ export class CrossSectionDocumentAccessService {
     if (scope.roleCode === STAFF) {
       qb.andWhere('request.requested_by = :userId', { userId: scope.user.id });
     } else {
-      const responsibleAssignment = await this.assignments.findOne({
-        where: { user_id: scope.user.id, section_id: scope.sectionId, end_date: null, is_responsible_officer: true },
-      });
+      const responsibleAssignment = await this.assignments.createQueryBuilder('assignment')
+        .where('assignment.user_id = :userId AND assignment.section_id = :sectionId', { userId: scope.user.id, sectionId: scope.sectionId })
+        .andWhere('assignment.end_date IS NULL AND assignment.is_responsible_officer = 1')
+        .getOne();
       if (!responsibleAssignment) return [];
       qb.andWhere('request.owner_section_id = :sectionId', { sectionId: scope.sectionId });
     }
@@ -186,7 +187,10 @@ export class CrossSectionDocumentAccessService {
   private async assertOwnerOfficer(manager: EntityManager, scope: Step6Scope) {
     this.access.assertOperational(scope);
     if (scope.roleCode !== OFFICER || !scope.sectionId) throw new ForbiddenException('Only an Officer can manage access for their own Section.');
-    const assignment = await manager.getRepository(UserSectionAssignment).findOne({ where: { user_id: scope.user.id, section_id: scope.sectionId, end_date: null, is_responsible_officer: true } });
+    const assignment = await manager.getRepository(UserSectionAssignment).createQueryBuilder('assignment')
+      .where('assignment.user_id = :userId AND assignment.section_id = :sectionId', { userId: scope.user.id, sectionId: scope.sectionId })
+      .andWhere('assignment.end_date IS NULL AND assignment.is_responsible_officer = 1')
+      .getOne();
     if (!assignment) throw new ForbiddenException('Only the active Responsible Officer of the owner Section can decide or revoke access.');
   }
   private validateReason(reason: string) {
