@@ -619,7 +619,7 @@ export class CaseManagementService {
         scope,
         input.departmentId,
         input.sectionId,
-        input.assigneeId,
+        undefined,
       );
 
       await this.caseTypesService.assertActiveForAssignment(
@@ -639,9 +639,9 @@ export class CaseManagementService {
         department_id: target.departmentId,
         section_id: target.sectionId,
         created_by: scope.user.id,
-        assigned_to_id: target.assigneeId,
-        assigned_by_id: target.assigneeId ? scope.user.id : null,
-        assigned_at: target.assigneeId ? now : null,
+        assigned_to_id: null,
+        assigned_by_id: null,
+        assigned_at: null,
         opened_at: now,
         closed_at: null,
         reopened_at: null,
@@ -658,22 +658,6 @@ export class CaseManagementService {
         'SYSTEM_INITIAL_STATUS',
         input.notes,
       );
-
-      if (target.assigneeId) {
-        await this.recordCaseAssignmentChange(
-          manager,
-          saved.id,
-          null,
-          null,
-          null,
-          target.assigneeId,
-          target.departmentId,
-          target.sectionId,
-          scope.user.id,
-          'Case created with an assignee.',
-          input.notes,
-        );
-      }
 
       if (input.caseTypeId !== undefined) {
         await this.auditService.createCritical(
