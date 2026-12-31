@@ -386,9 +386,10 @@ export function CaseListPanel({
     <>
       {roleCode === 'officer' ? (
         <div className="case-cancellation-toolbar">
-          <button type="button" className="button button-secondary" onClick={() => setReviewCancellationsOpen(true)}>
-            {t('Cancel Request များ')}
+          <button type="button" className="button button-primary" onClick={() => setReviewCancellationsOpen(true)}>
+            {t('ပယ်ဖျက်ရန် တောင်းဆိုချက်များကို စီမံရန် (Approve / Reject)')}
           </button>
+          <p className="field-hint">{t('ဝန်ထမ်းများ တင်ထားသော Case ပယ်ဖျက်ရန် တောင်းဆိုချက်များကို ဤနေရာမှ စစ်ဆေးပြီး အတည်ပြုနိုင်ပါသည်။')}</p>
         </div>
       ) : null}
       <CaseFilters
