@@ -400,7 +400,11 @@ export function caseSectionLabel(
   _fallbackId?: number | null,
 ): string {
   if (section) {
-    return `${section.code} — ${section.name}`;
+    const name =
+      getLocale() === 'en' && containsMyanmarText(section.name)
+        ? ''
+        : section.name;
+    return name ? section.code + ' — ' + name : section.code;
   }
   return t('ဌာနခွဲ မရနိုင်ပါ');
 }
