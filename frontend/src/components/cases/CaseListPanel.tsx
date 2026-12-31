@@ -335,7 +335,7 @@ export function CaseListPanel({
         if (roleCode === 'staff' && Number(row.assigned_to_id) === Number(userId)) {
           actions.push({
             label: t('ပယ်ဖျက်ရန် တောင်းဆို'),
-            icon: 'x-circle',
+            icon: 'deactivate',
             onClick: () => setCancellationCase(row),
             disabled: !mutable,
           });
