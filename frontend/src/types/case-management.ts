@@ -407,6 +407,8 @@ export interface DueDateHistoryQuery {
 export interface CaseCancellationRequest {
   id: number;
   case_id: number;
+  case_number?: string;
+  case_title?: string;
   department_id: number;
   section_id: number | null;
   requested_by: number;
