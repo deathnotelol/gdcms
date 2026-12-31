@@ -13,6 +13,7 @@ import { CaseAssignmentHistory } from './case.entity/case-assignment-history.ent
 import { CaseDueDateHistory } from './case.entity/case-due-date-history.entity/case-due-date-history.entity';
 import { CaseStatusHistory } from './case.entity/case-status-history.entity/case-status-history.entity';
 import { CaseFile } from './case-file.entity/case-file.entity';
+import { CaseFileOwnershipHistory } from './case-file.entity/case-file-ownership-history.entity';
 import { CaseFileDueDateHistory } from './case-file.entity/case-file-due-date-history.entity/case-file-due-date-history.entity';
 import { CaseFileStatusHistory } from './case-file.entity/case-file-status-history.entity/case-file-status-history.entity';
 import { NumberingCounter } from './numbering-counter.entity/numbering-counter.entity';
@@ -26,6 +27,7 @@ import { NumberingService } from './numbering.service';
     TypeOrmModule.forFeature([
       Case,
       CaseFile,
+      CaseFileOwnershipHistory,
       CaseStatusHistory,
       CaseDueDateHistory,
       CaseAssignmentHistory,
