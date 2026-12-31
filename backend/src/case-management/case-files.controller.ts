@@ -60,6 +60,15 @@ export class CaseFilesController {
     return this.caseManagementService.findFiles(req.user, query);
   }
 
+  // GET /api/case-files/:id/ownership-history
+  @Get(':id/ownership-history')
+  findOwnershipHistory(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.caseManagementService.findFileOwnershipHistory(req.user, id);
+  }
+
   // GET /api/case-files/:id/due-date-history
   @Get(':id/due-date-history')
   findDueDateHistory(
