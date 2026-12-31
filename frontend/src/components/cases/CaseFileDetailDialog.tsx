@@ -289,8 +289,20 @@ export function CaseFileDetailDialog({
   const canChangeStatus = record
     ? canManageCaseFileWorkflow(record, roleCode)
     : false;
+  // Keep the upload action aligned with DocumentAccessService's
+  // getCaseFileForDocumentLinking allow-list. The API remains authoritative.
+  const documentLinkableStatuses: readonly CaseFileStatus[] = [
+    'active',
+    'draft',
+    'in_progress',
+    'pending',
+    'pending_external',
+    'completed',
+    'reopened',
+  ];
   const canAddDocuments =
     Boolean(record) &&
+    documentLinkableStatuses.includes(record!.status) &&
     canPerformRoutineStep6(roleCode) &&
     canMutateCaseFileUnderCase(record?.case?.status ?? 'open');
 
