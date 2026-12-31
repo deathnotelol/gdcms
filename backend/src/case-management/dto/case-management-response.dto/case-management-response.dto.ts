@@ -43,7 +43,6 @@ export interface SafeCaseSummaryDto {
   case_number: string;
   title: string;
   status: CaseStatus;
-  priority: CasePriority;
   department_id: number;
   section_id: number | null;
   case_type_id: number | null;
@@ -120,8 +119,6 @@ export interface CaseResponseDto {
   assigner: SafeCaseUserDto | null;
   assigned_at: Date | null;
   opened_at: Date;
-  due_date: Date | null;
-  due_date_notes: string | null;
   closed_at: Date | null;
   reopened_at: Date | null;
   status_history: CaseStatusHistoryResponseDto[];
