@@ -1904,7 +1904,6 @@ export class SubmissionsService {
         'caseRecord.status',
         'caseRecord.priority',
         'caseRecord.department_id',
-        'caseRecord.section_id',
       ])
       .leftJoin('submission.caseFile', 'caseFile')
       .addSelect([
@@ -1913,6 +1912,7 @@ export class SubmissionsService {
         'caseFile.file_reference',
         'caseFile.file_name',
         'caseFile.status',
+        'caseFile.responsible_section_id',
       ])
       .leftJoin('submission.parentSubmission', 'parentSubmission')
       .addSelect([
