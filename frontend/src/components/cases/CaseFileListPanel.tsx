@@ -521,7 +521,7 @@ export function CaseFileListPanel({
                 {row.case.title}
               </button>
             ) : (
-              row.case.title
+              t('မိဘအမှု မရနိုင်ပါ')
             )
           }
           secondary={row.case ? <CaseStatusBadge status={row.case.status} /> : null}
