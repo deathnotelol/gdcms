@@ -337,7 +337,7 @@ describe('Case/Case File lifecycle guards (BD-1 to BD-4)', () => {
     await expect(service.changeCaseFileStatus(
       { caseFileId: 12, status: CaseFileStatus.COMPLETED, reason: 'Work completed' },
       STAFF_ACTOR,
-    )).resolves.toBeDefined();
+    )).rejects.toThrow('Only an Officer or Assistant Secretary may move a Case File to completed.');
   });
 
   it('allows Staff to update a Department Case regardless of legacy assignment fields', async () => {
