@@ -2515,12 +2515,6 @@ export class CaseManagementService {
       });
     }
 
-    if (query.priority !== undefined) {
-      qb.andWhere('caseRecord.priority = :filterPriority', {
-        filterPriority: query.priority,
-      });
-    }
-
     if (query.case_type_id !== undefined) {
       qb.andWhere('caseRecord.case_type_id = :filterCaseTypeId', {
         filterCaseTypeId: query.case_type_id,
