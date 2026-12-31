@@ -216,13 +216,13 @@ export class CrossSectionDocumentAccessService {
     if (typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 500) throw new BadRequestException('Reason must be between 3 and 500 characters.');
   }
   private async getDocument(manager: EntityManager, id: number) {
-    const doc = await manager.getRepository(Document).createQueryBuilder('document').setLock('pessimistic_write').where('document.id = :id', { id }).getOne();
+    const doc = await manager.getRepository(Document).createQueryBuilder('document').where('document.id = :id', { id }).getOne();
     if (!doc) throw new NotFoundException('Document not found.');
     return doc;
   }
   private async getOwnerSectionId(manager: EntityManager, document: Document): Promise<number> {
     if (!document.case_file_id) throw new ForbiddenException('Document has no owning Case File.');
-    const row = await manager.getRepository(CaseFile).createQueryBuilder('caseFile').select('caseFile.responsible_section_id','section_id').where('caseFile.id = :id',{id:document.case_file_id}).getRawOne();
+    const row = await manager.getRepository(CaseFile).createQueryBuilder('caseFile').setLock('pessimistic_write').select('caseFile.responsible_section_id','section_id').where('caseFile.id = :id',{id:document.case_file_id}).getRawOne();
     const id = Number(row?.section_id);
     if (!Number.isInteger(id) || id < 1) throw new ForbiddenException('Document has no active owner Section.');
     return id;
