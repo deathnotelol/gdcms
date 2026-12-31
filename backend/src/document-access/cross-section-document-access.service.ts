@@ -7,7 +7,6 @@ import { Document } from '../documents/document.entity/document.entity';
 import { Notification } from '../notifications/notification.entity';
 import { Section } from '../sections/section.entity/section.entity';
 import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
-import { User } from '../users/user.entity';
 import { SecurityClassification } from '../security-classification.enum';
 import { DocumentAccessService, Step6Actor, Step6Scope } from './document-access.service';
 import { CrossSectionAccessStatus, CrossSectionDocumentAccessRequest } from './cross-section-document-access.entity';
@@ -21,12 +20,8 @@ export class CrossSectionDocumentAccessService {
   constructor(
     @InjectRepository(CrossSectionDocumentAccessRequest)
     private readonly requests: Repository<CrossSectionDocumentAccessRequest>,
-    @InjectRepository(Document)
-    private readonly documents: Repository<Document>,
     @InjectRepository(UserSectionAssignment)
     private readonly assignments: Repository<UserSectionAssignment>,
-    @InjectRepository(Notification)
-    private readonly notifications: Repository<Notification>,
     private readonly access: DocumentAccessService,
     private readonly audit: AuditService,
     private readonly dataSource: DataSource,
