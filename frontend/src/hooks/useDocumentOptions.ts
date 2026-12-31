@@ -88,7 +88,6 @@ export function useDocumentOptions(enabled = true): DocumentOptionsState {
                   case_number: record.case_number,
                   title: record.title,
                   status: record.status,
-                  priority: record.priority,
                   department_id: record.department_id,
                   section_id: record.section_id,
                 },
