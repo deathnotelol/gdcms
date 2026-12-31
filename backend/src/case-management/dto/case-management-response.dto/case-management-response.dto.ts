@@ -171,6 +171,7 @@ export interface CaseFileResponseDto {
   file_number: string;
   file_name: string;
   description: string | null;
+  priority: CasePriority;
   due_date: Date | null;
   due_date_notes: string | null;
   status: CaseFileStatus;
