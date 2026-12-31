@@ -106,7 +106,6 @@ export interface SafeCaseSummary {
   case_number: string;
   title: string;
   status: CaseStatus;
-  priority: CasePriority;
   department_id: number;
   section_id: number | null;
   case_type_id: number | null;
@@ -185,8 +184,6 @@ export interface CaseRecord {
   assigner: SafeCaseUser | null;
   assigned_at: string | null;
   opened_at: string;
-  due_date: string | null;
-  due_date_notes: string | null;
   closed_at: string | null;
   reopened_at: string | null;
   status_history: CaseStatusHistory[];
