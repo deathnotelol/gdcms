@@ -82,7 +82,7 @@ function CaseFileDetailContainer({
         <div className="page-header">
           <div>
             <p className="page-eyebrow">{t('အမှုဖိုင် စီမံခန့်ခွဲမှု')}</p>
-            <h1>{title}</h1>
+            <h1 className="case-file-page-title">{title}</h1>
           </div>
           <Link className="button button-secondary" to={backTo ?? '/case-files'}>
             {t('အမှုသို့ ပြန်သွားရန်')}
