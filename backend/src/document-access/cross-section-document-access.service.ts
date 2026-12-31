@@ -102,7 +102,7 @@ export class CrossSectionDocumentAccessService {
       if (!Number.isFinite(request.expires_at.getTime())) throw new BadRequestException('The requested access duration is too large.');
       request.reviewed_by = scope.user.id; request.reviewed_at = new Date(); request.decision_reason = reason.trim();
       await manager.save(request);
-      await this.notify(manager, request.requested_by, request.renewal_of_id ? 'cross_section_access_renewal_approved' : 'cross_section_access_approved', request.renewal_of_id ? 'Document access renewed' : 'Document access approved', `Access is approved for ${durationDays} days.`, `/documents/${request.document_id}`);
+      await this.notify(manager, request.requested_by, request.renewal_of_id ? 'cross_section_access_renewal_approved' : 'cross_section_access_approved', request.renewal_of_id ? 'Document access renewed' : 'Document access approved', `Access is approved for ${durationDays} days.`, `/documents?document_id=${request.document_id}`);
       await this.audit.create({ user_id: scope.user.id, action: request.renewal_of_id ? 'CROSS_SECTION_ACCESS_RENEWAL_APPROVED' : 'CROSS_SECTION_ACCESS_APPROVED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'Cross-Section Document access approved.', old_values: null, new_values: this.snapshot(request) }, manager);
       return request;
     });
