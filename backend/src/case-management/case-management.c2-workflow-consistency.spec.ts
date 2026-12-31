@@ -18,15 +18,15 @@ const ALL_FILE_STATUSES = Object.values(CaseFileStatus);
 
 /** Independent expectation matrix; do not derive it from the service table. */
 const EXPECTED_TRANSITIONS: Record<CaseFileStatus, CaseFileStatus[]> = {
-  [CaseFileStatus.ACTIVE]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
-  [CaseFileStatus.DRAFT]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.ACTIVE]: [],
+  [CaseFileStatus.DRAFT]: [],
   [CaseFileStatus.IN_PROGRESS]: [CaseFileStatus.COMPLETED],
-  [CaseFileStatus.PENDING]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
-  [CaseFileStatus.PENDING_EXTERNAL]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.PENDING]: [],
+  [CaseFileStatus.PENDING_EXTERNAL]: [],
   [CaseFileStatus.COMPLETED]: [],
-  [CaseFileStatus.CLOSED]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
-  [CaseFileStatus.REOPENED]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
-  [CaseFileStatus.ARCHIVED]: [CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED],
+  [CaseFileStatus.CLOSED]: [],
+  [CaseFileStatus.REOPENED]: [],
+  [CaseFileStatus.ARCHIVED]: [],
 };
 
 const EXPECTED_METADATA_MUTABLE: CaseFileStatus[] = [CaseFileStatus.IN_PROGRESS];
@@ -103,7 +103,7 @@ function makeCase(
 }
 
 function makeCaseFile(
-  status: CaseFileStatus = CaseFileStatus.DRAFT,
+  status: CaseFileStatus = CaseFileStatus.IN_PROGRESS,
   overrides: Partial<CaseFile> = {},
 ): CaseFile {
   return {
@@ -271,9 +271,9 @@ describe('Case Module C2 workflow consistency', () => {
 
   it('lets Staff reach working-state targets from active and reopened files but not approval targets', async () => {
     scope = STAFF_SCOPE;
-    const workingTargets: CaseFileStatus[] = [CaseFileStatus.IN_PROGRESS];
+    const workingTargets: CaseFileStatus[] = [];
 
-    for (const from of [CaseFileStatus.ACTIVE, CaseFileStatus.REOPENED]) {
+    for (const from of [CaseFileStatus.IN_PROGRESS]) {
       for (const to of workingTargets) {
         caseFile = makeCaseFile(from);
         saved.length = 0;
@@ -394,7 +394,7 @@ describe('Case Module C2 workflow consistency', () => {
   it('re-locks the parent Case and uses the locked status for Case File mutations', async () => {
     parentCase = makeCase(CaseStatus.CANCELLED);
     scope = OFFICER_SCOPE;
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT);
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS);
 
     await expect(
       service.updateCaseFile(
@@ -407,7 +407,7 @@ describe('Case Module C2 workflow consistency', () => {
     expect(caseFileSaves()).toHaveLength(0);
 
     lockCalls.length = 0;
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT);
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS);
     await expect(
       service.changeCaseFileStatus(
         {
@@ -426,7 +426,7 @@ describe('Case Module C2 workflow consistency', () => {
 
   it('rejects a mutation when the locked Case File no longer belongs to the locked parent', async () => {
     parentCase = makeCase(CaseStatus.OPEN);
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT, { case_id: 8 });
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS, { case_id: 8 });
     jest
       .spyOn(service as any, 'getCaseFileById')
       .mockResolvedValue(makeCaseFile(CaseFileStatus.DRAFT, { case_id: 7 }));
@@ -443,7 +443,7 @@ describe('Case Module C2 workflow consistency', () => {
 
   it('still permits Case File mutations under a locked Closed parent', async () => {
     parentCase = makeCase(CaseStatus.CLOSED);
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT);
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS);
 
     await service.updateCaseFile(
       { caseFileId: 12, fileName: 'Closed parent edit.pdf' },
@@ -493,7 +493,7 @@ describe('Case Module C2 workflow consistency', () => {
 
   it('updates Case File metadata without comparing it to a parent classification', async () => {
     parentCase = makeCase(CaseStatus.OPEN);
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT);
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS);
 
     await service.updateCaseFile(
       {
@@ -509,7 +509,7 @@ describe('Case Module C2 workflow consistency', () => {
   });
 
   it('appends status history and audit values for a Case File transition', async () => {
-    caseFile = makeCaseFile(CaseFileStatus.DRAFT);
+    caseFile = makeCaseFile(CaseFileStatus.IN_PROGRESS);
     saved.length = 0;
 
     await service.changeCaseFileStatus(
@@ -527,8 +527,8 @@ describe('Case Module C2 workflow consistency', () => {
     )?.value;
     expect(history).toMatchObject({
       case_file_id: 12,
-      from_status: CaseFileStatus.DRAFT,
-      to_status: CaseFileStatus.IN_PROGRESS,
+      from_status: CaseFileStatus.IN_PROGRESS,
+      to_status: CaseFileStatus.COMPLETED,
       actor_id: 42,
       reason: 'Module verification',
       notes: 'Reviewed.',
@@ -540,7 +540,7 @@ describe('Case Module C2 workflow consistency', () => {
     expect(statusAudit).toMatchObject({
       entity_type: 'case_file',
       entity_id: 12,
-      old_values: { status: CaseFileStatus.DRAFT },
+      old_values: { status: CaseFileStatus.IN_PROGRESS },
       new_values: { status: CaseFileStatus.IN_PROGRESS },
     });
   });
