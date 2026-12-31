@@ -823,6 +823,7 @@ export class DocumentsService {
     let file: ReadStoredFileResult;
     let resolvedDocumentId = 0;
     let resolvedVersionId = 0;
+    let crossSectionGrant: { id: number; reviewed_by: number | null; expires_at: Date | null; requested_days: number } | null = null;
 
     await this.dataSource.transaction(async (manager) => {
       const scope = await this.access.resolveScope(actor, manager);
@@ -865,10 +866,10 @@ export class DocumentsService {
         const inOwnerSection = scope.sectionId !== null &&
           Number(scope.sectionId) === Number(ownerSectionId);
         if (!inOwnerSection) {
-          const hasGrant = await this.crossSectionAccess.hasActiveGrant(
+          crossSectionGrant = await this.crossSectionAccess.findActiveGrant(
             manager, document.id, scope.user.id, ownerSectionId,
           );
-          if (!hasGrant) {
+          if (!crossSectionGrant) {
             throw new ForbiddenException('The Document is outside your Section scope and no active Cross-Section access grant exists.');
           }
         }
@@ -931,6 +932,10 @@ export class DocumentsService {
             document_id: document.id,
             document_number: document.document_number,
             access_mode: mode,
+            cross_section_access_request_id: crossSectionGrant?.id ?? null,
+            cross_section_access_approved_by: crossSectionGrant?.reviewed_by ?? null,
+            cross_section_access_duration_days: crossSectionGrant?.requested_days ?? null,
+            cross_section_access_expires_at: crossSectionGrant?.expires_at ?? null,
             reason: effectiveReason,
             accessed_at: new Date(),
             client_ip: clientIp,
