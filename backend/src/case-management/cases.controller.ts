@@ -107,6 +107,12 @@ export class CasesController {
     return this.caseManagementService.findFilesByCase(req.user, id, query);
   }
 
+  // GET /api/cases/cancellation-requests (Officer's pending Section requests)
+  @Get('cancellation-requests')
+  listCancellationRequests(@Req() req: AuthenticatedRequest) {
+    return this.caseManagementService.listCancellationRequests(req.user);
+  }
+
   // GET /api/cases/:id
   @Get(':id')
   findOne(
@@ -180,12 +186,6 @@ export class CasesController {
     @Body() body: { reason: string },
   ) {
     return this.caseManagementService.createCancellationRequest(id, body.reason, req.user);
-  }
-
-  // GET /api/cases/cancellation-requests (Officer's pending Section requests)
-  @Get('cancellation-requests')
-  listCancellationRequests(@Req() req: AuthenticatedRequest) {
-    return this.caseManagementService.listCancellationRequests(req.user);
   }
 
   // PATCH /api/cases/cancellation-requests/:requestId
