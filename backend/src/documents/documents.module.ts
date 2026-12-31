@@ -10,13 +10,17 @@ import { DocumentStorageModule } from '../storage/document-storage.module';
 
 import { Document } from './document.entity/document.entity';
 import { DocumentVersion } from './document.entity/document-version.entity/document-version.entity';
+import { CrossSectionDocumentAccessRequest } from '../document-access/cross-section-document-access.entity';
+import { CrossSectionDocumentAccessService } from '../document-access/cross-section-document-access.service';
+import { Notification } from '../notifications/notification.entity';
+import { UserSectionAssignment } from '../user-section-assignments/user-section-assignment.entity/user-section-assignment.entity';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService } from './documents.service';
 import { FortigateNetworkMetadataService } from './fortigate-network-metadata.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Document, DocumentVersion, IncomingLetter]),
+    TypeOrmModule.forFeature([Document, DocumentVersion, IncomingLetter, CrossSectionDocumentAccessRequest, Notification, UserSectionAssignment]),
     CaseManagementModule,
     DocumentAccessModule,
     DocumentStorageModule,
@@ -24,7 +28,7 @@ import { FortigateNetworkMetadataService } from './fortigate-network-metadata.se
     GuardsModule,
   ],
   controllers: [DocumentsController],
-  providers: [DocumentsService, FortigateNetworkMetadataService],
+  providers: [DocumentsService, FortigateNetworkMetadataService, CrossSectionDocumentAccessService],
   exports: [DocumentsService],
 })
 export class DocumentsModule {}
