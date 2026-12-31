@@ -26,7 +26,7 @@ export class CrossSectionDocumentAccessService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async listMine(actor: Step6Actor) {
+  async listMine(actor: Step6Actor, documentId?: number) {
     const scope = await this.access.resolveScope(actor);
     this.assertOperationalSectionRole(scope);
     const qb = this.requests.createQueryBuilder('request')
@@ -35,6 +35,10 @@ export class CrossSectionDocumentAccessService {
       .leftJoin('request.requesterSection', 'requesterSection').addSelect(['requesterSection.id','requesterSection.name'])
       .andWhere('request.department_id = :departmentId', { departmentId: scope.departmentId })
       .andWhere('document.classification <> :topSecret', { topSecret: SecurityClassification.TOP_SECRET });
+    if (documentId !== undefined) {
+      if (!Number.isInteger(documentId) || documentId < 1) throw new BadRequestException('document_id must be a positive integer.');
+      qb.andWhere('request.document_id = :documentId', { documentId });
+    }
     let canDecideForSection = false;
     if (scope.roleCode === OFFICER) {
       const responsibleAssignment = await this.assignments.createQueryBuilder('assignment')
