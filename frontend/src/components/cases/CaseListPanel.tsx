@@ -250,13 +250,13 @@ export function CaseListPanel({
             primary={
               <button
                 type="button"
-                className="record-link"
+                className="case-title-link"
                 onClick={() => openCase(row.id)}
               >
-                {row.case_number}
+                {row.title}
               </button>
             }
-            secondary={`${row.numbering_year}/${row.sequence_no} · ${row.title}`}
+            secondary={`${row.case_number} · ${row.numbering_year}/${row.sequence_no}`}
           />
         </div>
       ),
