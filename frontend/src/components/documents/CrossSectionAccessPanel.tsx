@@ -81,6 +81,7 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
       {items.map((item) => {
         const active = item.status === 'approved' && !!item.expires_at && new Date(item.expires_at).getTime() > Date.now();
         const ownRequest = item.is_requester === true;
+        const canDecide = item.is_owner_section_request === true && !ownRequest;
         return (
           <div className="detail-row" key={item.id}>
             <div>
@@ -91,13 +92,13 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
               {item.expires_at ? <div className="cell-muted">{t('သက်တမ်းကုန်ဆုံးချိန်')}: {formatUtcDateTime(item.expires_at)}</div> : null}
             </div>
             <div className="record-actions">
-              {isOfficer && item.status === 'pending' ? (
+              {isOfficer && canDecide && item.status === 'pending' ? (
                 <>
                   <button type="button" className="button button-primary button-small" onClick={() => open('approve', item)}>{t('အတည်ပြုရန်')}</button>
                   <button type="button" className="button button-secondary button-small" onClick={() => open('reject', item)}>{t('ငြင်းပယ်ရန်')}</button>
                 </>
               ) : null}
-              {isOfficer && active ? <button type="button" className="button button-secondary button-small" onClick={() => open('revoke', item)}>{t('ခွင့်ပြုချက် ရုပ်သိမ်းရန်')}</button> : null}
+              {isOfficer && canDecide && active ? <button type="button" className="button button-secondary button-small" onClick={() => open('revoke', item)}>{t('ခွင့်ပြုချက် ရုပ်သိမ်းရန်')}</button> : null}
               {ownRequest && active ? <button type="button" className="button button-secondary button-small" onClick={() => open('renew', item)}>{t('သက်တမ်းတိုး တောင်းရန်')}</button> : null}
             </div>
           </div>
