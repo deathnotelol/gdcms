@@ -612,7 +612,7 @@ export class CaseManagementService {
     return this.dataSource.transaction(async (manager) => {
       const scope = await this.resolveScope(actor, manager);
       this.assertRoutineMutationRole(scope);
-      this.assertCanManageCases(scope);
+      this.assertCanCreateCases(scope);
 
       const now = new Date();
       const numbering = await this.numberingService.nextCaseNumber(now);
@@ -2004,6 +2004,16 @@ export class CaseManagementService {
     }
   }
 
+  private assertCanCreateCases(scope: CaseScope): void {
+    if (
+      scope.roleCode !== ASSISTANT_SECRETARY &&
+      scope.roleCode !== OFFICER &&
+      scope.roleCode !== STAFF
+    ) {
+      throw new ForbiddenException('Your role cannot create Cases.');
+    }
+  }
+
   private assertCanManageCases(scope: CaseScope): void {
     if (!CASE_MANAGEMENT_ROLES.includes(scope.roleCode)) {
       throw new ForbiddenException(
@@ -2115,6 +2125,38 @@ export class CaseManagementService {
     sectionIdInput?: number,
     assigneeIdInput?: number,
   ): Promise<ValidatedCaseTarget> {
+    // Staff create a Department-shared Case in their own Section and are
+    // automatically assigned to it. Client-supplied scope/assignee values
+    // cannot redirect the Case to another user or Section.
+    if (scope.roleCode === STAFF) {
+      if (scope.departmentId === null || scope.sectionId === null) {
+        throw new ForbiddenException(
+          'An active Department and Section assignment is required to create a Case.',
+        );
+      }
+      if (
+        departmentIdInput !== undefined &&
+        Number(departmentIdInput) !== Number(scope.departmentId)
+      ) {
+        throw new ForbiddenException('Staff may create Cases only in their assigned Department.');
+      }
+      if (
+        sectionIdInput !== undefined &&
+        Number(sectionIdInput) !== Number(scope.sectionId)
+      ) {
+        throw new ForbiddenException('Staff may create Cases only in their assigned Section.');
+      }
+      if (
+        assigneeIdInput !== undefined &&
+        Number(assigneeIdInput) !== Number(scope.user.id)
+      ) {
+        throw new ForbiddenException('Staff-created Cases must remain assigned to the creating Staff member.');
+      }
+      departmentIdInput = scope.departmentId;
+      sectionIdInput = scope.sectionId;
+      assigneeIdInput = scope.user.id;
+    }
+
     if (
       scope.roleCode === ASSISTANT_SECRETARY &&
       !scope.mappedDepartmentId
