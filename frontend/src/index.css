@@ -2081,7 +2081,7 @@ a {
 }
 
 .record-link {
-  color: var(--brand-700);
+  color: #1d4ed8;
   font-weight: 700;
   text-decoration: none;
 }
@@ -2094,7 +2094,7 @@ a {
   display: block;
   max-width: 100%;
   padding: 0;
-  color: var(--ink);
+  color: #166534;
   background: transparent;
   border: 0;
   font: inherit;
