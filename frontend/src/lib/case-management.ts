@@ -213,36 +213,23 @@ export function canUpdateCaseFile(
  * hints are preferred; these mirrors are advisory only and never authorize a
  * mutation. Keep them aligned with `case-management.workflow-rules.ts`.
  */
-const CASE_FILE_APPROVAL_STATUSES_FALLBACK: readonly CaseFileStatus[] = [
-  'completed',
-  'closed',
-  'reopened',
-  'archived',
-  'active',
-];
+const CASE_FILE_APPROVAL_STATUSES_FALLBACK: readonly CaseFileStatus[] = ['completed'];
 
-const CASE_FILE_METADATA_MUTABLE_STATUSES_FALLBACK: readonly CaseFileStatus[] = [
-  'active',
-  'draft',
-  'in_progress',
-  'pending',
-  'pending_external',
-  'reopened',
-];
+const CASE_FILE_METADATA_MUTABLE_STATUSES_FALLBACK: readonly CaseFileStatus[] = ['in_progress'];
 
 const CASE_FILE_TRANSITIONS_FALLBACK: Record<
   CaseFileStatus,
   readonly CaseFileStatus[]
 > = {
-  active: ['archived', 'draft', 'in_progress', 'pending', 'pending_external', 'completed', 'closed'],
-  draft: ['in_progress', 'pending', 'pending_external', 'completed', 'closed', 'archived'],
-  in_progress: ['draft', 'pending', 'pending_external', 'completed', 'closed', 'archived'],
-  pending: ['draft', 'in_progress', 'pending_external', 'completed', 'closed', 'archived'],
-  pending_external: ['draft', 'in_progress', 'pending', 'completed', 'closed', 'archived'],
-  completed: ['reopened', 'closed', 'archived'],
-  closed: ['reopened', 'archived'],
-  reopened: ['draft', 'in_progress', 'pending', 'pending_external', 'completed', 'closed', 'archived'],
-  archived: ['active', 'reopened'],
+  active: ['in_progress', 'completed'],
+  draft: ['in_progress', 'completed'],
+  in_progress: ['completed'],
+  pending: ['in_progress', 'completed'],
+  pending_external: ['in_progress', 'completed'],
+  completed: [],
+  closed: ['in_progress', 'completed'],
+  reopened: ['in_progress', 'completed'],
+  archived: ['in_progress', 'completed'],
 };
 
 type CaseFileWorkflowRecord = {
