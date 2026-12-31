@@ -21,6 +21,7 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
   const [duration, setDuration] = useState('7');
 
   const load = useCallback(async () => {
+    if ((roleCode !== 'staff' && roleCode !== 'officer') || classification === 'top_secret') return;
     setLoading(true); setError(null);
     try {
       const result = await crossSectionDocumentAccessApi.list();
@@ -30,7 +31,7 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
     } finally {
       setLoading(false);
     }
-  }, [documentId]);
+  }, [documentId, roleCode, classification]);
 
   useEffect(() => { void load(); }, [load]);
 
