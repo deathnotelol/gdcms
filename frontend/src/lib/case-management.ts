@@ -111,7 +111,7 @@ export function caseFileStatusLabel(
 export function transitionTargets(
   status: CaseStatus,
 ): readonly CaseStatus[] {
-  return CASE_TRANSITIONS[status] ?? [];
+  return (CASE_TRANSITIONS[status] ?? []).filter((target) => target !== 'cancelled');
 }
 
 export function isTerminalCaseStatus(status: CaseStatus): boolean {
