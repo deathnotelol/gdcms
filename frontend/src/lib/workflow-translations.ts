@@ -6,6 +6,10 @@
  * workflow copy can be reviewed without disturbing generator output.
  */
 export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
+  'ပုံမှန်': 'Normal',
+  'အရေးကြီး': 'Important',
+  'အမြန်': 'Urgent',
+  'ချက်ချင်း': 'Immediate',
   'အကျဉ်းချုပ်': 'Overview',
   'လုပ်ငန်းခွင်များ': 'Workspaces',
   'လုပ်ငန်းဆောင်ရွက်မှု': 'Operations',
