@@ -20,7 +20,7 @@ const SCOPE = {
   user: { id: 42 },
   roleCode: 'officer',
   departmentId: 1,
-  sectionId: null,
+  sectionId: 5,
   unrestricted: false,
 };
 
