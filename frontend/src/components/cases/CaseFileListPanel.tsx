@@ -55,6 +55,7 @@ import {
   canEditCaseFileMetadata,
   canManageCaseFileWorkflow,
   caseFileStatusLabel,
+  caseSectionLabel,
   caseSummaryLabel,
   generatedFileNumberLabel,
 } from '../../lib/case-management';
@@ -534,7 +535,7 @@ export function CaseFileListPanel({
       dataLabel: t('တာဝန်ခံဌာနခွဲ'),
       width: '17%',
       render: (row) => row.responsible_section
-        ? `${row.responsible_section.name} (${row.responsible_section.code})`
+        ? caseSectionLabel(row.responsible_section)
         : COPY.none,
     },
     {
