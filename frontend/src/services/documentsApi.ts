@@ -305,6 +305,7 @@ export interface CrossSectionAccessRequest {
   owner_section_id: number;
   requester_section_id: number;
   requested_by: number;
+  is_requester?: boolean;
   status: 'pending' | 'approved' | 'rejected' | 'revoked';
   granted_days: number;
   reason: string;
