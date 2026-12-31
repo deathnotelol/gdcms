@@ -94,6 +94,12 @@ export class CrossSectionDocumentAccessService {
     return this.decide(actor, requestId, reason, async (manager, scope, request) => {
       if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_ACCESS_DAYS) throw new BadRequestException(`Access duration must be between 1 and ${MAX_ACCESS_DAYS} days.`);
       const document = await this.getDocument(manager, request.document_id);
+      if (request.renewal_of_id) {
+        const original = await manager.getRepository(CrossSectionDocumentAccessRequest).findOne({ where: { id: request.renewal_of_id } });
+        if (!original || original.status !== CrossSectionAccessStatus.APPROVED || original.revoked_at) {
+          throw new ConflictException('The original access grant was revoked; this renewal cannot be approved.');
+        }
+      }
       if (document.classification === SecurityClassification.TOP_SECRET) throw new ForbiddenException('Top Secret Documents cannot receive cross-Section grants.');
       request.status = CrossSectionAccessStatus.APPROVED;
       request.granted_days = durationDays;
