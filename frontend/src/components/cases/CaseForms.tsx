@@ -1412,6 +1412,7 @@ const EMPTY_FILE_FORM = {
   fileName: '',
   description: '',
   priority: 'medium' as CasePriority,
+  status: 'in_progress' as CaseFileStatus,
   dueDate: '',
   dueDateNotes: '',
   notes: '',
@@ -1431,6 +1432,8 @@ export function CreateCaseFileDialog({
   onCreated: () => void;
 }) {
   const toast = useToast();
+  const { hasRole } = useAuth();
+  const canCreateCompleted = hasRole('officer', 'assistant_secretary');
   const [form, setForm] = useState(EMPTY_FILE_FORM);
   const [step, setStep] = useState<1 | 2>(1);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -1560,6 +1563,7 @@ export function CreateCaseFileDialog({
           caseFilesApi.create({
             case_id: caseId,
             file_name: form.fileName.trim(),
+            status: form.status,
             priority: form.priority,
             ...(optional(form.description)
               ? { description: optional(form.description) }
@@ -1751,8 +1755,21 @@ export function CreateCaseFileDialog({
                 </Field>
               )}
               <Alert variant="info" title={COPY.fileNumber}>
-                {t("ဖိုင်နံပါတ်နှင့် အကိုးအကားကို ဆာဗာမှ အလိုအလျောက် ဖန်တီးပါသည်။ ဖိုင်အသစ်သည် draft အခြေအနေမှ စပါသည်။")}
+                {t("ဖိုင်နံပါတ်နှင့် အကိုးအကားကို ဆာဗာမှ အလိုအလျောက် ဖန်တီးပါသည်။ စတင်မည့်အခြေအနေကို ရွေးချယ်ပါ။")}
               </Alert>
+              <Field label={COPY.status} htmlFor="file-create-status" required>
+                <select
+                  id="file-create-status"
+                  value={form.status}
+                  onChange={(event) => patch('status', event.target.value)}
+                  required
+                >
+                  <option value="in_progress">{CASE_FILE_STATUS_LABELS.in_progress}</option>
+                  {canCreateCompleted ? (
+                    <option value="completed">{CASE_FILE_STATUS_LABELS.completed}</option>
+                  ) : null}
+                </select>
+              </Field>
               <Field label={t("ဦးစားပေး")} htmlFor="file-create-priority">
                 <select
                   id="file-create-priority"
