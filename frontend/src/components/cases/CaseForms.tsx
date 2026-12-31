@@ -1157,13 +1157,15 @@ export function ChangeCaseStatusDialog({
   record,
   onClose,
   onChanged,
+  allowCancellation = false,
 }: {
   open: boolean;
   record: CaseRecord | null;
   onClose: () => void;
   onChanged: () => void;
+  allowCancellation?: boolean;
 }) {
-  const targets = record ? transitionTargets(record.status) : [];
+  const targets = record ? transitionTargets(record.status, allowCancellation) : [];
   const [target, setTarget] = useState<CaseStatus | ''>('');
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
@@ -1194,7 +1196,7 @@ export function ChangeCaseStatusDialog({
           reason: reason.trim(),
           ...(optional(notes) ? { notes: optional(notes) } : {}),
         }),
-      { title: t("အမှု အခြေအနေ ပြောင်းလဲပြီး") },
+      { title: target === 'cancelled' ? t('အမှုကို ပယ်ဖျက်ပြီး') : t("အမှု အခြေအနေ ပြောင်းလဲပြီး") },
     );
     if (result) {
       onChanged();
@@ -1206,7 +1208,7 @@ export function ChangeCaseStatusDialog({
     <Modal
       open={open && Boolean(record)}
       onClose={onClose}
-      title={record ? t("အမှု {p0} အခြေအနေ ပြောင်းလဲရန်", { p0: record.case_number }) : t("အခြေအနေ ပြောင်းလဲရန်")}
+      title={record ? (target === 'cancelled' ? t('အမှု {p0} ပယ်ဖျက်ရန်', { p0: record.case_number }) : t("အမှု {p0} အခြေအနေ ပြောင်းလဲရန်", { p0: record.case_number })) : t("အခြေအနေ ပြောင်းလဲရန်")}
       footer={<FormFooter busy={busy} onCancel={onClose} submitLabel={COPY.confirm} />}
     >
       <form className="form-grid" onSubmit={handleSubmit}>
