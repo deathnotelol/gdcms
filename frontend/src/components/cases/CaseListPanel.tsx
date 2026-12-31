@@ -33,7 +33,6 @@ import {
 import { CaseFileInlinePanel } from './CaseFileInlinePanel';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 import {
-  formatUtcDate,
   formatUtcDateTime,
   validateDateRange,
 } from '../../lib/date';
