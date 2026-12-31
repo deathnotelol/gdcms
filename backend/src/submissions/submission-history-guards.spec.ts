@@ -167,7 +167,7 @@ describe('Submission history protection (F17)', () => {
     }
   });
 
-  it('allows only the Assistant Secretary role through the classification request decision gate', () => {
+  it('routes ordinary classification decisions to Officers and Top Secret decisions to the Assistant Secretary', () => {
     const service = new SubmissionsService(
       {} as any,
       {} as any,
@@ -180,18 +180,33 @@ describe('Submission history protection (F17)', () => {
     );
 
     expect(() =>
-      (service as any).assertClassificationRequestDecisionRole({
-        roleCode: 'assistant_secretary',
-      }),
+      (service as any).assertClassificationRequestDecisionRole(
+        { roleCode: 'officer' },
+        'restricted',
+      ),
+    ).not.toThrow();
+    expect(() =>
+      (service as any).assertClassificationRequestDecisionRole(
+        { roleCode: 'assistant_secretary' },
+        'top_secret',
+      ),
     ).not.toThrow();
 
+    expect(() =>
+      (service as any).assertClassificationRequestDecisionRole(
+        { roleCode: 'assistant_secretary' },
+        'restricted',
+      ),
+    ).toThrow(ForbiddenException);
     for (const roleCode of ['officer', 'staff', 'system_administrator', 'executive_officer']) {
       expect(() =>
-        (service as any).assertClassificationRequestDecisionRole({ roleCode }),
+        (service as any).assertClassificationRequestDecisionRole(
+          { roleCode },
+          'top_secret',
+        ),
       ).toThrow(ForbiddenException);
     }
   });
-
   it('uses the mapped Department as the Assistant Secretary submission read scope', () => {
     const service = new SubmissionsService(
       {} as any,
