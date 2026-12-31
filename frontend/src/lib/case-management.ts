@@ -110,8 +110,9 @@ export function caseFileStatusLabel(
 
 export function transitionTargets(
   status: CaseStatus,
+  includeCancellation = false,
 ): readonly CaseStatus[] {
-  return (CASE_TRANSITIONS[status] ?? []).filter((target) => target !== 'cancelled');
+  return (CASE_TRANSITIONS[status] ?? []).filter((target) => includeCancellation || target !== 'cancelled');
 }
 
 export function isTerminalCaseStatus(status: CaseStatus): boolean {
