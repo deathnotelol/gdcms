@@ -70,6 +70,7 @@ export class CrossSectionDocumentAccessService {
       const owner = await this.getActiveSection(manager, ownerSectionId);
       const requesterSection = await this.getActiveSection(manager, Number(scope.sectionId));
       if (Number(owner.department_id) !== Number(requesterSection.department_id)) throw new ForbiddenException('The Sections must belong to the same Department.');
+      if (await this.hasActiveGrant(manager, document.id, scope.user.id, ownerSectionId)) throw new ConflictException('You already have active access to this Document.');
       const existing = await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder('request')
         .where('request.document_id = :documentId AND request.requested_by = :userId', { documentId, userId: scope.user.id })
         .andWhere('request.status = :pending', { pending: CrossSectionAccessStatus.PENDING }).getOne();
@@ -200,7 +201,7 @@ export class CrossSectionDocumentAccessService {
     if (typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 500) throw new BadRequestException('Reason must be between 3 and 500 characters.');
   }
   private async getDocument(manager: EntityManager, id: number) {
-    const doc = await manager.getRepository(Document).findOne({ where: { id } });
+    const doc = await manager.getRepository(Document).createQueryBuilder('document').setLock('pessimistic_write').where('document.id = :id', { id }).getOne();
     if (!doc) throw new NotFoundException('Document not found.');
     return doc;
   }
