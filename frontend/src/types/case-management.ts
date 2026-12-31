@@ -403,3 +403,17 @@ export interface DueDateHistoryQuery {
   page: number;
   limit: number;
 }
+
+export interface CaseCancellationRequest {
+  id: number;
+  case_id: number;
+  department_id: number;
+  section_id: number | null;
+  requested_by: number;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewed_by: number | null;
+  reviewed_at: string | null;
+  decision_reason: string | null;
+  created_at: string;
+}
