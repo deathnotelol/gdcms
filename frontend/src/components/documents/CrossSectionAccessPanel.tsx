@@ -36,6 +36,7 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
   useEffect(() => { void load(); }, [load]);
 
   function open(next: typeof dialog, item?: CrossSectionAccessRequest) {
+    setError(null);
     setSelected(item ?? null); setReason(''); setDuration('7'); setDialog(next);
   }
 
