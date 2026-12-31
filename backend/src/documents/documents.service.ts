@@ -858,8 +858,8 @@ export class DocumentsService {
       // First enforce Department and classification rules independently of
       // Section ownership. A cross-Section grant can never bypass Top Secret
       // or Department boundaries.
-      this.access.assertReadScope({ ...documentResource, section_id: null }, scope);
-      this.access.assertReadScope({ ...versionResource, section_id: null }, scope);
+      this.access.assertReadScope({ ...documentResource, section_id: scope.sectionId }, scope);
+      this.access.assertReadScope({ ...versionResource, section_id: scope.sectionId }, scope);
 
       if (['officer', 'staff'].includes(scope.roleCode)) {
         const inOwnerSection = scope.sectionId !== null &&
@@ -1624,7 +1624,7 @@ export class DocumentsService {
 
     // Document metadata and content summary are Department-visible. Binary
     // preview/download remain Section-protected in accessFile().
-    this.access.assertReadScope({ ...this.documentScopeResource(document), section_id: null }, scope);
+    this.access.assertReadScope({ ...this.documentScopeResource(document), section_id: scope.sectionId }, scope);
 
     const versionsQb = this.buildVersionQuery(manager).where(
       'version.document_id = :documentId',
