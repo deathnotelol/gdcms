@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   Matches,
@@ -11,7 +12,7 @@ import {
 import { CaseFileStatus } from '../../case-management.enums';
 
 export class ChangeCaseFileStatusDto {
-  @IsEnum(CaseFileStatus)
+  @IsIn([CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED])
   status: CaseFileStatus;
 
   @Transform(({ value }) =>
