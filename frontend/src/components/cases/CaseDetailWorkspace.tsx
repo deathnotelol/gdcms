@@ -28,6 +28,8 @@ import {
   CreateCaseFileDialog,
   UnassignCaseDialog,
   UpdateCaseDialog,
+  RequestCaseCancellationDialog,
+  ReviewCaseCancellationRequestsDialog,
 } from './CaseForms';
 import { PageSection } from '../organization/OrganizationBits';
 import { RecordContextTrail } from '../workflow/WorkflowTrail';
@@ -107,6 +109,7 @@ function DetailSection({
 export function CaseDetailWorkspace({
   caseId,
   roleCode,
+  userId,
   version = 0,
   reloadSignal = 0,
   variant = 'page',
@@ -136,6 +139,8 @@ export function CaseDetailWorkspace({
   const [unassignOpen, setUnassignOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [createFileOpen, setCreateFileOpen] = useState(false);
+  const [cancellationOpen, setCancellationOpen] = useState(false);
+  const [reviewCancellationsOpen, setReviewCancellationsOpen] = useState(false);
 
   const navigate = useNavigate();
   const manager = canManageCases(roleCode);
@@ -232,6 +237,7 @@ export function CaseDetailWorkspace({
   const canEdit = canEditCases(roleCode) && mutable;
   const canManageAssignments = manager && mutable;
   const canStatus = manager && transitionTargets(record.status).length > 0;
+  const canRequestCancellation = roleCode === 'staff' && Number(record.assigned_to_id) === Number(userId) && mutable;
   const canCreateFile =
     canCreateCaseFiles(roleCode) && canMutateCaseFileUnderCase(record.status);
 
@@ -841,6 +847,17 @@ export function CaseDetailWorkspace({
         open={statusOpen}
         record={record}
         onClose={() => setStatusOpen(false)}
+        onChanged={refreshAll}
+      />
+      <RequestCaseCancellationDialog
+        open={cancellationOpen}
+        record={record}
+        onClose={() => setCancellationOpen(false)}
+        onChanged={refreshAll}
+      />
+      <ReviewCaseCancellationRequestsDialog
+        open={reviewCancellationsOpen}
+        onClose={() => setReviewCancellationsOpen(false)}
         onChanged={refreshAll}
       />
       <CreateCaseFileDialog
