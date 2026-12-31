@@ -13,7 +13,7 @@ import { User } from '../../users/user.entity';
 import { Department } from '../../departments/department.entity/department.entity';
 import { Section } from '../../sections/section.entity/section.entity';
 import { CaseType } from '../../case-types/case-type.entity/case-type.entity';
-import { CaseStatus } from '../case-management.enums';
+import { CasePriority, CaseStatus } from '../case-management.enums';
 
 @Entity('cases')
 @Index('uq_cases_case_number', ['case_number'], { unique: true })
@@ -24,6 +24,7 @@ import { CaseStatus } from '../case-management.enums';
 @Index('idx_cases_department_status', ['department_id', 'status'])
 @Index('idx_cases_section_status', ['section_id', 'status'])
 @Index('idx_cases_assignee_status', ['assigned_to_id', 'status'])
+@Index('idx_cases_priority_status', ['priority', 'status'])
 @Index('idx_cases_opened_at', ['opened_at'])
 @Index('idx_cases_created_by', ['created_by'])
 export class Case {
@@ -71,6 +72,10 @@ export class Case {
     default: CaseStatus.OPEN,
   })
   status: CaseStatus;
+
+  /** Deprecated legacy field; no longer exposed or writable through Case APIs. */
+  @Column({ type: 'enum', enum: CasePriority, default: CasePriority.MEDIUM })
+  priority: CasePriority;
 
   /** Owning Department; the primary scope boundary for a Case. */
   @Column({ type: 'int' })
@@ -131,6 +136,13 @@ export class Case {
   /** UTC case-opening timestamp. */
   @Column({ type: 'datetime', precision: 6 })
   opened_at: Date;
+
+  /** Deprecated legacy fields; operational deadlines belong to Case Files. */
+  @Column({ type: 'datetime', precision: 6, nullable: true })
+  due_date: Date | null;
+
+  @Column({ type: 'varchar', length: 2000, nullable: true })
+  due_date_notes: string | null;
 
   /** Set when a Case moves to CLOSED. Cleared when it is reopened. */
   @Column({ type: 'datetime', precision: 6, nullable: true })
