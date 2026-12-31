@@ -67,8 +67,11 @@ export class DocumentsController {
 
   // Cross-Section access requests: one Document per request.
   @Get('access-requests')
-  listCrossSectionAccessRequests(@Req() req: AuthenticatedRequest) {
-    return this.crossSectionAccess.listMine(req.user);
+  listCrossSectionAccessRequests(
+    @Req() req: AuthenticatedRequest,
+    @Query('document_id') documentId?: string,
+  ) {
+    return this.crossSectionAccess.listMine(req.user, documentId === undefined ? undefined : Number(documentId));
   }
 
   @Post(':id/access-requests')
