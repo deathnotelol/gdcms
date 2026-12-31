@@ -134,10 +134,19 @@ export class CrossSectionDocumentAccessService {
       await this.assertOwnerOfficer(manager, scope); this.validateReason(reason);
       const request = await this.getRequest(manager, requestId);
       if (Number(request.owner_section_id) !== Number(scope.sectionId) || request.status !== CrossSectionAccessStatus.APPROVED || !request.expires_at || request.expires_at.getTime() <= Date.now()) throw new ForbiddenException('Only active access granted by your Section can be revoked.');
-      request.status = CrossSectionAccessStatus.REVOKED; request.revoked_by = scope.user.id; request.revoked_at = new Date(); request.revocation_reason = reason.trim();
-      await manager.save(request);
+      const revokedAt = new Date();
+      await manager.getRepository(CrossSectionDocumentAccessRequest).createQueryBuilder()
+        .update(CrossSectionDocumentAccessRequest)
+        .set({ status: CrossSectionAccessStatus.REVOKED, revoked_by: scope.user.id, revoked_at: revokedAt, revocation_reason: reason.trim() })
+        .where('document_id = :documentId AND requested_by = :requesterId AND owner_section_id = :ownerSectionId', {
+          documentId: request.document_id, requesterId: request.requested_by, ownerSectionId: request.owner_section_id,
+        })
+        .andWhere('status = :approved AND expires_at > :now AND revoked_at IS NULL', {
+          approved: CrossSectionAccessStatus.APPROVED, now: revokedAt,
+        }).execute();
+      request.status = CrossSectionAccessStatus.REVOKED; request.revoked_by = scope.user.id; request.revoked_at = revokedAt; request.revocation_reason = reason.trim();
       await this.notify(manager, request.requested_by, 'cross_section_access_revoked', 'Document access revoked', reason.trim(), `/documents/${request.document_id}`);
-      await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_REVOKED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'Cross-Section access revoked.', old_values: null, new_values: this.snapshot(request) }, manager);
+      await this.audit.create({ user_id: scope.user.id, action: 'CROSS_SECTION_ACCESS_REVOKED', entity_type: 'cross_section_document_access_request', entity_id: request.id, description: 'All active grants for this requester and Document were revoked.', old_values: null, new_values: this.snapshot(request) }, manager);
       return request;
     });
   }
