@@ -6,7 +6,7 @@
  * workflow copy can be reviewed without disturbing generator output.
  */
 export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
-  'ပုံမှန်': 'Normal',
+  'ရိုးရိုး': 'Normal',
   'အရေးကြီး': 'Important',
   'အမြန်': 'Urgent',
   'ချက်ချင်း': 'Immediate',
@@ -270,14 +270,10 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   'အဝင်စာများနှင့် စာရွက်စာတမ်းများ': 'Incoming Letters & Documents',
   'အဝင်စာများ': 'Incoming Letters',
   'စာရွက်စာတမ်းများ': 'Documents',
-  'ချက်ချင်း': 'Immediate',
   'ဆောင်ရွက်ပြီး': 'Actioned',
   'ပြင်ပမှ အကြောင်းပြန်မှုစောင့်ဆိုင်းနေသည်': 'Awaiting external response',
   'ပြန်လည်ဖွင့်လှစ်ပြီး': 'Reopened',
   'မှတ်တမ်းအတွင်း သိမ်းဆည်းပြီး': 'Stored in record',
-  'ရိုးရိုး': 'Normal',
-  'အမြန်': 'Expedite',
-  'အရေးကြီး': 'Important',
   'အမှုတွဲဖွင့်ပြီး': 'Open',
 
   // Organization UI refinement (Steps 1–3).
@@ -873,7 +869,6 @@ export const WORKFLOW_EN_TRANSLATIONS: Record<string, string> = {
   "ဆောင်ရွက်နေသည်": "In progress",
   "ယာယီရပ်နားထားသည်": "On hold",
   "ပြန်လည်ဖွင့်ထားသည်": "Reopened",
-  "ပုံမှန်": "Normal",
   "အမြန်ဆောင်ရွက်ရန်": "High priority",
   "အရေးပေါ်": "Urgent",
   "ပြင်ပအကြောင်းပြန်ချက် စောင့်ဆိုင်းနေသည်": "Awaiting external response",
