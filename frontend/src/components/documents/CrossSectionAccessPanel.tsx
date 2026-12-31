@@ -86,6 +86,7 @@ export function CrossSectionAccessPanel({ documentId, roleCode, classification, 
               <strong>{item.status.toUpperCase()}</strong>
               <div className="cell-muted">{item.ownerSection?.name ?? t('Owner Section')} · {item.requesterSection?.name ?? t('Requester Section')}</div>
               <div className="cell-muted">{item.reason}</div>
+              {item.granted_days > 0 ? <div className="cell-muted">{t('ခွင့်ပြုထားသည့်ကာလ')}: {item.granted_days} {t('ရက်')}</div> : null}
               {item.expires_at ? <div className="cell-muted">{t('သက်တမ်းကုန်ဆုံးချိန်')}: {formatUtcDateTime(item.expires_at)}</div> : null}
             </div>
             <div className="record-actions">
