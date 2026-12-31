@@ -199,6 +199,7 @@ interface CreateCaseFileInput {
   fileReference?: string;
   fileName: string;
   description?: string;
+  priority?: CasePriority;
   dueDate?: string;
   /** Bounded note describing the current due date. */
   dueDateNotes?: string;
@@ -209,6 +210,7 @@ interface UpdateCaseFileInput {
   caseFileId: number;
   fileName?: string;
   description?: string;
+  priority?: CasePriority;
   dueDate?: string | null;
   dueDateNotes?: string;
   notes?: string;
@@ -1159,6 +1161,7 @@ export class CaseManagementService {
         file_number: numbering.file_number,
         file_name: input.fileName.trim(),
         description: this.normalizeDescription(input.description),
+        priority: input.priority ?? CasePriority.MEDIUM,
         due_date: dueDate,
         due_date_notes: this.normalizeNotes(input.dueDateNotes),
         status: CaseFileStatus.DRAFT,
@@ -1363,6 +1366,7 @@ export class CaseManagementService {
     if (
       input.fileName === undefined &&
       input.description === undefined &&
+      input.priority === undefined &&
       input.dueDate === undefined &&
       input.dueDateNotes === undefined
     ) {
@@ -1408,6 +1412,9 @@ export class CaseManagementService {
       }
       if (input.description !== undefined) {
         caseFile.description = this.normalizeDescription(input.description);
+      }
+      if (input.priority !== undefined) {
+        caseFile.priority = input.priority;
       }
       let newDueDate = oldDueDate;
       if (input.dueDate !== undefined) {
@@ -2833,6 +2840,7 @@ export class CaseManagementService {
       file_number: value.file_number,
       file_name: value.file_name,
       description: value.description ?? null,
+      priority: value.priority,
       due_date: value.due_date ?? null,
       status: value.status,
       created_by: value.created_by,
