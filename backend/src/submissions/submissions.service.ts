@@ -449,7 +449,12 @@ export class SubmissionsService {
       const ownerCaseFile = document.case_file_id !== null
         ? await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id)
         : null;
-      const ownerSectionId = ownerCaseFile?.responsible_section_id ?? document.section_id;
+      if (ownerCaseFile && ownerCaseFile.responsible_section_id === null) {
+        throw new ConflictException('The linked Case File has no Responsible Section.');
+      }
+      const ownerSectionId = ownerCaseFile
+        ? ownerCaseFile.responsible_section_id
+        : document.section_id;
       this.access.assertWriteScope({
         department_id: document.department_id,
         section_id: ownerSectionId,
@@ -1483,7 +1488,12 @@ export class SubmissionsService {
     const ownerCaseFile = document.case_file_id !== null
       ? await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id)
       : null;
-    const ownerSectionId = ownerCaseFile?.responsible_section_id ?? document.section_id;
+    if (ownerCaseFile && ownerCaseFile.responsible_section_id === null) {
+      throw new ConflictException('The linked Case File has no Responsible Section.');
+    }
+    const ownerSectionId = ownerCaseFile
+      ? ownerCaseFile.responsible_section_id
+      : document.section_id;
     this.access.assertWriteScope({
       department_id: document.department_id,
       section_id: ownerSectionId,
@@ -1746,7 +1756,12 @@ export class SubmissionsService {
       const linkedCaseFile = document.case_file_id !== null
         ? await this.access.getCaseFileForDocumentLinking(manager, document.case_file_id)
         : null;
-      const documentOwnerSectionId = linkedCaseFile?.responsible_section_id ?? document.section_id;
+      if (linkedCaseFile && linkedCaseFile.responsible_section_id === null) {
+        throw new ConflictException('The linked Case File has no Responsible Section.');
+      }
+      const documentOwnerSectionId = linkedCaseFile
+        ? linkedCaseFile.responsible_section_id
+        : document.section_id;
       this.access.assertReadScope(
         {
           department_id: document.department_id,
