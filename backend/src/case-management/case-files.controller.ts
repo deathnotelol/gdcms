@@ -47,6 +47,7 @@ export class CaseFilesController {
         fileName: dto.file_name,
         description: dto.description,
         priority: dto.priority,
+        status: dto.status,
         dueDate: dto.due_date,
         dueDateNotes: dto.due_date_notes,
         notes: dto.notes,
