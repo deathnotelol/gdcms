@@ -8,8 +8,6 @@ import {
   normalizeHistoryListQuery,
 } from '../services/caseManagementApi';
 import type {
-  CaseAssignmentHistory,
-  CaseDueDateHistory,
   CaseFileRecord,
   CaseRecord,
   CaseStatus,
@@ -17,7 +15,6 @@ import type {
 } from '../types/case-management';
 import type { QueryParams } from '../types/api';
 import { usePaginatedList } from './usePaginatedList';
-import { usePhase4Lookups } from './usePhase4Lookups';
 
 export const CASE_DETAIL_DEFAULT_QUERY: ToolbarQuery = {
   fromDate: '',
@@ -73,31 +70,16 @@ export function useCaseDetailData({
     CASE_DETAIL_DEFAULT_QUERY,
   );
   const [historyStatus, setHistoryStatus] = useState<CaseStatus | ''>('');
-  const [assignmentQuery, setAssignmentQuery] = useState<ToolbarQuery>(
-    CASE_DETAIL_DEFAULT_QUERY,
-  );
-  const [assigneeFilter, setAssigneeFilter] = useState('');
-  const [dueDateQuery, setDueDateQuery] = useState<ToolbarQuery>(
-    CASE_DETAIL_DEFAULT_QUERY,
-  );
   const [filesQuery, setFilesQuery] = useState<ToolbarQuery>(
     CASE_DETAIL_DEFAULT_QUERY,
   );
 
-  const lookups = usePhase4Lookups(
-    activeSection === 'all' ||
-      activeSection === 'assignments' ||
-      activeSection === 'history',
-  );
 
   // A route parameter change must never leave filters or a previous record visible.
   useEffect(() => {
     setRecord(null);
     setHistoryQuery(CASE_DETAIL_DEFAULT_QUERY);
     setHistoryStatus('');
-    setAssignmentQuery(CASE_DETAIL_DEFAULT_QUERY);
-    setAssigneeFilter('');
-    setDueDateQuery(CASE_DETAIL_DEFAULT_QUERY);
     setFilesQuery(CASE_DETAIL_DEFAULT_QUERY);
   }, [caseId]);
 
@@ -145,25 +127,6 @@ export function useCaseDetailData({
     [caseId, historyStatus],
   );
 
-  const assignmentFetcher = useCallback(
-    (query: QueryParams, signal: AbortSignal) =>
-      casesApi.assignments(
-        caseId,
-        {
-          ...normalizeHistoryListQuery(query),
-          assignee_id: numericFilter(assigneeFilter),
-        },
-        signal,
-      ),
-    [caseId, assigneeFilter],
-  );
-
-  const dueDateFetcher = useCallback(
-    (query: QueryParams, signal: AbortSignal) =>
-      casesApi.dueDateHistory(caseId, normalizeHistoryListQuery(query), signal),
-    [caseId],
-  );
-
   const filesFetcher = useCallback(
     (query: QueryParams, signal: AbortSignal) =>
       casesApi.files(caseId, normalizeCaseFileListQuery(query), signal),
@@ -171,11 +134,6 @@ export function useCaseDetailData({
   );
 
   const historyParams = useMemo(() => ({ ...historyQuery }), [historyQuery]);
-  const assignmentParams = useMemo(
-    () => ({ ...assignmentQuery }),
-    [assignmentQuery],
-  );
-  const dueDateParams = useMemo(() => ({ ...dueDateQuery }), [dueDateQuery]);
   const fileParams = useMemo(() => ({ ...filesQuery }), [filesQuery]);
 
   const allSections = activeSection === 'all';
@@ -183,16 +141,6 @@ export function useCaseDetailData({
     historyFetcher,
     historyParams,
     allSections || activeSection === 'status' || activeSection === 'history',
-  );
-  const assignments = usePaginatedList<CaseAssignmentHistory>(
-    assignmentFetcher,
-    assignmentParams,
-    allSections || activeSection === 'assignments' || activeSection === 'history',
-  );
-  const dueDates = usePaginatedList<CaseDueDateHistory>(
-    dueDateFetcher,
-    dueDateParams,
-    allSections || activeSection === 'dueDates' || activeSection === 'history',
   );
   const files = usePaginatedList<CaseFileRecord>(
     filesFetcher,
@@ -210,8 +158,6 @@ export function useCaseDetailData({
     setLocalVersion((value) => value + 1);
     onChanged?.();
     history.reload();
-    assignments.reload();
-    dueDates.reload();
     files.reload();
   }
 
@@ -232,17 +178,8 @@ export function useCaseDetailData({
     historyStatus,
     setHistoryStatus,
     history,
-    assignmentQuery,
-    setAssignmentQuery,
-    assigneeFilter,
-    setAssigneeFilter,
-    assignments,
-    dueDateQuery,
-    setDueDateQuery,
-    dueDates,
     filesQuery,
     setFilesQuery,
     files,
-    lookups,
   };
 }
