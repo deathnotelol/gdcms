@@ -13,6 +13,9 @@ import type {
   CaseAssignmentHistory,
   CaseDueDateHistory,
   CaseFileDueDateHistory,
+  CaseFileOwnershipHistory,
+  CaseFileTransferTarget,
+  TransferCaseFileBody,
   CaseFileListQuery,
   CaseFileRecord,
   CaseFileStatus,
@@ -409,6 +412,21 @@ export const caseFilesApi = {
         signal,
       },
     );
+  },
+
+  /** GET /api/case-files/:id/ownership-history */
+  ownershipHistory(id: number, signal?: AbortSignal): Promise<CaseFileOwnershipHistory[]> {
+    return apiRequest<CaseFileOwnershipHistory[]>(`/case-files/${id}/ownership-history`, { signal });
+  },
+
+  /** GET /api/case-files/:id/transfer-targets — active Sections in the same Department. */
+  transferTargets(id: number, signal?: AbortSignal): Promise<CaseFileTransferTarget[]> {
+    return apiRequest<CaseFileTransferTarget[]>(`/case-files/${id}/transfer-targets`, { signal });
+  },
+
+  /** POST /api/case-files/:id/transfer — Officer only. */
+  transfer(id: number, body: TransferCaseFileBody): Promise<CaseFileRecord> {
+    return apiRequest<CaseFileRecord>(`/case-files/${id}/transfer`, { method: 'POST', body });
   },
 
   /** POST /api/case-files — metadata only; no binary upload yet. */
