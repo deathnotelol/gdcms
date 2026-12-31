@@ -97,7 +97,6 @@ function readStoredFilters(): CaseListQuery {
 
 export function CaseListPanel({
   roleCode,
-  userId,
   reloadSignal,
 }: {
   roleCode: string | null | undefined;
