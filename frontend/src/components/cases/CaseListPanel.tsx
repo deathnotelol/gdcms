@@ -384,6 +384,13 @@ export function CaseListPanel({
 
   return (
     <>
+      {roleCode === 'officer' ? (
+        <div className="case-cancellation-toolbar">
+          <button type="button" className="button button-secondary" onClick={() => setReviewCancellationsOpen(true)}>
+            {t('Cancel Request များ')}
+          </button>
+        </div>
+      ) : null}
       <CaseFilters
         filters={filters}
         onChange={patchFilters}
