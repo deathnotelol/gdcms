@@ -838,6 +838,9 @@ export class CaseManagementService {
       const scope = await this.resolveScope(actor, manager);
       this.assertRoutineMutationRole(scope);
       this.assertCanManageCases(scope);
+      if (input.status === CaseStatus.CANCELLED && scope.roleCode !== OFFICER) {
+        throw new ForbiddenException('Only an Officer may directly cancel a Case.');
+      }
 
       const caseRecord = await this.getCaseForMutation(manager, input.caseId);
       this.assertCaseDepartmentWriteScope(caseRecord, scope);
@@ -1150,9 +1153,6 @@ export class CaseManagementService {
   ): Promise<CaseResponseDto> {
     this.validateReason(input.reason, 'A status change reason is required.');
     this.validateNotes(input.notes);
-    if (input.status === CaseStatus.CANCELLED) {
-      throw new ForbiddenException('Cases must be cancelled through an approved cancellation request.');
-    }
 
     return this.dataSource.transaction(async (manager) => {
       const scope = await this.resolveScope(actor, manager);
@@ -2031,31 +2031,9 @@ export class CaseManagementService {
       );
     }
 
-    const assignedToSelf =
-      caseRecord.assigned_to_id !== null &&
-      Number(caseRecord.assigned_to_id) === Number(scope.user.id);
+    // Cases are Department-shared records; Section and individual assignment
+    // are not access boundaries. Case Files enforce Responsible Section scope.
 
-    if (scope.roleCode === STAFF) {
-      if (!assignedToSelf) {
-        throw new ForbiddenException(
-          'Staff may access only Cases assigned to them.',
-        );
-      }
-      return;
-    }
-
-    if (SECTION_SCOPED_ROLES.includes(scope.roleCode)) {
-      const inOwnSection =
-        caseRecord.section_id !== null &&
-        scope.sectionId !== null &&
-        Number(caseRecord.section_id) === Number(scope.sectionId);
-
-      if (!assignedToSelf && !inOwnSection) {
-        throw new ForbiddenException(
-          'The Case is outside your assignment scope.',
-        );
-      }
-    }
   }
 
   private assertCaseDepartmentWriteScope(
@@ -2073,14 +2051,6 @@ export class CaseManagementService {
     scope: CaseScope,
   ): void {
     this.assertCaseDepartmentWriteScope(caseRecord, scope);
-    if (
-      scope.roleCode === STAFF &&
-      Number(caseRecord.assigned_to_id) !== Number(scope.user.id)
-    ) {
-      throw new ForbiddenException(
-        'Staff may access only Cases assigned to them.',
-      );
-    }
     if (scope.unrestricted || scope.roleCode === ASSISTANT_SECRETARY) {
       return;
     }
