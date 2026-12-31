@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 
 import { User } from '../../users/user.entity';
+import { Section } from '../../sections/section.entity/section.entity';
 import { Case } from '../case.entity/case.entity';
 import { CaseFileStatus } from '../case-management.enums';
 
@@ -21,6 +22,7 @@ import { CaseFileStatus } from '../case-management.enums';
 @Index('idx_case_files_case_status', ['case_id', 'status'])
 @Index('idx_case_files_due_date', ['due_date'])
 @Index('idx_case_files_created_by', ['created_by'])
+@Index('idx_case_files_responsible_section', ['responsible_section_id'])
 export class CaseFile {
   @PrimaryGeneratedColumn()
   id: number;
@@ -36,6 +38,14 @@ export class CaseFile {
   case: Case;
 
   /** Server-generated business reference; legacy caller values are ignored. */
+  /** Section responsible for this Case File and its Documents. */
+  @Column({ type: 'int', nullable: true })
+  responsible_section_id: number | null;
+
+  @ManyToOne(() => Section, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'responsible_section_id' })
+  responsibleSection: Section | null;
+
   @Column({ type: 'varchar', length: 100 })
   file_reference: string;
 
