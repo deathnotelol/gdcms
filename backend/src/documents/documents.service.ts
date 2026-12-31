@@ -496,7 +496,10 @@ export class DocumentsService {
       this.access.assertWriteScope(
         {
           ...this.documentScopeResource(document),
-          section_id: await this.getCaseFileOwnerSectionId(manager, document.case_file_id),
+          section_id: await this.getCaseFileOwnerSectionId(
+            manager,
+            document.case_file_id,
+          ),
         },
         scope,
       );
