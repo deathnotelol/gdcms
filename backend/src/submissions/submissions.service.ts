@@ -533,12 +533,21 @@ export class SubmissionsService {
       saved.parent_submission_id = saved.id;
       const rooted = await manager.save(Submission, saved);
 
-      // Notify only the currently mapped Assistant Secretary for this Department.
+      // Ordinary classification requests go to the Case File's active
+      // Responsible Officer. Top Secret requests go only to the mapped AS.
       // Notification copy intentionally omits document identifiers and classification.
-      const reviewers: Array<{ user_id: number }> = await manager.query(
-        'SELECT asm.user_id FROM assistant_secretary_mappings asm INNER JOIN users u ON u.id = asm.user_id WHERE asm.department_id = ? AND asm.end_date IS NULL AND u.is_active = 1',
-        [rooted.department_id],
-      );
+      const reviewers: Array<{ user_id: number }> =
+        input.requestedClassification === SecurityClassification.TOP_SECRET
+          ? await manager.query(
+              'SELECT asm.user_id FROM assistant_secretary_mappings asm INNER JOIN users u ON u.id = asm.user_id WHERE asm.department_id = ? AND asm.end_date IS NULL AND u.is_active = 1',
+              [rooted.department_id],
+            )
+          : ownerSectionId !== null
+            ? await manager.query(
+                'SELECT usa.user_id FROM user_section_assignments usa INNER JOIN users u ON u.id = usa.user_id INNER JOIN roles r ON r.id = u.role_id WHERE usa.section_id = ? AND usa.end_date IS NULL AND usa.is_responsible_officer = 1 AND u.is_active = 1 AND r.code = ?',
+                [ownerSectionId, OFFICER],
+              )
+            : [];
       for (const reviewer of reviewers) {
         if (Number(reviewer.user_id) === Number(rooted.created_by)) continue;
         await manager.save(Notification, manager.create(Notification, {
