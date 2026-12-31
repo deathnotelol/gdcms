@@ -1236,7 +1236,7 @@ export class CaseManagementService {
       );
       const dueDate = this.parseUtcDateTime(input.dueDate, 'due_date');
       const initialStatus = input.status ?? CaseFileStatus.IN_PROGRESS;
-      if (![CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED].includes(initialStatus)) {
+      if (initialStatus !== CaseFileStatus.IN_PROGRESS && initialStatus !== CaseFileStatus.COMPLETED) {
         throw new BadRequestException('New Case Files must start In Progress or Completed.');
       }
       this.assertCaseFileStatusPermission(initialStatus, scope);
@@ -1608,7 +1608,7 @@ export class CaseManagementService {
         );
       }
 
-      if (![CaseFileStatus.IN_PROGRESS, CaseFileStatus.COMPLETED].includes(input.status)) {
+      if (input.status !== CaseFileStatus.IN_PROGRESS && input.status !== CaseFileStatus.COMPLETED) {
         throw new BadRequestException('Case File status must be In Progress or Completed.');
       }
       const allowed = CASE_FILE_TRANSITIONS[caseFile.status] ?? [];
