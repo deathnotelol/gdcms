@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { CasePriority } from '../../case-management.enums';
 import {
   IsDateString,
   IsEnum,
@@ -38,6 +39,10 @@ export class CreateCaseFileDto {
   @IsString()
   @MaxLength(5000)
   description?: string;
+
+  @IsOptional()
+  @IsEnum(CasePriority)
+  priority?: CasePriority;
 
   @IsOptional()
   @IsDateString()
