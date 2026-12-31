@@ -32,12 +32,8 @@ export class MoveCasePriorityAndDueDateToCaseFile1799040000000 implements Migrat
       );
     }
     if (!(await queryRunner.hasIndex('cases', 'idx_cases_priority_status'))) {
-      await queryRunner.createIndex(
-        'cases',
-        await queryRunner.createIndex('cases', {
-          name: 'idx_cases_priority_status',
-          columnNames: ['priority', 'status'],
-        }),
+      await queryRunner.query(
+        'CREATE INDEX `idx_cases_priority_status` ON `cases` (`priority`, `status`)',
       );
     }
   }
