@@ -675,6 +675,10 @@ export function UpdateCaseDialog({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
+  const [caseTypeId, setCaseTypeId] = useState('');
+  const [caseTypes, setCaseTypes] = useState<CaseTypeResponseDto[]>([]);
+  const [caseTypesLoading, setCaseTypesLoading] = useState(false);
+  const [caseTypesError, setCaseTypesError] = useState<string | null>(null);
   const { busy, error: actionError, run } = useAction();
 
   useEffect(() => {
@@ -682,17 +686,54 @@ export function UpdateCaseDialog({
       setTitle(record.title);
       setDescription(record.description ?? '');
       setNotes('');
+      setCaseTypeId(record.case_type_id ? String(record.case_type_id) : '');
     }
   }, [open, record]);
 
+  useEffect(() => {
+    if (!open || !record) return;
+    const controller = new AbortController();
+    setCaseTypesLoading(true);
+    setCaseTypesError(null);
+    caseTypesApi
+      .list({ is_active: true, page: 1, limit: 100 }, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setCaseTypes(result.data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setCaseTypes([]);
+          setCaseTypesError(t('အမှုအမျိုးအစားများ မတင်နိုင်ပါ'));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCaseTypesLoading(false);
+      });
+    return () => controller.abort();
+  }, [open, record?.id]);
+
+  const availableCaseTypes = caseTypes.filter(
+    (item) => item.department_id === record?.department_id,
+  );
+  const caseTypeOptions: SearchableSelectOption[] = availableCaseTypes.map(
+    (item) => ({
+      value: String(item.id),
+      label: `${item.code} — ${item.name}`,
+      searchText: [item.code, item.name].join(' '),
+    }),
+  );
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!record) {
+    if (!record) return;
+    const selectedCaseTypeId = numeric(caseTypeId);
+    if (!selectedCaseTypeId) {
       return;
     }
     const result = await run(
       () =>
         casesApi.update(record.id, {
+          case_type_id: selectedCaseTypeId,
           title: title.trim(),
           ...(optional(description) ? { description: optional(description) } : {}),
           ...(optional(notes) ? { notes: optional(notes) } : {}),
@@ -710,10 +751,23 @@ export function UpdateCaseDialog({
       open={open && Boolean(record)}
       onClose={onClose}
       title={record ? t("အမှု {p0} ပြင်ဆင်ရန်", { p0: record.case_number }) : t("အမှု ပြင်ဆင်ရန်")}
-      footer={<FormFooter busy={busy} onCancel={onClose} submitLabel={COPY.save} />}
+      footer={<FormFooter busy={busy} submitDisabled={caseTypesLoading || !caseTypeId} onCancel={onClose} submitLabel={COPY.save} />}
     >
       <form className="form-grid" onSubmit={handleSubmit}>
         <FormAlert>{actionError}</FormAlert>
+        {caseTypesError ? <Alert variant="warning" density="compact" title={t('အမှုအမျိုးအစားများ မတင်နိုင်ပါ')}>{caseTypesError}</Alert> : null}
+        <Field label={COPY.caseType} htmlFor="case-edit-type" required>
+          <SearchableSelect
+            id="case-edit-type"
+            value={caseTypeId}
+            onChange={setCaseTypeId}
+            options={caseTypeOptions}
+            placeholder={t("အမှုအမျိုးအစား ရွေးပါ")}
+            noOptionsLabel={t("အမှုအမျိုးအစား ရရှိနိုင်ခြင်း မရှိပါ")}
+            disabled={caseTypesLoading || caseTypeOptions.length === 0}
+            required
+          />
+        </Field>
         <Field label={t("ခေါင်းစဉ်")} htmlFor="case-edit-title" required>
           <input
             id="case-edit-title"
