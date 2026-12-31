@@ -1259,26 +1259,11 @@ export class CaseManagementService {
 
     return this.dataSource.transaction(async (manager) => {
       const scope = await this.resolveScope(actor, manager);
-      if (scope.roleCode !== OFFICER) {
-        throw new ForbiddenException('Only an Officer may transfer Case File ownership.');
-      }
-      if (scope.sectionId === null || scope.departmentId === null) {
-        throw new ForbiddenException('An active Department and Section assignment is required.');
-      }
-
       const { caseRecord, caseFile } = await this.lockCaseFileMutationTargets(
         manager,
         caseFileId,
       );
-      if (Number(caseRecord.department_id) !== Number(scope.departmentId)) {
-        throw new ForbiddenException('The Case File is outside your Department scope.');
-      }
-      if (caseFile.responsible_section_id === null) {
-        throw new ConflictException('The Case File has no current Responsible Section.');
-      }
-      if (Number(caseFile.responsible_section_id) !== Number(scope.sectionId)) {
-        throw new ForbiddenException('Only the current Responsible Section Officer may transfer this Case File.');
-      }
+      this.assertCaseFileTransferPermission(scope, caseRecord, caseFile);
       if (Number(caseFile.responsible_section_id) === Number(targetSectionId)) {
         throw new BadRequestException('The target Section is already responsible for this Case File.');
       }
@@ -1936,6 +1921,28 @@ export class CaseManagementService {
           'The Case is outside your assignment scope.',
         );
       }
+    }
+  }
+
+  private assertCaseFileTransferPermission(
+    scope: CaseScope,
+    caseRecord: Case,
+    caseFile: CaseFile,
+  ): void {
+    if (scope.roleCode !== OFFICER) {
+      throw new ForbiddenException('Only an Officer may transfer Case File ownership.');
+    }
+    if (scope.sectionId === null || scope.departmentId === null) {
+      throw new ForbiddenException('An active Department and Section assignment is required.');
+    }
+    if (Number(caseRecord.department_id) !== Number(scope.departmentId)) {
+      throw new ForbiddenException('The Case File is outside your Department scope.');
+    }
+    if (caseFile.responsible_section_id === null) {
+      throw new ConflictException('The Case File has no current Responsible Section.');
+    }
+    if (Number(caseFile.responsible_section_id) !== Number(scope.sectionId)) {
+      throw new ForbiddenException('Only the current Responsible Section Officer may transfer this Case File.');
     }
   }
 
