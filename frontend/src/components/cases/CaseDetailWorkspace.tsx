@@ -229,7 +229,8 @@ export function CaseDetailWorkspace({
   }
 
   const mutable = isCaseMutable(record);
-  const canMutate = canEditCases(roleCode) && mutable;
+  const canEdit = canEditCases(roleCode) && mutable;
+  const canManageAssignments = manager && mutable;
   const canStatus = manager && transitionTargets(record.status).length > 0;
   const canCreateFile =
     canCreateCaseFiles(roleCode) && canMutateCaseFileUnderCase(record.status);
@@ -336,15 +337,17 @@ export function CaseDetailWorkspace({
         </div>
         <div className="record-actions">
           {variant === 'page' ? <BackToCasesLink /> : null}
-          {canMutate ? (
+          {canEdit ? (
+            <button
+              type="button"
+              className="button button-secondary button-small"
+              onClick={() => setEditOpen(true)}
+            >
+              {COPY.update}
+            </button>
+          ) : null}
+          {canManageAssignments ? (
             <>
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                onClick={() => setEditOpen(true)}
-              >
-                {COPY.update}
-              </button>
               <button
                 type="button"
                 className="button button-secondary button-small"
