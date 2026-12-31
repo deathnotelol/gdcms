@@ -23,7 +23,6 @@ import {
 import {
   CaseFileStatusBadge,
   CasePriorityBadge,
-  CaseStatusBadge,
   CellStack,
 } from './CaseBits';
 import {
