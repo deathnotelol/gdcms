@@ -20,6 +20,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Step6Actor } from '../document-access/document-access.service';
+import { CrossSectionDocumentAccessService } from '../document-access/cross-section-document-access.service';
 import { FortigateNetworkMetadataService } from './fortigate-network-metadata.service';
 import { UploadedDocumentFile } from '../storage/document-file-validation';
 import { loadDocumentStorageConfig } from '../storage/document-storage.config';
